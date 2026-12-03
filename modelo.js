@@ -8,8 +8,10 @@
    nadie se enterara hasta tener que explicarlo en una auditoría.
 
    Contrato con la página que lo use. Debe ofrecer:
-     S                   estado, con S.src {w,h}, S.med {d,ud,upx,uphi,hRef}
-                         y S.marks {origen,puntos}
+     S                   estado, con S.src {w,h}, S.med {d,dModo,ud,upx,uphi,hRef}
+                         y S.marks {origen,puntos}. S.med.dModo vale "horiz"
+                         (d es la horizontal) u "obl" (d es la oblicua
+                         lente→origen); si falta, se supone "horiz"
      perfil()            perfil óptico activo {fRel,y0Rel,uF}
      tiltUsado()         ángulo del eje óptico, frontal, en grados o null
      rollUsado()         ángulo del eje óptico, lateral, en grados o null
@@ -61,11 +63,71 @@ function geom(){
   const yDe = rr => y0 - f*Math.tan(Math.atan(rr) - phi);   // fila a plomo
   return {f, y0, x0, phi, rho, cR, sR, r, yDe, yEf, uDe, vDe, aImgR};
 }
+/* DOS FORMAS DE DAR LA DISTANCIA, y la de escribirla a mano no es la fácil.
+
+   Lo que entra en el modelo es la horizontal PERPENDICULAR al plano de imagen:
+   r = h/d solo vale si d es ese cateto. No es la oblicua desde la lente, y
+   tampoco es la distancia en planta cuando el origen no está centrado en el
+   fotograma. Las tres se confunden sobre el terreno, y las dos confusiones
+   suman en cuadratura sobre la altura: a 8 m con la lente 1,5 m por encima del
+   origen y este 3 m escorado, la oblicua sobra un 8,5 %.
+
+   Pero la oblicua lente→origen es la única que se puede medir de verdad: es a
+   lo que se apunta con la cinta o con el telémetro. Y basta, porque la propia
+   marca de origen dice lo que falta: su fila da r₀, la tangente de su ángulo de
+   elevación, y su columna da su escorado a₀/d. Entonces
+
+       L² = d²·(1 + r₀² + (a₀/d)²)
+
+   y d sale exacta, sin aproximación de ángulo pequeño. Verificado con escena
+   sintética hasta la sexta cifra, incluido origen a 12 m de escorado y 15 m de
+   distancia: oblicua 19,3466 m → 15,000000 m.
+
+   Al CALIBRAR esto no sirve: allí φ es justo lo que resuelve el ajuste, así que
+   r₀ no se conoce de antemano y la fórmula sería circular. La calibración sigue
+   pidiendo la horizontal de la lente a la superficie de referencia, que es fácil
+   de tomar en un taller con el suelo a nivel. */
+function dObl(L, phiDeg, f, u0, v0){
+  const ph  = phiDeg*Math.PI/180;
+  const r0  = Math.tan(Math.atan(-v0/f) + ph);
+  const lat = u0*(r0*Math.sin(ph) + Math.cos(ph))/f;
+  return L/Math.sqrt(1 + r0*r0 + lat*lat);
+}
+
+/* La distancia con la que se mide, dicho de una vez para toda la página: qué se
+   escribió, en qué modo, y qué horizontal resulta. `exacta` es falso mientras no
+   haya origen marcado, porque entonces la oblicua se devuelve tal cual y solo
+   vale para los avisos de encuadre y de ángulo, no para medir. */
+function dEfectiva(){
+  const L = +S.med.d;
+  if (!isFinite(L) || L<=0) return null;
+  if ((S.med.dModo||"horiz") !== "obl") return {d:L, modo:"horiz", exacta:true};
+  const g = geom(), o = S.marks.origen;
+  if (!g || !o) return {d:L, modo:"obl", L, exacta:false};
+  const u0 = g.uDe(o.y,o.x), v0 = g.vDe(o.y,o.x);
+  const ph = tiltUsado() ?? 0;
+  const r0 = Math.tan(Math.atan(-v0/g.f) + ph*Math.PI/180);
+  return {d: dObl(L,ph,g.f,u0,v0), modo:"obl", L, exacta:true,
+          r0, lat: u0*(r0*Math.sin(ph*Math.PI/180)+Math.cos(ph*Math.PI/180))/g.f};
+}
+
+/* Atajo para todo lo que solo necesita el número: dibujo de referencias, ángulo
+   vertical, encuadre. Devuelve 0 si no hay distancia, que es lo que esos sitios
+   ya comprobaban. */
+const dHoriz = () => { const e = dEfectiva(); return e ? e.d : 0; };
+
 function medidas(){
   const g = geom(); if (!g || S.marks.origen===null) return null;
-  const p = perfil(), d = +S.med.d, yo = S.marks.origen.y, xo = S.marks.origen.x;
+  const dE = dEfectiva(); if (!dE) return null;
+  const p = perfil(), d = dE.d, yo = S.marks.origen.y, xo = S.marks.origen.x;
   const phi0 = tiltUsado() ?? 0;
   const roll = rollUsado();
+  /* En modo oblicuo la d es deducida, así que cada término del presupuesto que
+     mueve φ, la focal o la fila del origen tiene que mover TAMBIÉN la d; si no,
+     se contabiliza media derivada. Pesa poco (0,005 % a 125 m, 0,12 % a 6,6 m),
+     pero contarlo cuesta esta línea. */
+  const dPar = (phiv,fv,dv0) => dE.modo==="obl"
+    ? dObl(dE.L, phiv, fv, g.uDe(yo,xo), g.vDe(yo,xo)+dv0) : d;
   const con = (fv,y0v,phiv,dv,yov,ytv)=>{
     const rr = y => Math.tan(Math.atan((y0v-y)/fv) + phiv*Math.PI/180);
     return (rr(ytv)-rr(yov))*dv;
@@ -78,10 +140,12 @@ function medidas(){
     const rt = g.r(q.y,q.x), dr = rt-ro, dH = dr*d;
     const base = con(g.f,g.y0,phi0,d,yoE,ytE);
     const cDist = Math.abs(dH)*(+S.med.ud)/100;
-    const cF    = Math.abs(con(g.f*(1+(+p.uF)/100),g.y0,phi0,d,yoE,ytE)-base);
-    const cPhi  = Math.abs(con(g.f,g.y0,phi0+(+S.med.uphi),d,yoE,ytE)-base);
+    const fU    = g.f*(1+(+p.uF)/100);
+    const cF    = Math.abs(con(fU,g.y0,phi0,dPar(phi0,fU,0),yoE,ytE)-base);
+    const phiU  = phi0+(+S.med.uphi);
+    const cPhi  = Math.abs(con(g.f,g.y0,phiU,dPar(phiU,g.f,0),yoE,ytE)-base);
     const upx   = +S.med.upx;
-    const cPo   = Math.abs(con(g.f,g.y0,phi0,d,yoE+upx,ytE)-base);
+    const cPo   = Math.abs(con(g.f,g.y0,phi0,dPar(phi0,g.f,upx),yoE+upx,ytE)-base);
     const cPt   = Math.abs(con(g.f,g.y0,phi0,d,yoE,ytE+upx)-base);
     /* Inclinación lateral. El giro de la imagen YA se corrige en geom(), así que
        lo que queda aquí no es la inclinación lateral sino su INCERTIDUMBRE: un punto

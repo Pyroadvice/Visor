@@ -149,7 +149,7 @@ const S = {
 };
 /* Valores por omisión para las claves que el visor completo escribe y
    que aquí podrían faltar si nunca se ha abierto aquél. */
-Object.entries({d:100, ud:1.0, hRef:0, tol:20, upx:3, uphi:0.3, phiManual:"", rollManual:"",
+Object.entries({d:100, dModo:"horiz", ud:1.0, hRef:0, tol:20, upx:3, uphi:0.3, phiManual:"", rollManual:"",
   obliq:false, angulos:"15, 30", horiz:false, alturas:"20, 30",
   ref:"", lote:"", cat:"", nEns:"", operador:"", lugar:"", obs:"", ensayoId:"", ensayoNom:""})
   .forEach(([k,v])=>{ if(S.med[k]===undefined) S.med[k]=v; });
@@ -450,13 +450,13 @@ function lineaMundo(g,v,col,lw,dash,lab){
   ctx.fillStyle=col; ctx.fillText(lab,px+4,py-5);
 }
 function horizontales(g){
-  const d=+S.med.d; if(!d) return;
+  const d=dHoriz(); if(!d) return;
   const ro=g.r(S.marks.origen.y,S.marks.origen.x);
   for(const Hv of lista(S.med.alturas))
     lineaMundo(g, g.yDe(ro+Hv/d)-g.y0, "#39c5cf", 1.4, [10,4], fmtEtiq(Hv)+" m");
 }
 function reticula(g){
-  const d=+S.med.d, hn=+S.med.hNom, tol=+S.med.tol;
+  const d=dHoriz(), hn=+S.med.hNom, tol=+S.med.tol;
   if(!hn||!d) return;
   const ro=g.r(S.marks.origen.y,S.marks.origen.x);
   [[hn,"#8b949e","nominal"],[hn*(1+tol/100),"#f85149","+"+fmt(tol,0)+"%"],
@@ -465,7 +465,7 @@ function reticula(g){
                lab==="nominal"?[3,6]:[], lab+"  "+fmtEtiq(hv)+" m"));
 }
 function oblicuas(g){
-  const d=+S.med.d; if(!d) return;
+  const d=dHoriz(); if(!d) return;
   const xo=S.marks.origen.x; if(xo===null||xo===undefined) return;
   const ro=g.r(S.marks.origen.y,xo), uo=g.uDe(S.marks.origen.y,xo);
   const A=uo*(ro*Math.sin(g.phi)+Math.cos(g.phi))/g.f;
@@ -607,7 +607,7 @@ function pinta(){
   /* --- ensayo --- */
   const ENS=ensayosLee(), eAct=S.med.ensayoId?ensayoPorId(S.med.ensayoId):null;
   const sug=distanciaSugerida(eAct);
-  const Hn=+S.med.hNom, dAct=+S.med.d;
+  const Hn=+S.med.hNom, dAct=dHoriz(), dEfD=dEfectiva();
   const angV=anguloVertical(Hn,dAct), dEnc=distanciaEncuadre(Hn, p?p.fRel:null);
   h += `<h2>Ensayo</h2>
   <div class="row"><label>Configuración</label><select id="ens">
@@ -615,10 +615,19 @@ function pinta(){
     ${ENS.map(e=>`<option value="${e.id}"${e.id===S.med.ensayoId?" selected":""}>${e.nombre}${
       e.hNom?" · "+fmtEtiq(+e.hNom)+" m ±"+fmt(+e.tol,0)+" %":""}</option>`).join("")}
   </select></div>
-  <div class="row"><label>Distancia horizontal al disparo</label><input type="number" step="0.01" id="iD" value="${S.med.d}"><span class="u">m</span></div>
-  <div class="nota">Medida sobre el suelo, con la cinta a nivel, desde el punto que queda bajo la
-    cámara hasta el punto de disparo. <b>No</b> en diagonal desde la lente: la altura de la lente no
-    se usa al medir, porque la altura sale de la diferencia entre el origen y el punto y se cancela.</div>
+  <div class="row"><label>Distancia medida</label><select id="iDM">
+    <option value="horiz"${(S.med.dModo||"horiz")==="horiz"?" selected":""}>horizontal, al plano del origen</option>
+    <option value="obl"${S.med.dModo==="obl"?" selected":""}>oblicua, de la lente al origen</option>
+  </select></div>
+  <div class="row"><label>${S.med.dModo==="obl"?"Oblicua lente→origen":"Distancia horizontal"}</label><input type="number" step="0.01" id="iD" value="${S.med.d}"><span class="u">m</span></div>
+  ${S.med.dModo==="obl"
+    ? (dEfD&&dEfD.exacta
+        ? `<div class="nota">Horizontal deducida: <b>${fmt(dEfD.d,3)} m</b>. Apunta la cinta o el telémetro
+             <b>a la marca de origen</b>, no al suelo: la fila y la columna de esa marca dan el resto, y la
+             horizontal sale exacta sin que tengas que medir desnivel ni proyectar nada.</div>`
+        : `<div class="ver v-na">Marca el origen de alturas para deducir la horizontal.</div>`)
+    : `<div class="nota">Con la cinta a nivel, de la lente al plano vertical que pasa por el origen. La altura
+         de la lente no entra al medir. Si hay desnivel o pendiente, usa el modo oblicuo.</div>`}
   ${sug?`<div class="bt"><button class="mini" id="usaD">Usar ${fmtEtiq(sug.d)} m${
     sug.origen==="calculada"?" (sugerida)":""}</button></div>`:""}
   ${(Hn&&dAct)?`<div class="nota">Altura declarada ${fmtEtiq(Hn)} m ± ${fmt(+S.med.tol,0)} % ·
@@ -706,6 +715,7 @@ function ata(){
   on("bFre","click",congela);
   on("bCie","click",()=>{ cierraCamara(); S.src=null; pinta(); });
   on("iD","change",e=>{ S.med.d=+e.target.value||0; guarda(); pinta(); });
+  on("iDM","change",e=>{ S.med.dModo=e.target.value; guarda(); pinta(); });
   on("ens","change",e=>{
     const id=e.target.value;
     /* Quitar la configuración tiene que quitar lo que trajo. Antes solo se
@@ -719,7 +729,7 @@ function ata(){
     if(!confirm("¿Poner "+fmtEtiq(s.d)+" m como distancia?\n\n"
       +(s.origen==="calculada"?"Es una sugerencia de encuadre, no una medida.":"Es la distancia del ensayo.")
       +"\n\nLa que vale en un informe es la que midas en campo.")) return;
-    S.med.d=+s.d.toFixed(2); guarda(); pinta();
+    S.med.d=+s.d.toFixed(2); S.med.dModo="horiz"; guarda(); pinta();
   });
   on("selO","click",()=>{ S.sel=-1; pinta(); });
   $$(".selP").forEach(el=>el.addEventListener("click",e=>{ S.sel=+e.target.dataset.i; pinta(); }));
@@ -926,7 +936,7 @@ function uiCalibB(){
       <option value="">— sin asociar —</option>
       ${S.camaras.map(c=>`<option value="${c.id}"${c.id===C.camaraId?" selected":""}>${c.nombre}</option>`).join("")}
     </select></div>`}
-    <div class="row"><label>Distancia a la pared</label><input type="number" step="0.1" id="cD" value="${C.d}"><span class="u">cm</span></div>
+    <div class="row"><label>Lente → superficie</label><input type="number" step="0.1" id="cD" value="${C.d}"><span class="u">cm</span></div>
     <div class="row"><label>Altura lente</label><input type="number" step="0.1" id="cH" value="${C.hCam}"><span class="u">cm</span></div>
     <div class="row"><label>Sensor frontal</label><input type="text" inputmode="decimal" id="cS"
       value="${C.sensor}" placeholder="${aj?"recomendable":"obligatorio"}">
@@ -934,7 +944,7 @@ function uiCalibB(){
     <div class="row"><label>Sensor lateral</label><input type="text" inputmode="decimal" id="cSR"
       value="${C.sensorRoll}" placeholder="opcional">
       <button class="mini sg" data-f="cSR">±</button><span class="u">°</span></div>
-    <div class="nota">La altura de la lente sobre el suelo es imprescindible: sin ella la inclinación y la altura de
+    <div class="nota">La distancia es <b>de la lente a la superficie de referencia</b>, perpendicular a ella y a nivel: no en diagonal y no al pie de la pared. Aquí no hay modo oblicuo, porque la inclinación es lo que resuelve este ajuste. A 2,5 m, con la lente 1,5 m por encima de la marca de cero, la diagonal sobra un 17 %. La altura de la lente sobre el suelo es imprescindible: sin ella la inclinación y la altura de
     cámara son indistinguibles.${aj?" La lectura frontal es recomendable, no obligatoria: si la tienes se obtiene δ y el perfil queda completo. Solo la tienes de verdad si la toma se hizo con el aparato fijo y pudiste leerla entonces. Si no, déjala vacía: una lectura de antes o después de disparar produce una δ falsa. Sin ella el perfil se guarda con δ = 0 y el ángulo se escribe al medir."
       :" La lectura frontal es obligatoria para obtener δ."} El botón ± cambia el signo.</div>
     <h2>Marcas</h2>
@@ -1237,7 +1247,7 @@ function informeEnsayo(){
   if(!R||!p) return "No hay medidas que informar.";
   const hechos=R.filter(x=>x.y!==null);
   if(!hechos.length) return "No hay ninguna marca fijada.";
-  const d=+M.d, L=[];
+  const d=dHoriz(), L=[];
   const fila=(k,v)=>L.push("| "+k+" | "+v+" |");
   const cab=(...c)=>{ L.push("| "+c.join(" | ")+" |"); L.push("|"+c.map(()=>"---").join("|")+"|"); };
   const ang=(l,a)=>(l===null?"—":fmt(l,2)+"°")+" (eje óptico "+(a===null?"—":fmt(a,2)+"°")+")";
@@ -1269,7 +1279,13 @@ function informeEnsayo(){
 
   L.push("","## 3. Condiciones de la observación","");
   cab("Campo","Valor");
-  fila("Distancia de observación", fmt(d,3)+" m");
+  const dE=dEfectiva();
+  if(dE && dE.modo==="obl"){
+    fila("Distancia medida", fmt(dE.L,3)+" m, oblicua de la lente al origen de alturas");
+    fila("Distancia de observación", fmt(d,3)+" m (horizontal, deducida de la marca de origen)");
+    fila("Elevación del origen sobre el eje horizontal", fmt(Math.atan(dE.r0)*180/Math.PI,2)+"\u00b0");
+    fila("Escorado del origen", fmt(100*dE.lat,1)+" % de la distancia");
+  } else fila("Distancia de observación", fmt(d,3)+" m (horizontal, escrita)");
   fila("Incertidumbre asignada a la distancia", fmt(+M.ud,2)+" %");
   fila("Inclinación frontal", ang(tiltLeido(), tiltUsado()));
   fila("Inclinación lateral", ang(rollLeido(), rollUsado()));

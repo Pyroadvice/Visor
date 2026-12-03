@@ -14,7 +14,7 @@ Habla en **español**, tono técnico y directo.
 | `basico.html` | Lo mismo en versión reducida: medir y, tras la pestaña Ajustes, cámaras, perfiles, calibrar, ensayos y datos |
 | `cronometro.html` | Verificación de cronómetros contra UTC. **Autónomo**, no usa los `.js` compartidos |
 | `nivel.html` | Diagnóstico de sensores |
-| `modelo.js` | **El modelo de medida**: `geom()` y `medidas()` |
+| `modelo.js` | **El modelo de medida**: `geom()`, `medidas()` y la distancia efectiva (`dObl()`, `dEfectiva()`, `dHoriz()`) |
 | `calib.js` | **El ajuste de calibración**: `ajusta()`, `ajustaRoll()`, `sospechosa()`, `escalas()`, `registroCalib()` |
 | `ensayos.js` | Configuraciones de ensayo guardadas y distancia sugerida |
 | `datos.js` | Exportar e importar perfiles, cámaras y configuraciones |
@@ -41,7 +41,38 @@ relativa a la altura del fotograma (`fRel`), de modo que un cambio de
 resolución con la misma relación de aspecto no rompe nada; un cambio de
 **campo de visión** sí.
 
+`d` es la horizontal **perpendicular al plano de imagen**, no la oblicua desde
+la lente y no la distancia en planta. Las tres se confunden sobre el terreno.
+
 ## Decisiones ya tomadas. No las deshagas sin hablarlo
+
+**La distancia se puede dar oblicua, y entonces se deduce la horizontal.**
+`S.med.dModo` vale `"horiz"` u `"obl"`. En oblicuo se escribe L, de la lente a
+la marca de origen, que es lo único que se puede medir con cinta o telémetro, y
+`dEfectiva()` despeja `d = L/√(1 + r₀² + (a₀/d)²)`: la fila del origen da r₀ y
+su columna da el escorado a₀/d. Es exacta, no una aproximación de ángulo
+pequeño; verificado con escena sintética hasta la sexta cifra, incluido origen a
+12 m de escorado y 15 m de distancia (oblicua 19,3466 m → 15,000000 m). Así
+desaparecen el desnivel lente-origen, la pendiente del terreno y el encuadre
+lateral. Lo que se corrige no es despreciable en artículos bajos, que son los
+que obligan a acercarse: una fuente de 5,5 m a su distancia óptima sobra 2,6 %
+por el desnivel; un artículo de 3 m, 8,4 %. A 105 m, 0,007 %.
+
+En oblicuo la `d` es deducida, así que los términos del presupuesto que mueven
+φ, la focal o la fila del origen **mueven también la d** (`dPar()` en
+`medidas()`). Si no, se contabiliza media derivada. Pesa poco (0,12 % a 6,6 m)
+pero se nota en `cPhi`.
+
+**Al calibrar no hay modo oblicuo, y no es un olvido.** Allí φ es justamente lo
+que resuelve el ajuste, así que r₀ no se conoce de antemano y la conversión
+sería circular. La calibración pide la horizontal de la lente a la superficie de
+referencia, perpendicular a ella, más la altura de la lente. Se podría iterar
+(ajustar → recalcular d → reajustar), pero calibrando estás en el taller con el
+suelo a nivel y no hace falta.
+
+Todo lo que solo necesita el número usa `dHoriz()`: dibujo de referencias,
+ángulo vertical, encuadre, diagnóstico de escala, informe. **No leas `S.med.d`
+directamente**: en modo oblicuo no es la distancia del modelo.
 
 **Lectura del inclinómetro ≠ ángulo del eje óptico.** `tiltLeido()` y
 `rollLeido()` son la desviación respecto al plomo: valen 0,00° con el móvil

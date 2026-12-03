@@ -183,7 +183,7 @@ const S = {
   perfiles: JSON.parse(localStorage.getItem("vpd.perfiles")||"null") || [PERFIL_BASE],
   perfilId: localStorage.getItem("vpd.perfilId") || PERFIL_BASE.id,
   med: JSON.parse(localStorage.getItem("vpd.med")||"null") || {
-    d:100, ud:1.0, hRef:0, tol:20, upx:3, uphi:0.3, phiManual:"", rollManual:"",
+    d:100, dModo:"horiz", ud:1.0, hRef:0, tol:20, upx:3, uphi:0.3, phiManual:"", rollManual:"",
     obliq:false, angulos:"15, 30", horiz:false, alturas:"20, 30",
     ref:"", lote:"", cat:"", nEns:"", operador:"", lugar:"", obs:"",
     ensayoId:"", ensayoNom:""
@@ -547,7 +547,7 @@ const lista = t => String(t||"").split(/[,;\s]+/).map(x=>parseFloat(x.replace(",
    el punto se va al infinito, se resuelven solos.                            */
 function dibujaOblicuas(){
   const g=geom(); if(!g||S.marks.origen===null) return;
-  const d=+S.med.d; if(!d) return;
+  const d=dHoriz(); if(!d) return;
   const xo=S.marks.origen.x;
   if(xo===null||xo===undefined) return;
   const ro=g.r(S.marks.origen.y,xo), uo=g.uDe(S.marks.origen.y,xo);
@@ -601,7 +601,7 @@ function lineaMundo(g,v,col,lw,dash,lab,der){
 /* Alturas de referencia sobre el punto de disparo. */
 function dibujaHorizontales(){
   const g=geom(); if(!g||S.marks.origen===null) return;
-  const d=+S.med.d; if(!d) return;
+  const d=dHoriz(); if(!d) return;
   const ro=g.r(S.marks.origen.y,S.marks.origen.x);
   ctx.font="600 11px ui-monospace,monospace";
   for(const Hv of lista(S.med.alturas))
@@ -609,7 +609,7 @@ function dibujaHorizontales(){
 }
 function dibujaReticula(){
   const g=geom(); if(!g||S.marks.origen===null) return;
-  const d=+S.med.d, hn=+S.med.hNom, tol=+S.med.tol;
+  const d=dHoriz(), hn=+S.med.hNom, tol=+S.med.tol;
   if (!hn||!d) return;
   const ro = g.r(S.marks.origen.y,S.marks.origen.x);
   const sets=[[hn,"#8b949e","nominal"],[hn*(1+tol/100),"#f85149","+"+fmt(tol,0)+"%"],
@@ -1176,12 +1176,36 @@ function uiMedida(m){
            usarlo para medir daría cerca del 2 % de error en cada altura.`
         : "Esta imagen no trae datos de la óptica, así que <b>el perfil se elige a mano</b>: tiene que ser el calibrado para la cámara y el modo con los que se grabó. Las fotos reenviadas por mensajería suelen perder esos datos; usa el archivo original.")}</div>`;
   }
-  h += `<div class="row"><label>Distancia horizontal al disparo</label><input type="number" step="0.01" id="iD" value="${S.med.d}"><span class="u">m</span></div>
-  <div class="note">La distancia de observación del informe es la <b>horizontal</b>: de la vertical que
-    pasa por la lente a la vertical que pasa por el origen de alturas. Sobre el suelo, con la cinta a
-    nivel, desde el punto bajo la cámara hasta el punto de disparo. La altura de la lente no entra aquí:
-    la altura se obtiene por diferencia entre origen y punto, y se cancela. En diagonal desde la lente
-    sobra ≈h²/2d² (con la lente a 1,5 m: +17 % a 2,5 m, +1,1 % a 10 m, 0,007 % a 128 m).</div>`;
+  /* Dos formas de dar la misma cosa. La horizontal es lo que el modelo usa; la
+     oblicua es lo que se puede medir con una cinta o un telémetro. Cuál se
+     prefiera es del operador, pero el informe tiene que decir cuál se usó. */
+  const dM = S.med.dModo||"horiz", dEf = dEfectiva();
+  h += `<div class="row"><label>Distancia medida</label><select id="iDM">
+    <option value="horiz"${dM==="horiz"?" selected":""}>horizontal, al plano del origen</option>
+    <option value="obl"${dM==="obl"?" selected":""}>oblicua, de la lente al origen</option>
+  </select></div>
+  <div class="row"><label>${dM==="obl"?"Oblicua lente→origen":"Distancia horizontal"}</label><input type="number" step="0.01" id="iD" value="${S.med.d}"><span class="u">m</span></div>`;
+  h += dM==="obl"
+    ? (dEf&&dEf.exacta
+        ? `<div class="res">
+             <div class="kv"><span>horizontal deducida</span><b>${fmt(dEf.d,3)} m</b></div>
+             <div class="kv"><span>elevación del origen</span><b>${fmt(Math.atan(dEf.r0)*180/Math.PI,2)}°</b></div>
+             <div class="kv"><span>escorado del origen</span><b>${fmt(100*dEf.lat,1)} % de la distancia</b></div>
+           </div>
+           <div class="note">Apunta la cinta o el telémetro <b>a la marca de origen</b>, no al suelo. La
+             horizontal se despeja de esa misma marca: su fila da el ángulo de elevación y su columna el
+             escorado, y de ahí <b>d = L/√(1+r₀²+(a₀/d)²)</b>, exacta, sin aproximación de ángulo pequeño.
+             Así desaparecen de golpe el desnivel, la pendiente del terreno y el encuadre lateral. Cambia si
+             mueves el origen, y la que consta en el informe es la deducida.</div>`
+        : `<div class="verdict v-na" style="text-align:left;font-weight:500">Marca el origen de alturas para
+             poder deducir la horizontal: hace falta su fila y su columna. Hasta entonces la oblicua se usa tal
+             cual, y solo vale para los avisos de ángulo y de encuadre.</div>`)
+    : `<div class="note">Perpendicular de la lente al plano vertical que pasa por el origen de alturas, tomada
+         con la cinta a nivel. Dos cosas que no son esto: la distancia <b>en planta</b>, que solo coincide si el
+         origen está centrado horizontalmente en el fotograma (con 2 m de escorado a 20 m sobra 0,5 %); y la
+         <b>oblicua</b> desde la lente, que sobra ≈Δh²/2d² con Δh el desnivel lente-origen (con 1,5 m: +17 % a
+         2,5 m, +1,1 % a 10 m, 0,007 % a 128 m). Si alguna de las dos te incomoda, usa el modo oblicuo: la
+         altura de la lente no entra al medir, porque la altura sale por diferencia entre origen y punto.</div>`;
 
   /* Lo que se muestra es la LECTURA: desviación respecto al plomo, cero cuando
      el móvil está recto. El ángulo del eje óptico, que es el que entra en el
@@ -1333,8 +1357,8 @@ function uiMedida(m){
           factor, y eso solo puede venir de dos sitios: la <b>distancia de observación</b> o la <b>focal del
           perfil</b>. No es marcado, no es inclinación y no es el origen, porque ninguno de esos produce un
           factor constante.<br>
-          · Si la distancia fuera la causa, la real sería <b>${fmt((+S.med.d)/aE,2)} m</b> en vez de los
-          ${fmt(+S.med.d,2)} m escritos. Compruébala primero, que es lo más fácil de equivocar.<br>
+          · Si la distancia fuera la causa, la real sería <b>${fmt(dHoriz()/aE,2)} m</b> en vez de los
+          ${fmt(dHoriz(),2)} m. Compruébala primero, que es lo más fácil de equivocar.<br>
           · Si la distancia es correcta, entonces el perfil no corresponde a este fotograma: la focal tendría que
           ser <b>${fmt(perfil().fRel*aE,5)}</b> y no ${fmt(perfil().fRel,5)}. Eso pasa cuando la cámara se abre con
           otro recorte o con otro objetivo que cuando se calibró${zoomDe(perfil())!==null?", o con otro zoom ("
@@ -1356,7 +1380,7 @@ function uiMedida(m){
   const ENS=ensayosLee(), eAct=S.med.ensayoId?ensayoPorId(S.med.ensayoId):null;
   const sug=distanciaSugerida(eAct);
   const fR=perfil()?perfil().fRel:null;
-  const Hn=+S.med.hNom, dAct=+S.med.d;
+  const Hn=+S.med.hNom, dAct=dHoriz();
   const angV=anguloVertical(Hn,dAct), dEnc=distanciaEncuadre(Hn,fR);
   h += `<h3>Configuración de ensayo</h3>
   <div class="row"><label>Ensayo</label><select id="enSel">
@@ -1485,7 +1509,7 @@ function uiMedida(m){
 
 function glosario(){
   const t=[
-   ["Distancia de observación, d","Del trípode al plano vertical que pasa por el punto de disparo. Todo se mide en proporción a ella."],
+   ["Distancia de observación, d","Perpendicular de la lente al plano vertical que pasa por el origen de alturas. Todo se mide en proporción a ella, así que un error relativo en d es el mismo error relativo en la altura. No es la oblicua desde la lente, y tampoco es la distancia en planta salvo que el origen esté centrado en el fotograma. Si se da la oblicua L, se despeja exacta: d = L/√(1+r₀²+(a₀/d)²), con r₀ la tangente de elevación del origen y a₀/d su escorado, los dos leídos de la propia marca."],
    ["Altura en % de la distancia, r","La altura dividida por la distancia. A 100 m de distancia, el 60 % son 60 m. Es el número que no depende de haber medido bien la distancia."],
    ["Fila en la imagen, y","En qué fila de píxeles cae la marca, contando desde el borde superior de la foto. Es la coordenada que lee el modelo."],
    ["Separación lateral, Δx","Cuántos píxeles separan el punto del origen en horizontal. Si vale cero, la inclinación lateral no introduce ningún error."],
@@ -1738,7 +1762,7 @@ function uiCalib(){
   ${bloqueObjetivo()}
 
   <h3>Geometría del ensayo</h3>
-  <div class="row"><label>Distancia horiz.</label><input type="number" step="0.1" id="cD" value="${S.calib.d}"><span class="u">cm</span></div>
+  <div class="row"><label>Lente → superficie</label><input type="number" step="0.1" id="cD" value="${S.calib.d}"><span class="u">cm</span></div>
   <div class="row"><label>Altura de lente</label><input type="number" step="0.1" id="cHc" value="${S.calib.hCam}"><span class="u">cm</span></div>
   <div class="row"><label>Lectura sensor · frontal</label><input type="text" inputmode="decimal" id="cSen"
     value="${S.calib.sensor}" placeholder="${S.calib.origen==="archivo"?"recomendable":"obligatorio"}">
@@ -1746,7 +1770,7 @@ function uiCalib(){
   <div class="row"><label>Lectura sensor · lateral</label><input type="text" inputmode="decimal" id="cSenR"
     value="${S.calib.sensorRoll}" placeholder="opcional">
     <button class="mini sg" data-f="cSenR">±</button><span class="u">°</span></div>
-  <div class="note">La altura de la lente sobre el suelo es imprescindible: sin ella la inclinación y la altura de cámara son indistinguibles y el ajuste no significa nada.
+  <div class="note"><b>La distancia es de la lente a la superficie de referencia</b>, perpendicular a ella y tomada a nivel: no en diagonal, y no al pie de la pared. Aquí no vale el truco de la oblicua que ofrece la pantalla de medir, porque la inclinación es justamente lo que resuelve este ajuste y la conversión sería circular. A las distancias cortas de una calibración el error de confundirlas es grande: con la lente 1,5 m por encima de la marca de cero y la pared a 2,5 m, la diagonal sobra un 17 % y se lleva el perfil entero.<br><br>La altura de la lente sobre el suelo es imprescindible: sin ella la inclinación y la altura de cámara son indistinguibles y el ajuste no significa nada.
   ${S.calib.origen==="archivo"
     ? `<br><br><b>Esta imagen viene de un archivo: la lectura frontal es recomendable, no obligatoria.</b>
        Si la tienes, se obtiene δ y el perfil queda completo. Una foto no guarda el ángulo del aparato, así que solo
@@ -1982,7 +2006,7 @@ function informeEnsayo(){
   if(!R||!p) return "No hay medidas que informar.";
   const hechos=R.filter(x=>x.y!==null);
   if(!hechos.length) return "No hay ninguna marca fijada.";
-  const d=+M.d, L=[];
+  const d=dHoriz(), L=[];
   const fila=(k,v)=>L.push("| "+k+" | "+v+" |");
   const cab=(...c)=>{ L.push("| "+c.join(" | ")+" |"); L.push("|"+c.map(()=>"---").join("|")+"|"); };
   const ang=(lec,apl)=>(lec===null?"—":fmt(lec,2)+"°")+" (eje óptico "+(apl===null?"—":fmt(apl,2)+"°")+")";
@@ -2022,7 +2046,13 @@ function informeEnsayo(){
 
   L.push("","## 3. Condiciones de la observación","");
   cab("Campo","Valor");
-  fila("Distancia de observación", fmt(d,3)+" m");
+  const dE=dEfectiva();
+  if(dE && dE.modo==="obl"){
+    fila("Distancia medida", fmt(dE.L,3)+" m, oblicua de la lente al origen de alturas");
+    fila("Distancia de observación", fmt(d,3)+" m (horizontal, deducida de la marca de origen)");
+    fila("Elevación del origen sobre el eje horizontal", fmt(Math.atan(dE.r0)*180/Math.PI,2)+"\u00b0");
+    fila("Escorado del origen", fmt(100*dE.lat,1)+" % de la distancia");
+  } else fila("Distancia de observación", fmt(d,3)+" m (horizontal, escrita)");
   fila("Incertidumbre asignada a la distancia", fmt(+M.ud,2)+" %");
   fila("Inclinación frontal", ang(tiltLeido(), tiltUsado()));
   fila("Inclinación lateral", ang(rollLeido(), rollUsado()));
@@ -2376,6 +2406,7 @@ function enlaza(){
 
   on("iPerf","change",e=>{S.perfilId=e.target.value; guarda(); pinta();});
   num("iD","d",S.med); num("iUd","ud",S.med); num("iHref","hRef",S.med);
+  on("iDM","change",e=>{ S.med.dModo=e.target.value; guarda(); pinta(); });
   num("iHnom","hNom",S.med); num("iTol","tol",S.med);
   [["eNum","nEns"],["eRef","ref"],["eLote","lote"],["eCat","cat"],["eLug","lugar"],
    ["eOp","operador"],["eObs","obs"]].forEach(([id,k])=>{
@@ -2414,7 +2445,7 @@ function enlaza(){
         ? "Es una sugerencia de encuadre calculada de la altura declarada, no una medida."
         : "Es la distancia escrita en la configuración del ensayo.")
       +"\n\nLa distancia que vale en un informe es la que midas en campo.")) return;
-    S.med.d=+sug.d.toFixed(2); guarda(); pinta();
+    S.med.d=+sug.d.toFixed(2); S.med.dModo="horiz"; guarda(); pinta();
   });
   on("eInf","click",()=>{ const t=$("#eInfTxt"); if(!t) return;
     t.value=informeEnsayo(); t.select(); navigator.clipboard?.writeText(t.value); });
@@ -2606,7 +2637,7 @@ function enlaza(){
       try{ await idbDel(c.id); }catch(e){} }
     S.capturas=[];
     S.perfiles=[]; S.perfilId="";
-    S.med={d:100, ud:1.0, hRef:0, tol:20, upx:3, uphi:0.3, phiManual:"", rollManual:"",
+    S.med={d:100, dModo:"horiz", ud:1.0, hRef:0, tol:20, upx:3, uphi:0.3, phiManual:"", rollManual:"",
       ref:"", lote:"", cat:"", nEns:"", operador:"", lugar:"", obs:"", ensayoId:"", ensayoNom:"",
            obliq:false, angulos:"15, 30", horiz:false, alturas:"20, 30"};
     S.srcCamId=""; localStorage.removeItem("vpd.camId");
