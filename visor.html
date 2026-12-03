@@ -932,6 +932,37 @@ async function abreCamara(camId){
   await asegurarPermiso();
   return abreDirecto(c.deviceId, c.zoom);
 }
+/* EL ENFOQUE NO SE TOCA, PERO SÍ SE LEE. El parámetro `f` del modelo no es la
+   focal nominal de la lente: es la distancia imagen, y esa cambia con el
+   enfoque, porque v = f·s/(s−f). Calibrar enfocando a una pared y medir al
+   infinito desplaza la escala en ≈f/s: 0,24 % con una principal de 6 mm a
+   2,5 m, 0,80 % con un tele de 5×. Comparable o superior a la u(f) = 0,40 %
+   que declara el perfil, así que hay que saber dónde estaba enfocado cada vez.
+   `focusMode` y `focusDistance` solo existen en Chrome para Android; iOS Safari
+   no los expone, y entonces no hay nada que leer ni que fijar. */
+function leeEnfoque(track){
+  const cap = track && track.getCapabilities ? track.getCapabilities() : null;
+  const set = track && track.getSettings ? track.getSettings() : null;
+  const rg  = cap && cap.focusDistance;
+  return {
+    modos: (cap && cap.focusMode) || null,
+    rango: rg ? {min:rg.min, max:rg.max} : null,
+    modo:  (set && set.focusMode) || null,
+    dist:  (set && set.focusDistance!==undefined && set.focusDistance!==null) ? +set.focusDistance : null
+  };
+}
+/* Una línea para la pantalla: qué está haciendo el enfoque ahora mismo. */
+function enfoqueTexto(){
+  const e = S.enfoque;
+  if(!e) return null;
+  if(!e.modos && e.dist===null) return "el navegador no informa del enfoque: automático, sin control ni lectura";
+  const m = e.modo==="continuous" ? "automático continuo"
+          : e.modo==="manual" ? "fijo"
+          : e.modo==="single-shot" ? "una sola pasada"
+          : e.modo==="none" ? "sin enfoque (fijo de fábrica)" : (e.modo||"desconocido");
+  const d = e.dist===null ? "" : (" · enfocado a "+(e.dist>=100?"infinito":fmt(e.dist,2)+" m"));
+  return m + d;
+}
 async function aplicaZoom(track, z){
   const caps = track.getCapabilities ? track.getCapabilities() : null;
   S.zoomCap = (caps && caps.zoom) ? {min:caps.zoom.min, max:caps.zoom.max, step:caps.zoom.step||0.1} : null;
@@ -969,6 +1000,7 @@ async function abreDirecto(devId, zoom){
     await listaCamaras();
     const tr = st.getVideoTracks()[0];
     S.zoomActual = await aplicaZoom(tr, zoom);
+    S.enfoque = leeEnfoque(tr);
     const v=$("#vid"); v.src=""; v.srcObject=st; await v.play();
     S.src={kind:"live", el:v, w:v.videoWidth, h:v.videoHeight};
     S.srcCamId = tr?.getSettings?.().deviceId || devId || "";
@@ -1096,6 +1128,11 @@ function uiMedida(m){
         + `<div class="note">Fuente en directo: <b>${S.src.w}×${S.src.h} px</b>, relación ${fmt(S.src.w/S.src.h,3)}.</div>`
       : `<div class="btns"><button class="p" id="bLive">Abrir cámara</button></div>`;
     if (S.liveErr) h += `<div class="err">Cámara: ${S.liveErr}</div>`;
+    if (S.src&&S.src.kind==="live"&&enfoqueTexto()) h += `<div class="note">Enfoque: <b>${enfoqueTexto()}</b>.
+      La app no lo toca. Importa más de lo que parece: el <b>f</b> del modelo es la distancia imagen, no la focal
+      nominal, y cambia con el enfoque en ≈f_lente/s. Calibrar contra una pared a 2,5 m y medir al infinito
+      desplaza la escala un 0,24 % con una principal de 6 mm y un 0,80 % con un tele de 5×, comparable a la
+      u(f) de 0,40 % del perfil. Calibra a la mayor distancia que puedas y mide enfocando parecido.</div>`;
   }
   if (m==="directo" && S.src && S.src.kind==="live"){
     h += S.camaras.length

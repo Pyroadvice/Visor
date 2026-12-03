@@ -127,6 +127,19 @@ permiso el identificador guardado no está en la lista, se marca `camDistinta` y
 se avisa. La petición mínima extra solo ocurre cuando no se ven
 identificadores: en la segunda apertura no se repite.
 
+**El enfoque se lee pero no se toca, y el `f` del modelo depende de él.** `f`
+no es la focal nominal de la lente: es la distancia imagen, y v = f·s/(s−f), de
+modo que calibrar enfocando a `s` y medir al infinito desplaza la escala en
+≈f_lente/s. Calculado: con la principal de 6 mm, 0,60 % a 1 m, 0,24 % a 2,5 m y
+0,06 % a 10 m; con un tele de 5×, 2,04 % a 1 m y 0,81 % a 2,5 m. La u(f)
+declarada es 0,40 %, así que una calibración de pared cercana se come buena
+parte del presupuesto y un tele se lo salta. **Calibra a la mayor distancia que
+puedas y mide enfocando parecido.** `leeEnfoque()` y `enfoqueTexto()` enseñan en
+qué modo y a qué distancia está; `focusMode` y `focusDistance` solo existen en
+Chrome para Android, iOS Safari no los expone. Pendiente de decidir: guardar la
+distancia de enfoque en el perfil y avisar si al medir no se parece a la de la
+calibración, y ofrecer fijar el enfoque donde el navegador lo permita.
+
 **Lectura del inclinómetro ≠ ángulo del eje óptico.** `tiltLeido()` y
 `rollLeido()` son la desviación respecto al plomo: valen 0,00° con el móvil
 recto y son lo único que se enseña en la insignia y en las cifras grandes.
