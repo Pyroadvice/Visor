@@ -149,7 +149,17 @@ metros; el valor en vivo llega a menudo como 0. Android admite además declarar
 la escala `UNCALIBRATED`, y entonces el número no corresponde a ninguna unidad
 física. En un S26+ real se leyó `automático continuo · enfocado a 0,00 m`, que
 es una cifra falsa con aspecto de medida. Ahora un 0 o un valor no finito se
-dan por **sin lectura utilizable**. No vuelvas a imprimir ese 0 como metros; `focusMode` y `focusDistance` solo existen en
+dan por **sin lectura utilizable**. No vuelvas a imprimir ese 0 como metros.
+
+**Y en pantalla ordinaria el enfoque calla** (`enfoqueAviso()`). Un dato que
+en un aparato vale siempre lo mismo no informa: estorba. Solo habla cuando hay
+algo que hacer al respecto —una distancia utilizable, o un modo distinto del
+continuo de siempre— y en las pantallas de calibrar queda el consejo de método,
+que no depende de ninguna lectura: **captura lo más lejos que permitan las
+marcas**. La descripción completa y el volcado en crudo siguen en el bloque
+técnico, que es donde va lo que justifica el método.
+
+`focusMode` y `focusDistance` solo existen en
 Chrome para Android, iOS Safari no los expone. Pendiente de decidir: guardar la
 distancia de enfoque en el perfil y avisar si al medir no se parece a la de la
 calibración, y ofrecer fijar el enfoque donde el navegador lo permita.

@@ -986,6 +986,23 @@ function enfoqueTexto(){
             : " · enfocado a "+fmt(e.dist,2)+" m";
   return m + d;
 }
+/* La versión para pantalla ordinaria: callar cuando no hay nada que decir.
+   En la inmensa mayoría de los aparatos el modo es «continuo» y la distancia
+   llega como 0, y repetir eso en cada pantalla es ruido: no se puede actuar
+   sobre ello. Solo habla cuando hay algo que hacer al respecto: una distancia
+   utilizable, o un modo que NO es el continuo de siempre (fijado a mano, una
+   sola pasada, foco fijo). Que el navegador no informe tampoco se dice aquí,
+   porque tampoco se puede actuar sobre ello; eso y la descripción completa van
+   al bloque técnico, que es donde vive lo que justifica el método. */
+function enfoqueAviso(){
+  const e = S.enfoque;
+  if(!e) return null;
+  const hayDist = e.dist!==null && isFinite(e.dist) && e.dist>0;
+  const raro = e.modo && e.modo!=="continuous";
+  if(!hayDist && !raro) return null;
+  return enfoqueTexto();
+}
+
 async function aplicaZoom(track, z){
   const caps = track.getCapabilities ? track.getCapabilities() : null;
   S.zoomCap = (caps && caps.zoom) ? {min:caps.zoom.min, max:caps.zoom.max, step:caps.zoom.step||0.1} : null;
@@ -1151,11 +1168,7 @@ function uiMedida(m){
         + `<div class="note">Fuente en directo: <b>${S.src.w}×${S.src.h} px</b>, relación ${fmt(S.src.w/S.src.h,3)}.</div>`
       : `<div class="btns"><button class="p" id="bLive">Abrir cámara</button></div>`;
     if (S.liveErr) h += `<div class="err">Cámara: ${S.liveErr}</div>`;
-    if (S.src&&S.src.kind==="live"&&enfoqueTexto()) h += `<div class="note">Enfoque: <b>${enfoqueTexto()}</b>.
-      La app no lo toca. Importa más de lo que parece: el <b>f</b> del modelo es la distancia imagen, no la focal
-      nominal, y cambia con el enfoque en ≈f_lente/s. Calibrar contra una pared a 2,5 m y medir al infinito
-      desplaza la escala un 0,24 % con una principal de 6 mm y un 0,80 % con un tele de 5×, comparable a la
-      u(f) de 0,40 % del perfil. Calibra a la mayor distancia que puedas y mide enfocando parecido.</div>`;
+    if (S.src&&S.src.kind==="live"&&enfoqueAviso()) h += `<div class="note">Enfoque: <b>${enfoqueAviso()}</b>.</div>`;
   }
   if (m==="directo" && S.src && S.src.kind==="live"){
     h += S.camaras.length
@@ -1755,7 +1768,7 @@ function uiCamaras(){
       <button id="cmCerrar">Cerrar</button></div>
     <div class="note">Fuente actual: <b>${S.src.w}×${S.src.h} px</b>${
       S.zoomActual?` · zoom ×${fmt(S.zoomActual,1)}`:""}${
-      enfoqueTexto()?` · enfoque: ${enfoqueTexto()}`:""}.</div>`;
+      enfoqueAviso()?` · enfoque: ${enfoqueAviso()}`:""}.</div>`;
   }
   return h;
 }
@@ -1796,9 +1809,11 @@ function uiCalib(){
          Defínelas en la pestaña <b>Cámaras</b> y vuelve aquí a capturarlas.</div>`;
     h += `<div class="btns"><button class="p" id="bCapCal" ${S.camaras.length?"":"disabled"}>Capturar</button>
       <button id="bCerrarCam">Cerrar cámara</button></div>
-    ${enfoqueTexto()?`<div class="note">Enfoque: <b>${enfoqueTexto()}</b>. Esto se queda dentro del perfil: el
-      <b>f</b> que salga del ajuste es el de ESTA distancia de enfoque, y medir al infinito desplaza la escala
-      en ≈f_lente/s. Captura lo más lejos que te permitan las marcas.</div>`:""}
+    <div class="note"><b>Captura lo más lejos que te permitan las marcas.</b> El <b>f</b> que sale del ajuste
+      no es la focal nominal, es la distancia imagen, y esa depende de dónde estuviera enfocado al capturar:
+      calibrar a 2,5 m y medir al infinito desplaza la escala un 0,24 % con una principal de 6 mm y un 0,80 %
+      con un tele de 5×, frente a la u(f) de 0,40 % que declara el perfil.${
+      enfoqueAviso()?` Enfoque ahora: <b>${enfoqueAviso()}</b>.`:""}</div>
     <div class="note">Capturando: <b>${nombreCamara(S.camaraId)}</b> · ${S.src.w}×${S.src.h} px.
     Captura con una cámara, cambia de cámara arriba y vuelve a capturar <b>sin tocar el trípode</b>: así los dos
     perfiles comparten distancia y altura de lente exactas y son directamente comparables. La calibración se hace
