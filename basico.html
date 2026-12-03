@@ -176,6 +176,36 @@ document.addEventListener("visibilitychange",()=>{ if(!document.hidden){ relee()
 
 const perfil = () => S.perfiles.find(p=>p.id===S.perfilId) || null;
 const camara = id => S.camaras.find(c=>c.id===id) || null;
+/* LO QUE ESTÁ RESALTADO ES LO QUE SE ABRE. El `<option>` solo lleva `selected`
+   si coincide con `S.camaraId`, así que con ese campo vacío (primer arranque) o
+   apuntando a una cámara borrada, el navegador resalta la primera por su cuenta
+   y el botón intentaba abrir "" o un identificador muerto: `camara()` devolvía
+   null, la cascada caía a `facingMode` y se abría otra lente sin el zoom
+   guardado y sin perfil. Visto desde fuera, «el botón no responde a la primera
+   y hay que seleccionar la cámara que ya estaba seleccionada». */
+const camaraElegida = () => {
+  const c = camara(S.camaraId);
+  return c ? c.id : (S.camaras[0] ? S.camaras[0].id : "");
+};
+
+/* EL PERMISO VA ANTES QUE EL deviceId. Mientras no está concedido,
+   enumerateDevices() devuelve las cámaras con deviceId vacío y un identificador
+   guardado en otra sesión puede haber caducado; pedirlo como «exact» falla y la
+   cascada cae a otra lente. Así que si no se ven identificadores, se pide
+   permiso con una petición mínima, se cierra, y se vuelve a enumerar. */
+async function idsVisibles(){
+  try{ const l = await navigator.mediaDevices.enumerateDevices();
+       return l.filter(d=>d.kind==="videoinput" && d.deviceId).map(d=>d.deviceId); }
+  catch(e){ return []; }
+}
+async function asegurarPermiso(){
+  if((await idsVisibles()).length) return true;
+  try{ const st = await navigator.mediaDevices.getUserMedia({video:true,audio:false});
+       st.getTracks().forEach(t=>t.stop()); }
+  catch(e){ return false; }
+  return (await idsVisibles()).length>0;
+}
+
 const nombreCamara = id => (camara(id)||{}).nombre || "—";
 const perfilDeCamara = id => S.perfiles.find(q=>q.camaraId===id && (q.uso||"foto")==="vivo") || null;
 const esVivo = () => !!(S.src && S.src.kind==="live");
@@ -243,6 +273,12 @@ async function abreCamara(camId){
   S.liveErr="";
   try{
     const devId = c?c.deviceId:undefined, zoom = c?c.zoom:undefined;
+    let caduco=false;
+    if(typeof devId==="string"){
+      await asegurarPermiso();
+      const ids=await idsVisibles();
+      caduco = ids.length>0 && !ids.includes(devId);
+    }
     const intentos=[];
     if(typeof devId==="string") intentos.push({deviceId:{exact:devId}, width:{ideal:1920}});
     intentos.push({facingMode:{ideal:"environment"}, width:{ideal:1920}});
@@ -259,7 +295,7 @@ async function abreCamara(camId){
     const v=$("#vid"); v.srcObject=st; await v.play();
     S.src={kind:"live", el:v, w:v.videoWidth, h:v.videoHeight};
     S.srcCamId = tr?.getSettings?.().deviceId || (typeof devId==="string"?devId:"");
-    S.camDistinta = !!(typeof devId==="string" && S.srcCamId && S.srcCamId!==devId);
+    S.camDistinta = caduco || !!(typeof devId==="string" && S.srcCamId && S.srcCamId!==devId);
     const acorde = perfilDeCamara(S.camaraId);
     if(acorde){ S.perfilId=acorde.id; guarda(); }
     limpiaMarcas(); encaja();
@@ -545,7 +581,7 @@ function pinta(){
   $("#tit").textContent = S.vista==="medir" ? "Medida de alturas" : "Ajustes";
   if(S.vista!=="medir"){ $("#pan").innerHTML=uiAjustes(); ataAjustes(); dibuja(); pintaFS(); return; }
   let h="";
-  const p=perfil(), pA=perfilDeCamara(S.camaraId);
+  const p=perfil(), pA=perfilDeCamara(camaraElegida());
 
   /* --- fuente --- */
   h += `<h2>Imagen</h2>
@@ -589,7 +625,7 @@ function pinta(){
     <div class="bt"><button class="p" onclick="location.href='visor.html'">Abrir la versión completa</button></div>`;
   } else {
     h += `<div class="row"><label>Cámara</label><select id="cam">
-      ${S.camaras.map(c=>`<option value="${c.id}"${c.id===S.camaraId?" selected":""}>${c.nombre}${
+      ${S.camaras.map(c=>`<option value="${c.id}"${c.id===camaraElegida()?" selected":""}>${c.nombre}${
         perfilDeCamara(c.id)?"":" · sin calibrar"}</option>`).join("")}
     </select></div>`;
     if(!pA) h += `<div class="ver v-no">Esta cámara no está calibrada: las alturas serían falsas.</div>
@@ -696,7 +732,7 @@ function ata(){
 
   on("cam","change",async e=>{ cierraCamara(); S.camaraId=e.target.value; guarda();
     const a=perfilDeCamara(S.camaraId); if(a){ S.perfilId=a.id; guarda(); } await abreCamara(S.camaraId); });
-  on("bAbr","click",()=>{ cierraVideo(); abreCamara(S.camaraId); });
+  on("bAbr","click",()=>{ cierraVideo(); abreCamara(camaraElegida()); });
   on("bImg","click",()=>{ S.pendCal=false; $("#fImg").click(); });
   on("bVid","click",()=>{ S.pendCal=false; $("#fVid").click(); });
   on("vPos","input",e=>{ const v=$("#vfile"); v.currentTime=+e.target.value; });
@@ -1088,7 +1124,7 @@ function ataAjustes(){
   }));
 
   /* calibración */
-  on("cAbr","click",()=>{ S.vista="medir"; pinta(); setTimeout(()=>abreCamara(S.camaraId),50); });
+  on("cAbr","click",()=>{ S.vista="medir"; pinta(); setTimeout(()=>abreCamara(camaraElegida()),50); });
   on("cImg","click",()=>{ S.pendCal=true; $("#fImg").click(); });
   on("cVid","click",()=>{ S.pendCal=true; $("#fVid").click(); });
   on("cCap","click",()=>{

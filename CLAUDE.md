@@ -101,6 +101,24 @@ Todo lo que solo necesita el número usa `dHoriz()`: dibujo de referencias,
 ángulo vertical, encuadre, diagnóstico de escala, informe. **No leas `S.med.d`
 directamente**: en modo oblicuo no es la distancia del modelo.
 
+**Lo que está resaltado en el selector de cámara es lo que abre el botón.** Se
+lee con `camaraElegida()`, nunca con `S.camaraId` a pelo. El `<option>` solo
+lleva `selected` si coincide con `S.camaraId`, así que con ese campo vacío
+(primer arranque) o apuntando a una cámara borrada el navegador resaltaba la
+primera por su cuenta y el botón intentaba abrir `""` o un identificador muerto:
+`camara()` devolvía null, la cascada caía a `facingMode` y se abría otra lente
+sin zoom guardado y sin perfil. El síntoma era «el botón no responde a la
+primera, hay que seleccionar la cámara que ya estaba seleccionada».
+
+**El permiso de cámara se pide antes de usar un `deviceId` guardado**
+(`asegurarPermiso()`). Mientras no está concedido, `enumerateDevices()` devuelve
+los `deviceId` vacíos y uno guardado en otra sesión puede haber caducado;
+pedirlo como `exact` falla y la cascada cae a otra lente en silencio, que es el
+camino por el que volvía el error de escala del 46 %. Si tras conceder el
+permiso el identificador guardado no está en la lista, se marca `camDistinta` y
+se avisa. La petición mínima extra solo ocurre cuando no se ven
+identificadores: en la segunda apertura no se repite.
+
 **Lectura del inclinómetro ≠ ángulo del eje óptico.** `tiltLeido()` y
 `rollLeido()` son la desviación respecto al plomo: valen 0,00° con el móvil
 recto y son lo único que se enseña en la insignia y en las cifras grandes.

@@ -212,6 +212,36 @@ const guardaCam = () => {
    es un dispositivo distinto sino el mismo con otro zoom, así que un perfil
    tiene que colgar de la configuración y no del dispositivo. */
 const camara = id => S.camaras.find(c=>c.id===id) || null;
+/* LO QUE ESTÁ RESALTADO ES LO QUE SE ABRE. El `<option>` solo lleva `selected`
+   si coincide con `S.camaraId`, así que con ese campo vacío (primer arranque) o
+   apuntando a una cámara borrada, el navegador resalta la primera por su cuenta
+   y el botón intentaba abrir "" o un identificador muerto: `camara()` devolvía
+   null, la cascada caía a `facingMode` y se abría otra lente sin el zoom
+   guardado y sin perfil. Visto desde fuera, «el botón no responde a la primera
+   y hay que seleccionar la cámara que ya estaba seleccionada». */
+const camaraElegida = () => {
+  const c = camara(S.camaraId);
+  return c ? c.id : (S.camaras[0] ? S.camaras[0].id : "");
+};
+
+/* EL PERMISO VA ANTES QUE EL deviceId. Mientras no está concedido,
+   enumerateDevices() devuelve las cámaras con deviceId vacío y un identificador
+   guardado en otra sesión puede haber caducado; pedirlo como «exact» falla y la
+   cascada cae a otra lente. Así que si no se ven identificadores, se pide
+   permiso con una petición mínima, se cierra, y se vuelve a enumerar. */
+async function idsVisibles(){
+  try{ const l = await navigator.mediaDevices.enumerateDevices();
+       return l.filter(d=>d.kind==="videoinput" && d.deviceId).map(d=>d.deviceId); }
+  catch(e){ return []; }
+}
+async function asegurarPermiso(){
+  if((await idsVisibles()).length) return true;
+  try{ const st = await navigator.mediaDevices.getUserMedia({video:true,audio:false});
+       st.getTracks().forEach(t=>t.stop()); }
+  catch(e){ return false; }
+  return (await idsVisibles()).length>0;
+}
+
 const esExterna = c => !!(c && c.tipo==="externa");
 const nombreCamara = id => { const c=camara(id); return c? c.nombre : "—"; };
 const perfilDe = (id,uso) => S.perfiles.find(q=>q.camaraId && q.camaraId===id && (q.uso||"foto")===uso) || null;
@@ -899,6 +929,7 @@ async function listaCamaras(){
 async function abreCamara(camId){
   const c=camara(camId); if(!c) return abreDirecto();
   S.camaraId=camId; guardaCam();
+  await asegurarPermiso();
   return abreDirecto(c.deviceId, c.zoom);
 }
 async function aplicaZoom(track, z){
@@ -1069,7 +1100,7 @@ function uiMedida(m){
   if (m==="directo" && S.src && S.src.kind==="live"){
     h += S.camaras.length
       ? `<div class="row"><label>Cámara</label><select id="iCam">
-          ${S.camaras.map(c=>`<option value="${c.id}"${c.id===S.camaraId?" selected":""}>${c.nombre}${
+          ${S.camaras.map(c=>`<option value="${c.id}"${c.id===camaraElegida()?" selected":""}>${c.nombre}${
             perfilDeCamara(c.id)?"":"  ·  sin calibrar"}</option>`).join("")}
         </select></div>
         <div class="note">Son las cámaras que definiste en la pestaña Cámaras. Al elegir una se aplica su
@@ -1695,7 +1726,7 @@ function uiCalib(){
   if (vivo){
     h += S.camaras.length
       ? `<div class="row"><label>Cámara</label><select id="iCam">
-          ${S.camaras.map(c=>`<option value="${c.id}"${c.id===S.camaraId?" selected":""}>${c.nombre}${
+          ${S.camaras.map(c=>`<option value="${c.id}"${c.id===camaraElegida()?" selected":""}>${c.nombre}${
             perfilDeCamara(c.id)?"":"  ·  sin calibrar"}</option>`).join("")}</select></div>`
       : `<div class="verdict v-na" style="text-align:left;font-weight:500">No has definido ninguna cámara.
          Defínelas en la pestaña <b>Cámaras</b> y vuelve aquí a capturarlas.</div>`;
@@ -2342,7 +2373,7 @@ function enlaza(){
      guardado. Calibrar por «Cámara en vivo» (que sí pasa por abreCamara) y
      medir por aquí daba entonces dos campos de visión distintos con la misma
      cámara elegida: un error de escala constante en todas las alturas. */
-  on("bLive","click",()=>{ S.camaraId ? abreCamara(S.camaraId) : abreDirecto(); });
+  on("bLive","click",()=>{ const id=camaraElegida(); id ? abreCamara(id) : abreDirecto(); });
   on("bFreeze","click",congela);
   on("bFit","click",()=>{encaja();dibuja();pintaBadges();});
   on("bSens","click",activaSensores);
