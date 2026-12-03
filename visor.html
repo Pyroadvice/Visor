@@ -1562,6 +1562,9 @@ function uiMedida(m){
       <div class="kv"><span>perfil</span><b>${perfil().name}</b></div>
       <div class="kv"><span>fotograma</span><b>${S.src.w}×${S.src.h} px</b></div>
       <div class="kv"><span>distancia focal (f)</span><b>${fmt(g.f,1)} px (${fmt(perfil().fRel,5)})</b></div>
+      <div class="kv"><span>enfoque</span><b>${enfoqueTexto()||"sin cámara abierta"}</b></div>
+      ${S.enfoque?`<div class="kv"><span>lo que informa el navegador</span><b style="font:11px ui-monospace,monospace">${
+        JSON.stringify(S.enfoque)}</b></div>`:""}
       <div class="kv"><span>centro óptico (y₀)</span><b>${fmt(g.y0,1)} px (${fmt(perfil().y0Rel,5)})</b></div>
       <div class="kv"><span>desalineación del sensor δ</span><b>${(perfil().delta>=0?"+":"")+fmt(perfil().delta,3)}°</b></div>
       <div class="kv"><span>desalineación lateral δρ</span><b>${((+perfil().deltaRoll||0)>=0?"+":"")+fmt(+perfil().deltaRoll||0,3)}°</b></div>
@@ -1728,7 +1731,8 @@ function uiCamaras(){
     <div class="btns"><button class="g" id="cmGuardar">Guardar esta cámara</button>
       <button id="cmCerrar">Cerrar</button></div>
     <div class="note">Fuente actual: <b>${S.src.w}×${S.src.h} px</b>${
-      S.zoomActual?` · zoom ×${fmt(S.zoomActual,1)}`:""}.</div>`;
+      S.zoomActual?` · zoom ×${fmt(S.zoomActual,1)}`:""}${
+      enfoqueTexto()?` · enfoque: ${enfoqueTexto()}`:""}.</div>`;
   }
   return h;
 }
@@ -1769,6 +1773,9 @@ function uiCalib(){
          Defínelas en la pestaña <b>Cámaras</b> y vuelve aquí a capturarlas.</div>`;
     h += `<div class="btns"><button class="p" id="bCapCal" ${S.camaras.length?"":"disabled"}>Capturar</button>
       <button id="bCerrarCam">Cerrar cámara</button></div>
+    ${enfoqueTexto()?`<div class="note">Enfoque: <b>${enfoqueTexto()}</b>. Esto se queda dentro del perfil: el
+      <b>f</b> que salga del ajuste es el de ESTA distancia de enfoque, y medir al infinito desplaza la escala
+      en ≈f_lente/s. Captura lo más lejos que te permitan las marcas.</div>`:""}
     <div class="note">Capturando: <b>${nombreCamara(S.camaraId)}</b> · ${S.src.w}×${S.src.h} px.
     Captura con una cámara, cambia de cámara arriba y vuelve a capturar <b>sin tocar el trípode</b>: así los dos
     perfiles comparten distancia y altura de lente exactas y son directamente comparables. La calibración se hace

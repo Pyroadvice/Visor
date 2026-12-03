@@ -136,7 +136,11 @@ modo que calibrar enfocando a `s` y medir al infinito desplaza la escala en
 declarada es 0,40 %, así que una calibración de pared cercana se come buena
 parte del presupuesto y un tele se lo salta. **Calibra a la mayor distancia que
 puedas y mide enfocando parecido.** `leeEnfoque()` y `enfoqueTexto()` enseñan en
-qué modo y a qué distancia está; `focusMode` y `focusDistance` solo existen en
+qué modo y a qué distancia está, **en las cinco vistas que abren la cámara**:
+En vivo, Cámaras y Calibrar de la completa, y Medir y Ajustes·Calibrar de la
+reducida. Ponerlo solo en la de medir no servía, porque donde uno mira la cámara
+pensando en el enfoque es al definirla y al calibrar. El volcado en crudo de lo
+que informa el navegador está en el bloque técnico. Si no informa, lo dice; `focusMode` y `focusDistance` solo existen en
 Chrome para Android, iOS Safari no los expone. Pendiente de decidir: guardar la
 distancia de enfoque en el perfil y avisar si al medir no se parece a la de la
 calibración, y ofrecer fijar el enfoque donde el navegador lo permita.
