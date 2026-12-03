@@ -233,6 +233,15 @@ punto guarda en `p.lectura` si fue aceptada, corregida o tecleada, y eso sale
 en el registro: quien lo audite tiene que poder ver qué cifras las puso una
 persona y qué cifras venían propuestas.
 
+**Lee siete segmentos, no tipografías normales.** Es el display de un
+cronómetro de laboratorio, no el de una app en pantalla: `_leeDigito7()` muestrea
+siete zonas fijas por dígito y una tipografía proporcional no las enciende.
+Comprobado con una foto real de una app de cronómetro, recortada limpia a 440 px:
+devuelve `null`, igual que un render en DejaVuSans. No es un fallo de encuadre.
+Cuando no puede leerlo lo dice en la tarjeta del punto y ofrece reintentar sobre
+la foto ya tomada (`leeDeFoto()`, que prueba lo encuadrado y luego el fotograma
+entero); abstenerse en silencio parecía que la función no hacía nada.
+
 Los umbrales están puestos del lado de abstenerse, no del lado de acertar:
 sobre 300 escenas sintéticas, 191 correctas, 109 abstenciones y ninguna
 equivocada. Una propuesta falsa que el operador no cace acaba en el registro;

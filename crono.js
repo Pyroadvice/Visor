@@ -320,8 +320,9 @@ async function camCapturar(pt){
   pt.uRef=(SYNC.u??20)/1000; pt.fuente=SYNC.fuente; pt.viaRef=SYNC.via;
   IMGS[claveImg(pt)]=reduce(v,v.videoWidth,v.videoHeight);
   /* Se propone la lectura, no se adopta: pt.cron sigue como estaba. */
-  const prop=leeDelVideo(v);
-  if(prop) pt.prop=prop; else delete pt.prop;
+  delete pt.prop;
+  const prop=leeDelVideo(v) || await leeDeFoto(pt);
+  if(prop) pt.prop=prop;
   guarda(); guardaImgs();
   /* Tomados todos los puntos no queda nada que encuadrar: se cierra sola, para
      no dejar la cámara encendida gastando batería y el visor colgado del
@@ -1173,14 +1174,14 @@ function colocaGuia(){
   g.style.width=(r.w*GUIA.w)+"px"; g.style.height=(r.h*GUIA.h)+"px";
 }
 /* Recorta la guía del fotograma, lo pasa a gris y lo lee. */
-function leeDelVideo(v){
+const TODO={x:0, y:0, w:1, h:1};
+function leeDeFuente(fuente, vw, vh, z){
   try{
-    const vw=v.videoWidth, vh=v.videoHeight;
     if(!vw||!vh) return null;
-    const W=440, H=Math.max(40, Math.round(W*(vh*GUIA.h)/(vw*GUIA.w)));
+    const W=440, H=Math.max(40, Math.round(W*(vh*z.h)/(vw*z.w)));
     const c=document.createElement("canvas"); c.width=W; c.height=H;
     const ctx=c.getContext("2d"); if(!ctx) return null;
-    ctx.drawImage(v, vw*GUIA.x, vh*GUIA.y, vw*GUIA.w, vh*GUIA.h, 0, 0, W, H);
+    ctx.drawImage(fuente, vw*z.x, vh*z.y, vw*z.w, vh*z.h, 0, 0, W, H);
     const d=ctx.getImageData(0,0,W,H).data, g=new Float32Array(W*H);
     for(let i=0,j=0;i<g.length;i++,j+=4) g[i]=0.299*d[j]+0.587*d[j+1]+0.114*d[j+2];
     const r=leeDisplay(g,W,H);
@@ -1188,6 +1189,26 @@ function leeDelVideo(v){
     const s=segundosDe(r.texto);
     return isFinite(s)&&s>=0 ? {texto:r.texto, seg:s, conf:+r.conf.toFixed(4)} : null;
   }catch(e){ return null; }
+}
+const leeDelVideo = v => leeDeFuente(v, v.videoWidth, v.videoHeight, GUIA);
+/* Releer de la foto guardada, no del vídeo: permite reintentar con la cámara
+   ya cerrada, y prueba el fotograma entero si lo encuadrado no sale, porque
+   encuadrar un display con una mano y el móvil en la otra no siempre acierta. */
+function leeDeFoto(p){
+  return new Promise(res=>{
+    const src=IMGS[claveImg(p)];
+    if(!src||typeof Image!=="function") return res(null);
+    /* Con plazo: una imagen que no dispara ni onload ni onerror dejaría la
+       captura colgada esperándola, y la captura no puede depender de esto. */
+    let hecho=false;
+    const fin=v=>{ if(!hecho){ hecho=true; res(v); } };
+    const t=setTimeout(()=>fin(null), 2000);
+    const im=new Image();
+    im.onload=()=>{ clearTimeout(t); const w=im.naturalWidth||im.width, h=im.naturalHeight||im.height;
+      fin(leeDeFuente(im,w,h,GUIA) || leeDeFuente(im,w,h,TODO)); };
+    im.onerror=()=>{ clearTimeout(t); fin(null); };
+    im.src=src;
+  });
 }
 /* Cómo se obtuvo cada lectura, para que el registro lo diga. */
 function comoLeido(p){
@@ -1214,9 +1235,21 @@ function uiLectura(p){
     h+=`<div class="note" style="margin:3px 0 0">Propuesta por la aplicación y aceptada.</div>`;
   else if(p.lectura==="corregida")
     h+=`<div class="note" style="margin:3px 0 0">Propuesta por la aplicación y corregida a mano.</div>`;
+  else if(IMGS[claveImg(p)] && (p.cron===null||p.cron===undefined))
+    /* Abstenerse en silencio parece que no hace nada. Se dice, y se deja
+       reintentar sobre la foto ya tomada. */
+    h+=`<div class="note" style="margin:4px 0 0">No he podido leer el display en la foto: escríbelo tú.
+      <button class="mini prel" data-id="${p.id}">Leer otra vez</button></div>`;
   return h;
 }
 function ataLectura(){
+  document.querySelectorAll(".prel").forEach(b=>b.addEventListener("click",async e=>{
+    const p=porId(e.currentTarget.dataset.id); if(!p) return;
+    const r=await leeDeFoto(p);
+    if(r){ p.prop=r; guarda(); pinta(); }
+    else alert("Sigo sin poder leerlo. El lector es de siete segmentos, como el display de un cronómetro "+
+               "de laboratorio; no lee tipografías normales, como las de una app en pantalla. Escribe la lectura.");
+  }));
   document.querySelectorAll(".pok").forEach(b=>b.addEventListener("click",e=>{
     const p=porId(e.currentTarget.dataset.id); if(!p||!p.prop) return;
     p.cron=p.prop.seg; p.lectura="aceptada"; guarda(); pinta();}));

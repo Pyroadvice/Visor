@@ -574,7 +574,7 @@ setTimeout(async () => {
   for (const v of [w, wBas]) v.eval(`
     marcaFotograma = () => Promise.resolve({t:performance.now(), via:"captureTime"});
     reduce = () => "data:image/jpeg;base64,PRUEBA";
-    leeDelVideo = () => ({texto:"03:00,10", seg:180.1, conf:0.02});
+    leeDeFuente = () => ({texto:"03:00,10", seg:180.1, conf:0.02});
     D.tab="ext"; D.metodoExt="camara"; SYNC.off=0; SYNC.u=28;
     D.proc.ext.puntos=nuevosPuntos([180]);
     D.proc.ext.puntos[0].utc=1764000000000; D.proc.ext.puntos[0].cron=12.345;
@@ -604,6 +604,29 @@ setTimeout(async () => {
      /Lectura asistida, en pruebas/.test(w.eval(`registroHtml()`)), true);
   ok("la basica usa el mismo flujo", /uiLectura\(p\)/.test(
      fs.readFileSync(path.join(AQUI, "crono-basico.html"), "utf8")), true);
+
+  console.log("\n== cuando no puede leerlo, lo dice ==");
+  w.eval(`
+    leeDeFuente = () => null;
+    leeDeFoto   = () => Promise.resolve(null);
+    D.proc.ext.puntos[1].cron=null; delete D.proc.ext.puntos[1].lectura;
+    CAM.on=true; CAM.stream={getTracks:()=>[]};
+  `);
+  await w.eval(`camCapturar(D.proc.ext.puntos[1])`);
+  ok("no deja propuesta", w.eval(`D.proc.ext.puntos[1].prop===undefined`), true);
+  ok("pero sí deja la foto", w.eval(`!!IMGS[claveImg(D.proc.ext.puntos[1])]`), true);
+  w.eval(`pinta()`);
+  const falla = w.document.getElementById("app").innerHTML;
+  ok("avisa de que no ha podido leerlo", /No he podido leer el display/.test(falla), true);
+  ok("y ofrece reintentarlo sobre la foto", !!w.document.querySelector(".prel"), true);
+  ok("sin ofrecer aceptar nada", !!w.document.querySelector(".pok"), false);
+  /* Una propuesta vieja no puede sobrevivir a una foto nueva. */
+  w.eval(`D.proc.ext.puntos[1].prop={texto:"99:99,99",seg:1,conf:0};
+    CAM.on=true; CAM.stream={getTracks:()=>[]};`);
+  await w.eval(`camCapturar(D.proc.ext.puntos[1])`);
+  ok("una foto nueva borra la propuesta anterior",
+     w.eval(`D.proc.ext.puntos[1].prop===undefined`), true);
+  w.eval(`leeDeFuente = () => ({texto:"03:00,10", seg:180.1, conf:0.02});`);
 
 
   console.log("\n== como se combinan el termino fijo y el proporcional ==");
