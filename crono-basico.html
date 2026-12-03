@@ -1,0 +1,314 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0d1117">
+<link rel="apple-touch-icon" href="icon/crono-192.png">
+<link rel="stylesheet" href="crono.css">
+<title>Verificar cronómetro</title>
+</head>
+<body>
+<header><div class="wrap hdr">
+  <a href="index.html" title="Inicio">&#8962;</a>
+  <h1>Verificar cronómetro</h1>
+</div></header>
+
+<div id="fijo"><div class="wrap">
+  <div id="reloj">
+    <div id="utc">--:--:--.---</div>
+    <div id="sub">Sin sincronizar</div>
+  </div>
+  <div id="crono">
+    <div id="crNum">00:00:00,000</div>
+    <div id="crEt">Cronómetro integrado</div>
+  </div>
+  <div class="fbtn" id="crBtns">
+    <button class="p" id="crGo">Iniciar</button>
+    <button class="o" id="crLap" disabled>Tomar muestra</button>
+    <button id="crStop" disabled>Parar</button>
+    <button id="crCero">A cero</button>
+  </div>
+</div></div>
+
+<div class="wrap">
+  <div class="tabs">
+    <button id="tDisp">Este móvil</button>
+    <button id="tExt">Cronómetro externo</button>
+  </div>
+  <div id="app"></div>
+  <div id="camParking" class="hide"><div id="camWrap">
+    <div style="background:#000;border:1px solid var(--line);border-radius:7px;overflow:hidden">
+      <video id="camVid" playsinline muted
+        style="width:100%;display:block;max-height:30vh;object-fit:contain"></video>
+    </div>
+  </div></div>
+  <div id="docBox" class="hide"><div id="doc"></div></div>
+</div>
+
+<script src="crono.js"></script>
+<script>
+"use strict";
+/* Versión reducida. Mide y emite el registro; no configura nada del cálculo.
+   El criterio, los tramos, la regla de decisión, la sistemática, la marcha del
+   oscilador y los intervalos se fijan en cronometro.html y aquí solo se
+   aplican y se enseñan. Lo que sí cambia en cada verificación —identificación
+   del equipo, lecturas, operador y observaciones— se edita aquí.
+
+   Comparte almacenamiento (cron.d, cron.imgs) y motor (crono.js) con la
+   versión completa, así que las dos dan el mismo veredicto con los mismos
+   datos. Eso lo comprueba banco.js. */
+
+/* Tabla de resultados reducida: el error contra su límite y poco más. La U se
+   sigue calculando y va en el registro, pero en pantalla estorba a quien solo
+   necesita saber si el aparato vale. */
+function bloqueResultados(){
+  const R=resultados();
+  if(!R) return `<div class="card"><div class="note" style="margin:0">Aún no hay tiempo inicial.</div></div>`;
+  const hechos=R.filter(x=>!x.origen&&!x.vacio);
+  if(!hechos.length) return `<div class="card"><div class="note" style="margin:0">Tiempo inicial tomado.
+    Falta al menos un punto más con su lectura.</div></div>`;
+  const g=global(hechos);
+  return `<table>
+    <tr><th>Punto</th><th>Error</th><th>Máximo</th><th></th></tr>
+    ${hechos.map(x=>`<tr>
+      <td>${esc(nomTxt(x.nom))}</td>
+      <td style="color:${x.dudoso?"var(--warn)":(x.apto?"var(--ok)":"var(--bad)")}">
+        <b>${x.e>=0?"+":""}${fmt(x.e,3)} s</b></td>
+      <td>± ${fmt(x.mpe,3)} s</td>
+      <td>${x.dudoso?"?":(x.apto?"✓":"✗")}</td></tr>`).join("")}
+    </table>
+    <div class="verdict ${g.cls}">${g.v} · ${g.nAp} de ${g.n} puntos dentro del criterio${
+      g.nNo?", "+g.nNo+" fuera":""}${g.nDu?", "+g.nDu+" no concluyentes":""}</div>`;
+}
+
+/* Lo heredado de la versión completa, para que el operador vea con qué se le
+   está juzgando el equipo aunque no pueda cambiarlo desde aquí. */
+function tarjetaCriterio(){
+  const esDisp=D.tab==="disp";
+  const metodo = esDisp ? "Muestras tomadas por la propia página"
+    : D.metodoExt==="camara" ? "Foto del display con la cámara de esta página"
+    : D.metodoExt==="foto"   ? "Foto externa con el reloj UTC en la misma imagen"
+                             : "Doble pulsación (no recomendada)";
+  return `<div class="card">
+    ${D.emaModo==="tramos"
+      ? `<div class="kv" style="padding-bottom:4px"><span>Error máximo</span><b>por tramos</b></div>
+         <table style="margin:2px 0 6px">
+         ${tramos().map((t,i)=>`<tr><td style="font-size:11.5px">${esc(rangoTxt(i))}</td>
+           <td>${esc(tramoTxt(t))}</td></tr>`).join("")}</table>`
+      : `<div class="kv"><span>Error máximo</span><b>${esc(emaTxt())}</b></div>`}
+    <div class="kv"><span>Regla de decisión</span><b>${D.regla==="simple"?"aceptación simple":"banda de guarda"}</b></div>
+    <div class="kv"><span>Sistemática</span><b style="font-weight:500">${esc(metodo)}</b></div>
+    <div class="kv"><span>Intervalos</span><b>${esc(txtIntervalos())}</b></div>
+    <div class="note" style="margin:7px 0 0">Esto se configura en la
+    <a href="cronometro.html">versión completa</a>, junto con el presupuesto de incertidumbre y los servidores de
+    tiempo. Aquí se aplica tal cual y se mide.</div>
+  </div>`;
+}
+
+function pinta(){
+  const esDisp = D.tab==="disp";
+  $("#tDisp").className = esDisp?"on":"";
+  $("#tExt").className  = esDisp?"":"on";
+  $("#crono").className  = esDisp?"":"hide";
+  $("#crBtns").className = esDisp?"fbtn":"hide";
+  pintaFijo();
+
+  $("#crGo").disabled=CR.corriendo;
+  $("#crLap").disabled=!CR.corriendo;
+  $("#crStop").disabled=!CR.corriendo;
+  $("#crEt").textContent = CR.corriendo?"Cronómetro integrado · en marcha"
+    :(CR.tStop!==null?"Cronómetro integrado · parado":"Cronómetro integrado");
+
+  const camUsa = !esDisp && D.metodoExt==="camara";
+  const R=resultados(), pr=P();
+  let h="";
+
+  if(SYNC.off===null || SYNC.err)
+    h+=`<div class="btns" style="margin:9px 0 0"><button class="p" id="bSync">Sincronizar con UTC</button></div>
+        <div class="note" style="margin:4px 0 0">Sin hora de referencia no se puede medir. Necesita conexión, y
+        conviene sincronizar con la pantalla encendida y esta página delante.</div>`;
+
+  /* ----------------------------------------------------------- el equipo */
+  h+=`<h2>Equipo verificado</h2>
+  <div class="row"><label>Código</label><input id="fEq" value="${esc(pr.equipo)}"
+    placeholder="${esDisp?"p. ej. MOVIL-01":"p. ej. CRON-03"}"></div>
+  <div class="row"><label>Marca y modelo</label><input id="fMod" value="${esc(pr.modelo)}"
+    placeholder="${esDisp?"se detecta solo":"marca y modelo"}"></div>
+  <div class="row"><label>Número de serie</label><input id="fSer" value="${esc(pr.serie)}"
+    placeholder="${esDisp?"tecléalo":"según placa del equipo"}"></div>
+  <div class="row"><label>Resolución</label><input type="number" step="0.001" id="fRes"
+    value="${esc(pr.resol)}"><span class="u">s</span></div>
+  <div class="note" style="margin:2px 0 0">La resolución es la última cifra que muestra el display: entra en el
+  cálculo, así que tiene que ser la del equipo que tienes delante.${
+    esDisp&&DISP&&DISP.txt.trim()?" Detectado: <b>"+esc(DISP.txt)+"</b>.":""}</div>`;
+
+  h+=`<h2>Criterio aplicado</h2>${tarjetaCriterio()}`;
+
+  /* ------------------------------------------------------------- puntos */
+  h+=`<h2>Puntos de comprobación</h2>`;
+  if(esDisp){
+    h+=`<div class="note">Pon en marcha el cronómetro con <b>Iniciar</b> y pulsa <b>Tomar muestra</b> en cada
+    intervalo. La página anota sola la hora y la lectura.</div>
+    <table>
+      <tr><th>Punto</th><th>Hora UTC</th><th>Lectura</th></tr>
+      ${pr.puntos.map((p,i)=>`<tr>
+        <td><b>${esc(etqPunto(p,i))}</b></td>
+        <td style="font-family:ui-monospace,monospace;font-size:11px">${p.utc===null?(p.pend?"…":"—"):hms(p.utc).h}</td>
+        <td style="font-family:ui-monospace,monospace">${p.cron===null?"—":fmt(p.cron,3)+" s"}</td></tr>`).join("")}
+    </table>`;
+  }else{
+    if(camUsa){
+      h+=`<div class="btns"><button class="p" id="camGo"${CAM.on?" disabled":""}>Abrir cámara</button>
+        <button id="camOff"${CAM.on?"":" disabled"}>Cerrar cámara</button></div>`;
+      h+= CAM.err ? `<div class="err">Cámara: ${esc(CAM.err)}</div>`
+        : `<div class="note" style="margin:4px 0 9px">Con el cronómetro <b>en marcha</b>, fotografía su display en
+           cada punto y teclea debajo la lectura que se ve en la foto.</div>`;
+    }
+    if(D.metodoExt==="foto")
+      h+=`<div class="note">Fotografía con otra cámara el display del cronómetro y el reloj de arriba en la misma
+      imagen, y teclea aquí las dos lecturas.</div>`;
+    if(D.metodoExt==="lap")
+      h+=`<div class="note" style="color:var(--warn)">Sistemática de doble pulsación: pulsa a la vez la vuelta del
+      cronómetro y <b>Marcar ahora</b>. No es la recomendada.</div>`;
+    const accion = D.metodoExt==="camara" ? "Tomar foto"
+                 : D.metodoExt==="lap"    ? "Marcar ahora" : null;
+    const armado = (pr.puntos.find(p=>p.utc===null) || pr.puntos[pr.puntos.length-1] || {}).id;
+    const porPunto={}; (R||[]).forEach(x=>{porPunto[x.id]=x;});
+    h+=pr.puntos.map((p,i)=>{
+      const im=IMGS[claveImg(p)], lleno=p.utc!==null&&p.cron!==null;
+      const l=lineaPunto(porPunto[p.id], false);
+      return `<div class="pt${lleno?" lleno":""}">
+        <div class="pt-h"><b>${esc(etqPunto(p,i))}</b><s>${i===0?"punto de partida":"a los "+esc(nomTxt(p.nom))}</s></div>
+        ${(camUsa&&CAM.on&&p.id===armado)?`<div id="huecoCam" style="margin:0 0 8px"></div>`:""}
+        ${im?`<div class="pt-foto"><img src="${im}" class="pzoom" data-id="${p.id}" alt="muestra del punto">
+              <s>Toca para ampliar.</s></div>`:""}
+        ${D.metodoExt==="foto"
+          ? `<div class="pt-r"><span>UTC</span><input type="text" class="pu" data-id="${p.id}"
+               value="${p.utc===null?"":esc(isoUtc(p.utc))}" placeholder="UTC leído en la foto"
+               style="font-size:11px;padding:6px 7px"></div>`
+          : `<div class="pt-r"><span>Hora UTC</span><b>${p.utc===null
+               ?'<span style="color:var(--dim)">sin tomar</span>':hms(p.utc).h}</b></div>`}
+        <div class="pt-r"><span>Lectura</span><input type="number" step="0.001" class="pc" data-id="${p.id}"
+          value="${p.cron??""}" placeholder="lo que marca el display"><span class="u">s</span></div>
+        <div class="verdict ${l?l.cls:"v-na"}" id="v_${p.id}"
+          style="margin-top:8px;font-size:11.5px;font-weight:500${l?"":";display:none"}">${l?esc(l.txt):""}</div>
+        <div class="btns" style="margin:8px 0 0">
+          ${accion?`<button class="${D.metodoExt==="camara"?"o":""} pcap" data-id="${p.id}">${accion}</button>`:""}
+          <label class="mini" style="flex:0 0 auto;background:#21262d;border:1px solid var(--line);
+            border-radius:5px;padding:7px 9px;color:var(--txt);text-align:center">
+            ${im?"Cambiar foto":"Adjuntar foto"}
+            <input type="file" accept="image/*" class="pfile" data-id="${p.id}" style="display:none"></label>
+        </div></div>`;
+    }).join("");
+  }
+  h+=`<h2>Resultado</h2><div id="res">${bloqueResultados()}</div>`;
+
+  h+=`<h2>Comprobación del equipo</h2>
+  ${[["bateria","Batería con carga suficiente"],["display","Segmentos del display legibles"],
+     ["pulsadores","Arranque, parada, vuelta y puesta a cero responden"],
+     ["cero","Puesta a cero correcta y el conteo no se detiene solo"]]
+   .map(([k,t])=>`<div class="row" style="align-items:flex-start">
+     <input type="checkbox" class="fk" data-k="${k}" ${pr.func[k]?"checked":""}
+       style="flex:0 0 auto;width:19px;height:19px;margin-top:2px">
+     <label style="flex:1 1 auto;color:var(--txt);font-size:13px">${t}</label></div>`).join("")}
+
+  <h2>Registro</h2>
+  <div class="row"><label>Operador</label><input id="fOp" value="${esc(D.operador)}"></div>
+  <div class="row"><label>Observaciones</label><input id="fObs" value="${esc(pr.obs)}"></div>
+  <div class="btns">
+    <button class="g" id="bReg">Ver registro</button>
+    <button id="bPdf">Imprimir / PDF</button>
+    <button id="bNuevo">Verificación nueva</button>
+  </div>
+  <div class="note">El registro lleva el presupuesto de incertidumbre completo y los servidores consultados, aunque
+  aquí no se vean. Verificación interna: no sustituye a un certificado de calibración trazable, que solo emite un
+  laboratorio acreditado. <a href="cronometro.html">Versión completa</a> · <a href="index.html">Inicio</a></div>`;
+
+  const wrap=$("#camWrap");
+  if(wrap) $("#camParking").appendChild(wrap);
+  $("#app").innerHTML=h;
+  if(wrap){
+    const hueco=$("#huecoCam");
+    if(CAM.on&&hueco){
+      hueco.appendChild(wrap);
+      const v=$("#camVid");
+      if(v&&v.paused){ try{ const q=v.play(); if(q&&q.catch) q.catch(()=>{}); }catch(e){} }
+    }
+  }
+  enlaza();
+}
+
+function enlaza(){
+  const on=(id,ev,fn)=>{const x=$("#"+id); if(x) x.addEventListener(ev,fn);};
+  const txt=(id,k,o)=>on(id,"input",e=>{o[k]=e.target.value; guarda();});
+  const pr=P();
+  txt("fEq","equipo",pr); txt("fMod","modelo",pr); txt("fSer","serie",pr);
+  txt("fObs","obs",pr); txt("fOp","operador",D);
+  on("fRes","change",e=>{pr.resol=e.target.value===""?null:+e.target.value; guarda(); pinta();});
+  on("bSync","click",sincroniza);
+  on("camGo","click",camAbrir); on("camOff","click",camCerrar);
+
+  document.querySelectorAll(".fk").forEach(x=>x.addEventListener("change",e=>{
+    pr.func[e.target.dataset.k]=e.target.checked; guarda();}));
+  document.querySelectorAll(".pc").forEach(x=>{
+    const pon=e=>{const p=porId(e.target.dataset.id); if(!p) return false;
+      p.cron=e.target.value===""?null:+e.target.value; return true;};
+    x.addEventListener("input",e=>{ if(pon(e)) refrescaVivo(); });
+    x.addEventListener("change",e=>{ if(pon(e)){ guarda(); pinta(); } });});
+  document.querySelectorAll(".pu").forEach(x=>x.addEventListener("change",e=>{
+    const p=porId(e.target.dataset.id); if(!p) return;
+    if(e.target.value.trim()===""){ p.utc=null; guarda(); pinta(); return; }
+    const v=Date.parse(e.target.value);
+    if(!isFinite(v)){alert("Fecha no reconocida. Usa 2026-11-17T16:31:10.867Z");return;}
+    p.utc=v; p.uRef=(SYNC.u??20)/1000; p.fuente=SYNC.fuente; p.viaRef=SYNC.via;
+    guarda(); pinta();}));
+  document.querySelectorAll(".pcap").forEach(b=>b.addEventListener("click",e=>{
+    const p=porId(e.currentTarget.dataset.id); if(!p) return;
+    if(D.metodoExt==="camara"){ camCapturar(p); return; }
+    const t=utcAhora(); if(t===null){alert("Sincroniza primero con UTC.");return;}
+    p.utc=t; p.uRef=(SYNC.u??20)/1000; p.fuente=SYNC.fuente; p.viaRef=SYNC.via;
+    guarda(); pinta();}));
+  document.querySelectorAll(".pfile").forEach(x=>x.addEventListener("change",e=>{
+    const p=porId(e.target.dataset.id), f=e.target.files&&e.target.files[0];
+    if(p&&f) adjuntaFoto(p,f);}));
+  document.querySelectorAll(".pzoom").forEach(x=>x.addEventListener("click",e=>{
+    lupa(e.currentTarget.dataset.id);}));
+
+  on("bReg","click",()=>{ $("#doc").innerHTML=registroHtml(); $("#docBox").className="";
+    $("#docBox").scrollIntoView({behavior:"smooth",block:"start"}); });
+  on("bPdf","click",()=>{ $("#doc").innerHTML=registroHtml(); $("#docBox").className="";
+    setTimeout(()=>window.print(),120); });
+  on("bNuevo","click",()=>{
+    if(!confirm("¿Empezar una verificación nueva? Se borran lecturas, fotos y observaciones, y los puntos vuelven "+
+      "a los intervalos definidos ("+txtIntervalos()+").")) return;
+    pr.puntos.forEach(p=>delete IMGS[D.tab+":"+p.id]);
+    pr.puntos=nuevosPuntos(pr.nomDef);
+    pr.obs=""; pr.func={bateria:false,display:false,pulsadores:false,cero:false};
+    CR.t0=null; CR.tStop=null; CR.corriendo=false;
+    guarda(); guardaImgs(); $("#docBox").className="hide"; pinta();});
+}
+
+$("#tDisp").addEventListener("click",()=>{D.tab="disp"; if(CAM.on) camCerrar(); guarda(); pinta();});
+$("#tExt").addEventListener("click",()=>{D.tab="ext"; guarda(); pinta();});
+$("#crGo").addEventListener("click",async()=>{
+  if(SYNC.off===null){ alert("Sincroniza primero con UTC."); return; }
+  if(CR.corriendo) return;
+  const pr=P(); pr.puntos.forEach(p=>{p.utc=null;p.cron=null;delete p.pend;});
+  CR.t0=performance.now(); CR.tStop=null; CR.corriendo=true; pinta();
+  await crMarca();});
+$("#crLap").addEventListener("click",()=>{ if(CR.corriendo) crMarca(); });
+$("#crStop").addEventListener("click",async()=>{
+  if(!CR.corriendo) return;
+  CR.tStop=performance.now(); CR.corriendo=false;
+  crUltima=0;
+  await crMarca(); });
+$("#crCero").addEventListener("click",()=>{
+  CR.t0=null; CR.tStop=null; CR.corriendo=false; pinta(); });
+
+pinta(); tic(); crTic();
+rellenaDispositivo(false);
+sincroniza();
+</script>
+</body>
+</html>

@@ -1,0 +1,116 @@
+/* crono.css — estilos comunes a cronometro.html y crono-basico.html.
+   Compartidos a proposito: el bloque #doc y su @media print definen el
+   registro impreso, que debe salir identico desde las dos paginas. */
+
+:root{--bg:#0d1117;--panel:#161b22;--line:#30363d;--txt:#e6edf3;--dim:#8b949e;
+  --acc:#4493f8;--ok:#3fb950;--warn:#d29922;--bad:#f85149;--org:#ff7b40}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:var(--bg);color:var(--txt);padding:0 0 40px;
+  font:14px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
+.wrap{max-width:760px;margin:0 auto;padding:0 12px}
+header{background:var(--panel);border-bottom:1px solid var(--line);padding:10px 0}
+h1{margin:0;font-size:15px;font-weight:600}
+h2{margin:22px 0 6px;font-size:11.5px;letter-spacing:.09em;text-transform:uppercase;color:var(--dim);font-weight:600}
+.hdr{display:flex;align-items:center;gap:12px}
+.hdr a{text-decoration:none;font-size:19px;color:var(--dim)}
+
+/* ------------------------------------------------- bloque fijo de cabecera */
+#fijo{position:sticky;top:0;z-index:30;background:var(--bg);
+  border-bottom:1px solid var(--line);box-shadow:0 8px 16px -10px #000;padding:7px 0 8px}
+#reloj{background:#000;border:1px solid var(--line);border-radius:9px;padding:8px 8px 7px;text-align:center}
+#utc{font:700 clamp(26px,9vw,40px)/1 ui-monospace,monospace;letter-spacing:.01em}
+#sub{font:500 10.5px/1.4 ui-monospace,monospace;color:var(--dim);margin-top:4px;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#crono{background:#07100a;border:1px solid var(--line);border-radius:9px;padding:7px 8px 6px;
+  text-align:center;margin-top:6px}
+#crNum{font:700 clamp(22px,7.2vw,32px)/1 ui-monospace,monospace;color:var(--ok)}
+#crEt{font-size:10px;color:var(--dim);margin-top:3px}
+.fbtn{display:flex;gap:6px;margin-top:6px}
+.fbtn>button{flex:1 1 0;padding:7px 3px;font-size:11px;line-height:1.25;font-weight:500;min-width:0}
+
+/* ------------------------------------------------------------- componentes */
+.row{display:flex;gap:8px;align-items:center;margin:7px 0}
+.row>label{flex:0 0 150px;color:var(--dim);font-size:12.5px}
+input,select,textarea{flex:1 1 auto;min-width:0;background:#0d1117;color:var(--txt);
+  border:1px solid var(--line);border-radius:6px;padding:8px 9px;font:14px ui-monospace,monospace}
+select{font-family:inherit;font-size:13px}
+textarea{font-size:12.5px;line-height:1.45;width:100%;min-height:150px}
+.u{flex:0 0 auto;color:var(--dim);font-size:12px;width:52px}
+button{background:#21262d;color:var(--txt);border:1px solid var(--line);border-radius:7px;
+  padding:10px 13px;font-size:13.5px;font-weight:500}
+button:active{background:#30363d}
+button:disabled{opacity:.42}
+button.p{background:var(--acc);border-color:var(--acc);color:#fff}
+button.g{background:var(--ok);border-color:var(--ok);color:#06240f}
+button.o{background:var(--org);border-color:var(--org);color:#1a1000}
+.btns{display:flex;gap:8px;margin:9px 0;flex-wrap:wrap}
+.btns>button{flex:1 1 130px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:9px;padding:12px;margin:9px 0}
+.kv{display:flex;justify-content:space-between;gap:10px;font-size:12.5px;padding:3px 0;color:var(--dim)}
+.kv b{color:var(--txt);font-family:ui-monospace,monospace;font-weight:600;text-align:right}
+.verdict{margin-top:10px;padding:9px 11px;border-radius:6px;font-weight:600;font-size:13px;text-align:center}
+.v-ok{background:rgba(63,185,80,.16);color:var(--ok);border:1px solid rgba(63,185,80,.4)}
+.v-no{background:rgba(248,81,73,.16);color:var(--bad);border:1px solid rgba(248,81,73,.4)}
+.v-na{background:rgba(210,153,34,.14);color:var(--warn);border:1px solid rgba(210,153,34,.38)}
+.note{color:var(--dim);font-size:11.5px;line-height:1.55;margin:8px 0}
+.err{color:var(--bad);font-size:12px;margin:6px 0}
+table{width:100%;border-collapse:collapse;font-size:12.5px;margin:6px 0}
+th,td{text-align:right;padding:5px 4px;border-bottom:1px solid var(--line)}
+th{color:var(--dim);font-weight:500;font-size:11px}
+td:first-child,th:first-child{text-align:left}
+a{color:var(--acc)}
+.seg{display:flex;border:1px solid var(--line);border-radius:7px;overflow:hidden;margin:8px 0}
+.seg button{flex:1;border:none;border-radius:0;font-size:12px;padding:9px 4px;background:#0d1117;color:var(--dim)}
+.seg button.on{background:var(--acc);color:#fff}
+.hide{display:none}
+.tabs{display:flex;border-bottom:1px solid var(--line);margin:0 0 4px}
+.tabs button{flex:1;background:none;border:none;border-bottom:2px solid transparent;border-radius:0;
+  color:var(--dim);padding:11px 6px;font-size:13px;font-weight:500}
+.tabs button.on{color:var(--acc);border-bottom-color:var(--acc)}
+.mini{padding:5px 8px;font-size:11.5px;border-radius:5px}
+
+/* ------------------------------------------------------- tarjeta de punto */
+.pt{background:var(--panel);border:1px solid var(--line);border-radius:9px;padding:10px;margin:8px 0}
+.pt.lleno{border-color:#2c4a32}
+.pt-h{display:flex;align-items:center;gap:8px;margin-bottom:7px}
+.pt-h b{font-size:14px}
+.pt-h s{text-decoration:none;color:var(--dim);font-size:11px;flex:1 1 auto}
+.pt-r{display:flex;align-items:center;gap:8px;margin:5px 0}
+.pt-r>span{flex:0 0 74px;color:var(--dim);font-size:11.5px}
+.pt-r>b{font-family:ui-monospace,monospace;font-size:12.5px}
+.pt-foto{margin:0 0 8px}
+.pt-foto img{width:100%;max-width:150px;border-radius:6px;border:1px solid var(--line);display:block}
+.pt-foto s{text-decoration:none;display:block;color:var(--dim);font-size:10.5px;margin-top:3px}
+#lupa{position:fixed;inset:0;z-index:90;background:rgba(0,0,0,.93);display:flex;
+  flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:14px}
+#lupa img{max-width:100%;max-height:78vh;border-radius:8px}
+
+/* ------------------------------------------------------ registro imprimible */
+#doc{background:#fff;color:#111;border-radius:7px;padding:17px 16px;margin:9px 0;
+  font:12px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
+@media screen{#doc{overflow-x:auto}}
+#doc h3{font-size:15px;margin:0 0 2px}
+#doc h4{font-size:11px;letter-spacing:.07em;text-transform:uppercase;color:#555;
+  margin:15px 0 5px;border-bottom:1px solid #ccc;padding-bottom:3px}
+#doc table{width:100%;border-collapse:collapse;font-size:11px;margin:5px 0}
+#doc th,#doc td{border:1px solid #bbb;padding:4px 5px;text-align:left;color:#111}
+#doc th{background:#eee;font-weight:600;font-size:10px}
+#doc td.n,#doc th.n{text-align:right;font-family:ui-monospace,monospace}
+#doc .meta{color:#555;font-size:10.5px}
+#doc .vg{border:1.5px solid #111;padding:7px 9px;margin:9px 0;font-weight:700;font-size:12.5px;text-align:center}
+#doc ol{margin:5px 0;padding-left:19px}
+#doc li{margin:3px 0}
+#doc .firma{margin-top:22px;display:flex;gap:26px}
+#doc .firma div{flex:1;border-top:1px solid #777;padding-top:4px;font-size:10px;color:#555}
+@media print{
+  @page{size:A4;margin:14mm}
+  body{background:#fff!important;padding:0!important}
+  body>*{display:none!important}
+  body>.wrap{display:block!important;max-width:none;padding:0}
+  .wrap>*{display:none!important}
+  .wrap>#docBox{display:block!important}
+  #docBox>*{display:none!important}
+  #docBox>#doc{display:block!important;border-radius:0;padding:0;margin:0;font-size:10.5pt}
+  #doc table{page-break-inside:avoid}
+  #doc h4{page-break-after:avoid}
+}

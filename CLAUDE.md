@@ -12,7 +12,11 @@ Habla en **español**, tono técnico y directo.
 | `index.html` | Portal: elige herramienta |
 | `visor.html` | Verificación de alturas, versión completa: foto, vídeo, en vivo, cámaras, calibración, bloque técnico |
 | `basico.html` | Lo mismo en versión reducida: medir y, tras la pestaña Ajustes, cámaras, perfiles, calibrar, ensayos y datos |
-| `cronometro.html` | Verificación de cronómetros contra UTC. **Autónomo**, no usa los `.js` compartidos |
+| `cronometro.html` | Verificación de cronómetros contra UTC, versión completa: criterio por tramos, regla de decisión, presupuesto de incertidumbre, servidores de tiempo |
+| `crono-basico.html` | Lo mismo en versión reducida: identificar el equipo, tomar los puntos y emitir el registro. No configura nada del cálculo |
+| `crono.js` | **El motor del cronómetro**: fuentes UTC, incertidumbre, criterio, regla de decisión, resultados y registro |
+| `crono.css` | Estilos de las dos páginas del cronómetro, incluido el registro impreso |
+| `banco.js` | Banco de pruebas del cronómetro: `node banco.js` |
 | `nivel.html` | Diagnóstico de sensores |
 | `modelo.js` | **El modelo de medida**: `geom()`, `medidas()` y la distancia efectiva (`dObl()`, `dEfectiva()`, `dHoriz()`) |
 | `calib.js` | **El ajuste de calibración**: `ajusta()`, `ajustaRoll()`, `sospechosa()`, `escalas()`, `registroCalib()` |
@@ -20,8 +24,18 @@ Habla en **español**, tono técnico y directo.
 | `datos.js` | Exportar e importar perfiles, cámaras y configuraciones |
 | `pantalla.js` | Pantalla completa y su superposición |
 
-`cronometro.html` se desarrolla en su propia conversación y no comparte
-código con el resto: si trabajas en los visores, no lo toques, y al revés.
+El cronómetro se desarrolla en su propia conversación y no comparte código
+con los visores: si trabajas en los visores, no lo toques, y al revés. Son
+dos mundos, cada uno con su motor (`modelo.js`+`calib.js` por un lado,
+`crono.js` por el otro) y sus claves de almacenamiento (`vpd.*` y `cron.*`).
+
+**La misma regla vale dentro de cada mundo.** `cronometro.html` y
+`crono-basico.html` cargan `crono.js`, igual que `visor.html` y `basico.html`
+cargan los suyos, y por el mismo motivo: lo que decide un veredicto —
+presupuesto de incertidumbre, tramos del error máximo admisible, regla de
+decisión — vive en un solo sitio. `banco.js` comprueba que las dos páginas
+dan el mismo `resultados()` y el mismo registro carácter por carácter; si
+alguna vez falla esa comprobación, es que alguien ha duplicado cálculo.
 
 `visor.html` y `basico.html` **cargan los mismos cuatro `.js`**. Eso es
 deliberado: son dos herramientas para el mismo ensayo y, con una copia del
@@ -154,6 +168,8 @@ omisión se conserva lo de aquí y lo de fuera entra aparte.
   sintética, o cargando la página en jsdom y ejecutando sus funciones. Varias
   de las decisiones de arriba salieron de que la comprobación contradijo lo
   que parecía evidente. Si algo no se puede comprobar, dilo.
+  Para el cronómetro hay banco fijo: `npm install jsdom` y `node banco.js`.
+  Si tocas `crono.js`, pásalo antes de publicar.
 - **No borres archivos sin preguntar.**
 - Distingue lo que la norma exige, lo que es práctica aceptada y lo que es
   recomendación propia. No presentes lo segundo o lo tercero como obligación.
@@ -176,5 +192,11 @@ como cita normativa. Mantén esa prudencia.
 - Congelar una versión de producción (`/v1/`) separada de la de desarrollo,
   antes de poner esto en manos de un cliente: hoy un informe de enero no se
   puede reproducir si el modelo cambia en marzo.
-- No hay banco de pruebas en el repositorio. Las comprobaciones se han hecho
-  con guiones de jsdom de usar y tirar. Convendría dejar uno fijo.
+- Los visores no tienen banco de pruebas. El cronómetro ya sí (`banco.js`);
+  convendría uno equivalente para `modelo.js` y `calib.js`.
+- Decisión pendiente del cronómetro, de noviembre: en la pestaña del
+  dispositivo el margen entre tolerancia e incertidumbre es de ~1,4:1, porque
+  allí la referencia de red no se cancela y es toda la incertidumbre. Con
+  aceptación simple eso da veredictos tajantes con un riesgo real cerca del
+  límite. O referencia mejor, o intervalos más largos, o criterio distinto
+  para esa pestaña.
