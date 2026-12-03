@@ -278,16 +278,39 @@ function leeEnfoque(track){
     dist:  (set && set.focusDistance!==undefined && set.focusDistance!==null) ? +set.focusDistance : null
   };
 }
-/* Una línea para la pantalla: qué está haciendo el enfoque ahora mismo. */
+/* El enfoque se lee al abrir la cámara, pero con autofoco continuo ese no es el
+   de la toma. Antes de congelar se vuelve a leer del track vivo, y así lo que se
+   guarda con la captura es el enfoque que de verdad tenía ese fotograma. */
+function enfoqueAhora(){
+  try{
+    const v = document.querySelector("#vid");
+    const tr = v && v.srcObject && v.srcObject.getVideoTracks ? v.srcObject.getVideoTracks()[0] : null;
+    if(tr) S.enfoque = leeEnfoque(tr);
+  }catch(e){}
+  return S.enfoque;
+}
+
+/* Una línea para la pantalla: qué está haciendo el enfoque ahora mismo.
+
+   OJO CON LA DISTANCIA. Android entrega `LENS_FOCUS_DISTANCE` en dioptrías
+   (1/m), donde 0 es el infinito, y Chromium invierte el rango de capacidades
+   para darlo en metros como pide la especificación. El valor en vivo llega con
+   frecuencia como 0, que no es «enfocado a cero metros» sino «infinito» o «no
+   hay dato en modo continuo»; y además Android admite declarar la escala como
+   UNCALIBRATED, en cuyo caso el número no corresponde a ninguna unidad física.
+   Así que un 0 o un valor no finito se dan por SIN DATO en vez de escribir
+   «enfocado a 0,00 m», que es una cifra falsa con aspecto de medida. */
 function enfoqueTexto(){
   const e = S.enfoque;
   if(!e) return null;
-  if(!e.modos && e.dist===null) return "el navegador no informa del enfoque: automático, sin control ni lectura";
+  if(!e.modos && !e.dist && e.dist!==0) return "el navegador no informa del enfoque: automático, sin control ni lectura";
   const m = e.modo==="continuous" ? "automático continuo"
           : e.modo==="manual" ? "fijo"
           : e.modo==="single-shot" ? "una sola pasada"
-          : e.modo==="none" ? "sin enfoque (fijo de fábrica)" : (e.modo||"desconocido");
-  const d = e.dist===null ? "" : (" · enfocado a "+(e.dist>=100?"infinito":fmt(e.dist,2)+" m"));
+          : e.modo==="none" ? "sin enfoque (fijo de fábrica)" : (e.modo||"modo desconocido");
+  const d = (e.dist===null || !isFinite(e.dist) || e.dist<=0)
+            ? " · sin lectura de distancia utilizable"
+            : " · enfocado a "+fmt(e.dist,2)+" m";
   return m + d;
 }
 async function aplicaZoom(track,z){
@@ -662,10 +685,9 @@ function pinta(){
     </select></div>`;
     if(!pA) h += `<div class="ver v-no">Esta cámara no está calibrada: las alturas serían falsas.</div>
       <div class="nota">Calíbrala en Ajustes · Calibrar.</div>`;
-    h += `<div class="bt">
-      ${esVivo()?'<button id="bFre">Congelar</button><button id="bCie">Cerrar</button>'
-                :'<button class="p" id="bAbr">Abrir cámara</button>'}
-    </div>`;
+    /* Congelar y Cerrar ya están arriba, en Imagen. Repetirlos aquí con el
+       mismo id dejaba un par de botones muertos: on() ata solo al primero. */
+    if(!esVivo()) h += `<div class="bt"><button class="p" id="bAbr">Abrir cámara</button></div>`;
     if(S.liveErr) h += `<div class="ver v-no">${S.liveErr}</div>`;
     if(S.camDistinta) h += `<div class="ver v-no">El navegador ha abierto otra lente distinta de la guardada. No midas así.</div>`;
     if(esVivo() && enfoqueTexto()) h += `<div class="nota">Enfoque: ${enfoqueTexto()}. No se controla desde aquí.
@@ -996,6 +1018,8 @@ function uiCalibB(){
       inclinómetro se guardan solas y de ahí salen δ y δρ.
       <br><b>Cámara ajena:</b> carga una foto o un vídeo tomados por ella a una pared así. No hay inclinómetro que
       valga, de modo que el perfil sale con δ = 0 y el ángulo de cada toma se escribe al medir.</div>
+      ${(esVivo()&&enfoqueTexto())?`<div class="nota">Enfoque: <b>${enfoqueTexto()}</b>. Captura lo más lejos
+        que te permitan las marcas: el f del ajuste es el de la distancia de enfoque de la captura.</div>`:""}
       <div class="bt">${esVivo()?'<button class="p" id="cCap">Capturar con la cámara</button>'
         :'<button class="p" id="cAbr">Abrir la cámara</button>'}</div>
       <div class="bt"><button id="cImg">Cargar foto</button><button id="cVid">Cargar vídeo</button></div>`;
@@ -1008,8 +1032,9 @@ function uiCalibB(){
       <option value="">— sin asociar —</option>
       ${S.camaras.map(c=>`<option value="${c.id}"${c.id===C.camaraId?" selected":""}>${c.nombre}</option>`).join("")}
     </select></div>`}
-    ${(esVivo()&&enfoqueTexto())?`<div class="nota">Enfoque: <b>${enfoqueTexto()}</b>. Se queda dentro del
-      perfil: el f que salga es el de esta distancia de enfoque. Captura lo más lejos que puedas.</div>`:""}
+    ${enfoqueTexto()?`<div class="nota">Enfoque de la toma: <b>${enfoqueTexto()}</b>. Se queda dentro del
+      perfil: el f que salga del ajuste es el de ESTA distancia de enfoque, y medir al infinito desplaza la
+      escala en ≈f_lente/s.</div>`:""}
     <div class="row"><label>Lente → superficie de referencia</label><input type="number" step="0.1" id="cD" value="${C.d}"><span class="u">cm</span></div>
     <div class="row"><label>Altura lente</label><input type="number" step="0.1" id="cH" value="${C.hCam}"><span class="u">cm</span></div>
     <div class="row"><label>Sensor frontal</label><input type="text" inputmode="decimal" id="cS"
@@ -1164,6 +1189,7 @@ function ataAjustes(){
   on("cImg","click",()=>{ S.pendCal=true; $("#fImg").click(); });
   on("cVid","click",()=>{ S.pendCal=true; $("#fVid").click(); });
   on("cCap","click",()=>{
+    enfoqueAhora();
     const v=S.src.el, c=document.createElement("canvas");
     c.width=S.src.w; c.height=S.src.h; c.getContext("2d").drawImage(v,0,0);
     const t=tiltLeido(), r=rollLeido();

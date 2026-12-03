@@ -951,16 +951,39 @@ function leeEnfoque(track){
     dist:  (set && set.focusDistance!==undefined && set.focusDistance!==null) ? +set.focusDistance : null
   };
 }
-/* Una línea para la pantalla: qué está haciendo el enfoque ahora mismo. */
+/* El enfoque se lee al abrir la cámara, pero con autofoco continuo ese no es el
+   de la toma. Antes de congelar se vuelve a leer del track vivo, y así lo que se
+   guarda con la captura es el enfoque que de verdad tenía ese fotograma. */
+function enfoqueAhora(){
+  try{
+    const v = document.querySelector("#vid");
+    const tr = v && v.srcObject && v.srcObject.getVideoTracks ? v.srcObject.getVideoTracks()[0] : null;
+    if(tr) S.enfoque = leeEnfoque(tr);
+  }catch(e){}
+  return S.enfoque;
+}
+
+/* Una línea para la pantalla: qué está haciendo el enfoque ahora mismo.
+
+   OJO CON LA DISTANCIA. Android entrega `LENS_FOCUS_DISTANCE` en dioptrías
+   (1/m), donde 0 es el infinito, y Chromium invierte el rango de capacidades
+   para darlo en metros como pide la especificación. El valor en vivo llega con
+   frecuencia como 0, que no es «enfocado a cero metros» sino «infinito» o «no
+   hay dato en modo continuo»; y además Android admite declarar la escala como
+   UNCALIBRATED, en cuyo caso el número no corresponde a ninguna unidad física.
+   Así que un 0 o un valor no finito se dan por SIN DATO en vez de escribir
+   «enfocado a 0,00 m», que es una cifra falsa con aspecto de medida. */
 function enfoqueTexto(){
   const e = S.enfoque;
   if(!e) return null;
-  if(!e.modos && e.dist===null) return "el navegador no informa del enfoque: automático, sin control ni lectura";
+  if(!e.modos && !e.dist && e.dist!==0) return "el navegador no informa del enfoque: automático, sin control ni lectura";
   const m = e.modo==="continuous" ? "automático continuo"
           : e.modo==="manual" ? "fijo"
           : e.modo==="single-shot" ? "una sola pasada"
-          : e.modo==="none" ? "sin enfoque (fijo de fábrica)" : (e.modo||"desconocido");
-  const d = e.dist===null ? "" : (" · enfocado a "+(e.dist>=100?"infinito":fmt(e.dist,2)+" m"));
+          : e.modo==="none" ? "sin enfoque (fijo de fábrica)" : (e.modo||"modo desconocido");
+  const d = (e.dist===null || !isFinite(e.dist) || e.dist<=0)
+            ? " · sin lectura de distancia utilizable"
+            : " · enfocado a "+fmt(e.dist,2)+" m";
   return m + d;
 }
 async function aplicaZoom(track, z){
@@ -2575,7 +2598,7 @@ function enlaza(){
   on("vcBack","click",()=>saltaC(-pasoC)); on("vcFwd","click",()=>saltaC(pasoC));
   on("vcBack10","click",()=>saltaC(-10*pasoC)); on("vcFwd10","click",()=>saltaC(10*pasoC));
   const vct=$("#vcTime"); if(vct&&S.src&&S.src.kind==="vid") vct.textContent=fmt(vv.currentTime,3)+" s";
-  on("bCapCal","click",capturaCalib);
+  on("bCapCal","click",()=>{ enfoqueAhora(); capturaCalib(); });
   on("bCerrarCam","click",()=>{ cerrarCamara(); S.src=null;
     $("#hint").classList.remove("hide"); pinta(); });
   document.querySelectorAll(".capUsa").forEach(b=>b.addEventListener("click",e=>usaCaptura(e.currentTarget.dataset.id)));

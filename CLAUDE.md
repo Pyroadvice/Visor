@@ -140,7 +140,16 @@ qué modo y a qué distancia está, **en las cinco vistas que abren la cámara**
 En vivo, Cámaras y Calibrar de la completa, y Medir y Ajustes·Calibrar de la
 reducida. Ponerlo solo en la de medir no servía, porque donde uno mira la cámara
 pensando en el enfoque es al definirla y al calibrar. El volcado en crudo de lo
-que informa el navegador está en el bloque técnico. Si no informa, lo dice; `focusMode` y `focusDistance` solo existen en
+que informa el navegador está en el bloque técnico. Si no informa, lo dice.
+
+**La distancia de enfoque que llega del navegador casi nunca es una distancia.**
+Android entrega `LENS_FOCUS_DISTANCE` en dioptrías (1/m), donde **0 es el
+infinito**, y Chromium invierte solo el rango de capacidades para darlo en
+metros; el valor en vivo llega a menudo como 0. Android admite además declarar
+la escala `UNCALIBRATED`, y entonces el número no corresponde a ninguna unidad
+física. En un S26+ real se leyó `automático continuo · enfocado a 0,00 m`, que
+es una cifra falsa con aspecto de medida. Ahora un 0 o un valor no finito se
+dan por **sin lectura utilizable**. No vuelvas a imprimir ese 0 como metros; `focusMode` y `focusDistance` solo existen en
 Chrome para Android, iOS Safari no los expone. Pendiente de decidir: guardar la
 distancia de enfoque en el perfil y avisar si al medir no se parece a la de la
 calibración, y ofrecer fijar el enfoque donde el navegador lo permita.
@@ -202,6 +211,11 @@ relativa se dispara sin que nada vaya mal.
 antes. Dos perfiles del mismo uso y la misma cámara no se eligen: el modelo
 toma el primero que encuentra, que es el viejo, y una recalibración podía no
 surtir efecto sin que nada lo dijera.
+
+**Un id en el HTML sale una sola vez.** Congelar y Cerrar se pintaban dos
+veces en la reducida, en Imagen y otra vez en Cámara, con los mismos `bFre` y
+`bCie`: `on()` ata solo al primero, así que el segundo par eran botones muertos
+que además ocupaban pantalla. Visto en una captura del usuario.
 
 **Importar nunca borra.** Ante choque de identificador se pregunta, y por
 omisión se conserva lo de aquí y lo de fuera entra aparte.
