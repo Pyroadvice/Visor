@@ -302,6 +302,10 @@ function congela(){
    los dos ángulos de la toma se escriben. Es la diferencia de fondo entre
    medir en vivo y medir sobre un archivo, y por eso la interfaz cambia. */
 const enCalib = () => S.vista==="ajustes" && S.sub==="calib";
+/* ¿Está puesta sobre la imagen la marca activa? El botón de quitar no tiene
+   sentido si no hay nada que quitar. */
+const puesta = i => i===-1 ? !!S.marks.origen
+                           : !!(S.marks.puntos[i] && S.marks.puntos[i].y!==null);
 const esArchivo = () => !!(S.src && S.src.origen==="archivo");
 const esVideo   = () => !!(S.src && S.src.kind==="video");
 const usoFuente = () => esArchivo() ? (esVideo()?"video":"foto") : "vivo";
@@ -397,7 +401,10 @@ function dibuja(){
   ctx.imageSmoothingEnabled = S.view.s<1;
   ctx.drawImage(S.src.el, S.view.tx, S.view.ty, S.src.w*S.view.s, S.src.h*S.view.s);
   const g=geom();
-  if(g && S.marks.origen){
+  /* Las referencias de medida son de la pantalla de medir. Dejarlas puestas
+     al pasar a Ajustes confunde: allí no se mide, y unas líneas sobre la
+     imagen parecen decir algo que no dicen. */
+  if(S.vista==="medir" && g && S.marks.origen){
     if(S.med.horiz) horizontales(g);
     if(S.reticula) reticula(g);
     if(S.med.obliq) oblicuas(g);
@@ -410,7 +417,7 @@ function dibuja(){
     S.calib.puntos.forEach((q,i)=>{ if(q.y!==null && q.y!==undefined)
       marca(q, COL[i%COL.length], (q.h===null||q.h===undefined?("marca "+(i+1)):fmtEtiq(+q.h)+" cm"),
             S.selCal===i); });
-  } else {
+  } else if(S.vista==="medir"){
     S.marks.puntos.forEach((q,i)=>{ if(q.y!==null) marca(q, COL[i%COL.length], String(i+1), S.sel===i); });
   }
   cruz();
@@ -608,7 +615,7 @@ function pinta(){
     ${ENS.map(e=>`<option value="${e.id}"${e.id===S.med.ensayoId?" selected":""}>${e.nombre}${
       e.hNom?" · "+fmtEtiq(+e.hNom)+" m ±"+fmt(+e.tol,0)+" %":""}</option>`).join("")}
   </select></div>
-  <div class="row"><label>Distancia</label><input type="number" step="0.01" id="iD" value="${S.med.d}"><span class="u">m</span></div>
+  <div class="row"><label>Distancia al punto de disparo</label><input type="number" step="0.01" id="iD" value="${S.med.d}"><span class="u">m</span></div>
   ${sug?`<div class="bt"><button class="mini" id="usaD">Usar ${fmtEtiq(sug.d)} m${
     sug.origen==="calculada"?" (sugerida)":""}</button></div>`:""}
   ${(Hn&&dAct)?`<div class="nota">Altura declarada ${fmtEtiq(Hn)} m ± ${fmt(+S.med.tol,0)} % ·
@@ -627,6 +634,8 @@ function pinta(){
     </div>
     <div class="bt"><button class="g" id="fijar" ${dentro()?"":"disabled"}>Fijar ${
       S.sel===-1?"el origen":"el punto "+(S.sel+1)}</button>
+      <button id="quitar" ${puesta(S.sel)?"":"disabled"}>Quitar</button>
+      ${(S.marks.origen||S.marks.puntos.some(q=>q.y!==null))?'<button class="mini" id="limpiar">Quitar todas</button>':""}
 </div>
     ${S.marks.origen?"":'<div class="nota">Pon la cruz sobre el punto de disparo y fija el origen. Las alturas se miden desde ahí.</div>'}
     <table><tr><th>Marca</th><th style="text-align:right">Altura</th><th style="text-align:right">±</th></tr>
@@ -696,7 +705,10 @@ function ata(){
   on("iD","change",e=>{ S.med.d=+e.target.value||0; guarda(); pinta(); });
   on("ens","change",e=>{
     const id=e.target.value;
-    if(!id){ S.med.ensayoId=""; S.med.ensayoNom=""; guarda(); pinta(); return; }
+    /* Quitar la configuración tiene que quitar lo que trajo. Antes solo se
+       olvidaba su nombre y las líneas seguían dibujadas, de modo que la
+       pantalla mostraba un criterio que ya no estaba seleccionado. */
+    if(!id){ quitaEnsayo(); guarda(); pinta(); return; }
     aplicaEnsayo(ensayoPorId(id)); guarda(); pinta();
   });
   on("usaD","click",()=>{
@@ -711,6 +723,18 @@ function ata(){
   on("masP","click",()=>{ S.marks.puntos.push({lab:"",x:null,y:null,hReal:null});
     S.sel=S.marks.puntos.length-1; pinta(); });
   on("fijar","click",fijaAqui);
+  on("quitar","click",()=>{
+    if(S.sel===-1) S.marks.origen=null;
+    else { const q=S.marks.puntos[S.sel]; if(q){ q.x=null; q.y=null; } }
+    pinta();
+  });
+  on("limpiar","click",()=>{
+    if(!confirm("¿Quitar el origen y todas las marcas de la pantalla?\n\n"
+      +"Solo se borran de la imagen; las etiquetas y las alturas reales que hayas escrito se conservan.")) return;
+    S.marks.origen=null;
+    S.marks.puntos.forEach(q=>{ q.x=null; q.y=null; });
+    S.sel=-1; pinta();
+  });
   $$(".lab").forEach(el=>el.addEventListener("change",e=>{
     S.marks.puntos[+e.target.dataset.i].lab=e.target.value; }));
   [["eNum","nEns"],["eRef","ref"],["eLote","lote"]].forEach(([id,k])=>
@@ -756,6 +780,7 @@ function pintaFS(){
     `<button class="${S.sel===-1?"p":""}" data-fs="o">Origen</button>`
     + S.marks.puntos.map((q,i)=>`<button class="${S.sel===i?"p":""}" data-fs="p${i}">${i+1}</button>`).join("")
     + `<button class="g" data-fs="fijar"${dentro()?"":" disabled"}>Fijar</button>`
+    + `<button class="x" data-fs="quitar"${puesta(S.sel)?"":" disabled"}>⌫</button>`
     + `<button class="x" data-fs="salir">✕</button>`;
   const he = R ? R.filter(x=>x.y!==null) : [];
   num.innerHTML = he.length
@@ -766,8 +791,20 @@ function pintaFS(){
     if(k==="salir") return fsSale();
     if(k==="o"){ S.sel=-1; pinta(); return; }
     if(k[0]==="p"){ S.sel=+k.slice(1); pinta(); return; }
-    if(k==="fijar") fijaAqui();
+    if(k==="fijar") return fijaAqui();
+    if(k==="quitar"){
+      if(S.sel===-1) S.marks.origen=null;
+      else { const q=S.marks.puntos[S.sel]; if(q){ q.x=null; q.y=null; } }
+      pinta();
+    }
   }));
+}
+/* Deja la pantalla como si no hubiera configuración: sin altura declarada,
+   sin oblicuas y sin alturas de referencia. */
+function quitaEnsayo(){
+  S.med.ensayoId=""; S.med.ensayoNom="";
+  S.med.hNom=""; S.med.angulos=""; S.med.alturas="";
+  S.med.obliq=false; S.med.horiz=false; S.reticula=false;
 }
 function fijaCalib(i){
   if(!dentro()) return;
@@ -886,7 +923,7 @@ function uiCalibB(){
       <option value="">— sin asociar —</option>
       ${S.camaras.map(c=>`<option value="${c.id}"${c.id===C.camaraId?" selected":""}>${c.nombre}</option>`).join("")}
     </select></div>`}
-    <div class="row"><label>Distancia</label><input type="number" step="0.1" id="cD" value="${C.d}"><span class="u">cm</span></div>
+    <div class="row"><label>Distancia a la pared</label><input type="number" step="0.1" id="cD" value="${C.d}"><span class="u">cm</span></div>
     <div class="row"><label>Altura lente</label><input type="number" step="0.1" id="cH" value="${C.hCam}"><span class="u">cm</span></div>
     <div class="row"><label>Sensor frontal</label><input type="text" inputmode="decimal" id="cS"
       value="${C.sensor}" placeholder="${aj?"recomendable":"obligatorio"}">
@@ -968,8 +1005,9 @@ function uiEnsayos(){
     <div class="row"><label>Tolerancia</label><input type="number" step="1" id="edT" value="${e.tol??20}"><span class="u">%</span></div>
     <div class="row"><label>Oblicuas</label><input type="text" id="edA" value="${(e.angulos||"").replace(/"/g,"&quot;")}" placeholder="15, 30"><span class="u">°</span></div>
     <div class="row"><label>Alturas</label><input type="text" id="edL" value="${(e.alturas||"").replace(/"/g,"&quot;")}" placeholder="20, 30"><span class="u">m</span></div>
-    <div class="row"><label>Distancia</label><input type="number" step="0.1" id="edD" value="${e.d??""}" placeholder="vacío = sugerida"><span class="u">m</span></div>
+    <div class="row"><label>Distancia fija</label><input type="number" step="0.1" id="edD" value="${e.d??""}" placeholder="vacío = sugerida"><span class="u">m</span></div>
     <div class="bt"><button class="g" id="edGua">Guardar</button>
+      ${e.id?'<button class="p" id="edNue">Guardar como nuevo</button>':""}
       ${e.id?'<button id="edBor">Borrar</button>':""}
       <button id="edCan">Cancelar</button></div>
     <div class="nota">Deja la altura declarada vacía para una familia que solo controla líneas, como voladores. Deja
@@ -1084,16 +1122,29 @@ function ataAjustes(){
   on("enN","click",()=>{ S.edEns={id:"", nombre:"", cat:"", hNom:null, tol:20,
     angulos:"", alturas:"", d:null}; pinta(); });
   on("edCan","click",()=>{ S.edEns=null; pinta(); });
-  on("edGua","click",()=>{
+  /* Guardar sobre el mismo, o guardar como uno nuevo partiendo de él, que es
+     como se hace una familia de artículos parecidos sin teclearlo todo. */
+  const guardaEns = nuevo => {
     const v=id=>$("#"+id)?$("#"+id).value:"";
-    const nom=(v("edN")||"").trim(); if(!nom){ alert("Ponle un nombre."); return; }
-    const e={ id:S.edEns.id||("e"+Date.now()), nombre:nom, cat:v("edC"),
+    let nom=(v("edN")||"").trim(); if(!nom){ alert("Ponle un nombre."); return; }
+    if(nuevo){
+      nom = prompt("Nombre de la configuración nueva:", nom+" (copia)");
+      if(!nom) return;
+      nom = nom.trim(); if(!nom) return;
+    }
+    const e={ id:(nuevo||!S.edEns.id)?("e"+Date.now()):S.edEns.id, nombre:nom, cat:v("edC"),
       hNom: v("edH")===""?null:+v("edH"), tol: v("edT")===""?20:+v("edT"),
       angulos:v("edA"), alturas:v("edL"), d: v("edD")===""?null:+v("edD"), nota:"" };
     const L=ensayosLee(); const i=L.findIndex(q=>q.id===e.id);
     if(i<0) L.push(e); else L[i]=e;
-    ensayosGuarda(L); S.edEns=null; pinta();
-  });
+    ensayosGuarda(L);
+    /* Si estaba aplicada la que se acaba de editar, se recarga para que la
+       pantalla refleje el cambio en vez de quedarse con lo anterior. */
+    if(S.med.ensayoId===e.id) aplicaEnsayo(e);
+    S.edEns=null; guarda(); pinta();
+  };
+  on("edGua","click",()=>guardaEns(false));
+  on("edNue","click",()=>guardaEns(true));
   on("edBor","click",()=>{
     const e=S.edEns; if(!e||!e.id) return;
     if(!confirm("¿Borrar la configuración «"+e.nombre+"»?\n\nNo afecta a ninguna medida ya hecha.")) return;

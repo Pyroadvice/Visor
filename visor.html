@@ -2379,7 +2379,14 @@ function enlaza(){
   });
   on("enSel","change",e=>{
     const id=e.target.value;
-    if(!id){ S.med.ensayoId=""; S.med.ensayoNom=""; guarda(); pinta(); return; }
+    /* Quitar la configuración quita también lo que trajo: si no, la pantalla
+       sigue mostrando un criterio que ya no está seleccionado. */
+    if(!id){
+      S.med.ensayoId=""; S.med.ensayoNom="";
+      S.med.hNom=""; S.med.angulos=""; S.med.alturas="";
+      S.med.obliq=false; S.med.horiz=false; S.reticula=false;
+      guarda(); pinta(); return;
+    }
     aplicaEnsayo(ensayoPorId(id)); guarda(); pinta();
   });
   on("enNueva","click",()=>{
