@@ -230,6 +230,16 @@ que además ocupaban pantalla. Visto en una captura del usuario.
 **Importar nunca borra.** Ante choque de identificador se pregunta, y por
 omisión se conserva lo de aquí y lo de fuera entra aparte.
 
+**GitHub Pages sirve el HTML con `cache-control: max-age=600`.** Diez minutos
+en los que el navegador usa su copia guardada, y en un móvil no hay recarga
+forzada cómoda: un cambio publicado y una pantalla que no cambia son
+indistinguibles, y se pierde el tiempo buscando un fallo que no existe. Por eso
+las dos páginas enseñan `selloVersion()`, que es `document.lastModified` del
+documento que el navegador está usando de verdad, venga de la red o de la
+caché: al pie de Ajustes en la reducida y en el bloque técnico de la completa.
+**Antes de diagnosticar que un cambio no surte efecto, comprueba esa fecha.**
+Para saltarse la caché en un móvil, abrir la dirección con `?v=` y un número.
+
 ## Cómo se trabaja aquí
 
 - **Comprueba antes de dar algo por bueno**: con los números, con una escena

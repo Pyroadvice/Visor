@@ -940,6 +940,18 @@ async function abreCamara(camId){
    que declara el perfil, así que hay que saber dónde estaba enfocado cada vez.
    `focusMode` y `focusDistance` solo existen en Chrome para Android; iOS Safari
    no los expone, y entonces no hay nada que leer ni que fijar. */
+/* ¿ESTOY VIENDO LA ÚLTIMA VERSIÓN? GitHub Pages sirve el HTML con
+   `cache-control: max-age=600`, así que el navegador se queda con la copia
+   anterior hasta diez minutos y en un móvil no hay recarga forzada cómoda.
+   `document.lastModified` es la fecha del documento que el navegador está
+   usando de verdad, venga de la red o de la caché: si no coincide con la del
+   último cambio, se está mirando una versión vieja y no un fallo. Sin esto, un
+   cambio publicado y una pantalla que no cambia son indistinguibles. */
+function selloVersion(){
+  const d = new Date(document.lastModified);
+  return isFinite(d) ? d.toLocaleString("es-ES") : "desconocida";
+}
+
 function leeEnfoque(track){
   const cap = track && track.getCapabilities ? track.getCapabilities() : null;
   const set = track && track.getSettings ? track.getSettings() : null;
@@ -1598,6 +1610,7 @@ function uiMedida(m){
       <div class="kv"><span>perfil</span><b>${perfil().name}</b></div>
       <div class="kv"><span>fotograma</span><b>${S.src.w}×${S.src.h} px</b></div>
       <div class="kv"><span>distancia focal (f)</span><b>${fmt(g.f,1)} px (${fmt(perfil().fRel,5)})</b></div>
+      <div class="kv"><span>versión de la página</span><b>${selloVersion()}</b></div>
       <div class="kv"><span>enfoque</span><b>${enfoqueTexto()||"sin cámara abierta"}</b></div>
       ${S.enfoque?`<div class="kv"><span>lo que informa el navegador</span><b style="font:11px ui-monospace,monospace">${
         JSON.stringify(S.enfoque)}</b></div>`:""}

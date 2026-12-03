@@ -267,6 +267,18 @@ async function listaCamaras(){ try{ await navigator.mediaDevices.enumerateDevice
    que declara el perfil, así que hay que saber dónde estaba enfocado cada vez.
    `focusMode` y `focusDistance` solo existen en Chrome para Android; iOS Safari
    no los expone, y entonces no hay nada que leer ni que fijar. */
+/* ¿ESTOY VIENDO LA ÚLTIMA VERSIÓN? GitHub Pages sirve el HTML con
+   `cache-control: max-age=600`, así que el navegador se queda con la copia
+   anterior hasta diez minutos y en un móvil no hay recarga forzada cómoda.
+   `document.lastModified` es la fecha del documento que el navegador está
+   usando de verdad, venga de la red o de la caché: si no coincide con la del
+   último cambio, se está mirando una versión vieja y no un fallo. Sin esto, un
+   cambio publicado y una pantalla que no cambia son indistinguibles. */
+function selloVersion(){
+  const d = new Date(document.lastModified);
+  return isFinite(d) ? d.toLocaleString("es-ES") : "desconocida";
+}
+
 function leeEnfoque(track){
   const cap = track && track.getCapabilities ? track.getCapabilities() : null;
   const set = track && track.getSettings ? track.getSettings() : null;
@@ -959,6 +971,9 @@ function uiAjustes(){
   else if(S.sub==="calib") h+=uiCalibB();
   else if(S.sub==="ensayos") h+=uiEnsayos();
   else h+=uiDatos();
+  h += `<div class="nota" style="opacity:.65;margin-top:18px">Versión de esta página:
+    <b>${selloVersion()}</b>. Si acabas de publicar un cambio y aquí sigue la fecha vieja, el navegador está
+    sirviendo su copia guardada: abre la página añadiendo <b>?v=</b> y un número al final de la dirección.</div>`;
   return h;
 }
 
