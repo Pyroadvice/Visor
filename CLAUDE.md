@@ -17,6 +17,7 @@ Habla en **español**, tono técnico y directo.
 | `crono.js` | **El motor del cronómetro**: fuentes UTC, incertidumbre, criterio, regla de decisión, resultados, registro, el editor de criterio e intervalos (`uiCriterio`/`ataCriterio`) y el lector del display (`leeDisplay`) |
 | `crono.css` | Estilos de las dos páginas del cronómetro, incluido el registro impreso |
 | `banco.js` | Banco de pruebas del cronómetro: `node banco.js` |
+| `banco-datos.js` | Datos reales para el banco: plantillas de dígitos y la foto de un display. Solo lo usa `banco.js` |
 | `nivel.html` | Diagnóstico de sensores |
 | `modelo.js` | **El modelo de medida**: `geom()`, `medidas()` y la distancia efectiva (`dObl()`, `dEfectiva()`, `dHoriz()`) |
 | `calib.js` | **El ajuste de calibración**: `ajusta()`, `ajustaRoll()`, `sospechosa()`, `escalas()`, `registroCalib()` |
@@ -246,18 +247,43 @@ punto guarda en `p.lectura` si fue aceptada, corregida o tecleada, y eso sale
 en el registro: quien lo audite tiene que poder ver qué cifras las puso una
 persona y qué cifras venían propuestas.
 
-**Lee siete segmentos, no tipografías normales.** Es el display de un
-cronómetro de laboratorio, no el de una app en pantalla: `_leeDigito7()` muestrea
-siete zonas fijas por dígito y una tipografía proporcional no las enciende.
-Comprobado con una foto real de una app de cronómetro, recortada limpia a 440 px:
-devuelve `null`, igual que un render en DejaVuSans. No es un fallo de encuadre.
-Cuando no puede leerlo lo dice en la tarjeta del punto y ofrece reintentar sobre
-la foto ya tomada (`leeDeFoto()`, que prueba lo encuadrado y luego el fotograma
-entero); abstenerse en silencio parecía que la función no hacía nada.
+**Hay dos lectores, y se prueban en ese orden.** `leeDisplay()` lee siete
+segmentos, que es lo que lleva un cronómetro de mano; `leeTexto()` lee
+tipografías normales, que es lo que lleva una app en la pantalla de otro móvil.
+No son intercambiables: `_leeDigito7()` muestrea siete zonas fijas por dígito y
+una tipografía de palo seco no las enciende, comprobado con una foto real que
+devuelve `null` igual que un render en DejaVuSans. `leeTexto()` compara cada
+bloque contra plantillas que **dibuja el propio navegador** en varias familias y
+pesos, normalizadas en una rejilla 12×18: al normalizar desaparecen tamaño y
+grosor de trazo, que es lo que cambia de una fuente a otra, y queda la forma.
 
-Los umbrales están puestos del lado de abstenerse, no del lado de acertar:
-sobre 300 escenas sintéticas, 191 correctas, 109 abstenciones y ninguna
-equivocada. Una propuesta falsa que el operador no cace acaba en el registro;
+Tres cosas de `leeTexto()` que costaron encontrar y no conviene deshacer:
+- **Aísla la banda de la lectura** antes de partir en columnas. Las etiquetas
+  pequeñas de debajo («hr minuto seg») caen en las mismas columnas y hunden el
+  parecido de todos los dígitos: en la foto real, los ceros pasaban de 0,99 a
+  0,66 solo por eso.
+- **Los dos puntos se deciden por la forma, no por el parecido**
+  (`_manchasV()`): ninguna cifra se parte en dos manchas verticales y ellos sí
+  siempre. Con plantillas malas, el parecido los daba como «1», que es una
+  lectura falsa en mitad de la cifra.
+- **La coma se decide por su sitio**: es mucho más baja que un dígito y se
+  apoya en la línea base. Por parecido se confundía con un «1» en varias
+  tipografías.
+
+Medido sobre 300 escenas de seis tipografías con giro, desenfoque, ruido y
+desnivel de luz: 285 correctas, 15 abstenciones, **ninguna equivocada**. Sobre
+la foto real lee `00:00:14,24`, y deja de leerla por debajo de unos 264 px de
+ancho de recorte; el recorte que le llega son 440. `banco-datos.js` guarda esa
+foto y esas plantillas para que el banco lo compruebe de verdad.
+
+Cuando ninguno de los dos puede, se dice en la tarjeta del punto y se ofrece
+reintentar sobre la foto ya tomada (`leeDeFoto()`, que prueba lo encuadrado y
+luego el fotograma entero); abstenerse en silencio parecía que la función no
+hacía nada.
+
+Los umbrales de los dos lectores están puestos del lado de abstenerse, no del
+lado de acertar: el de siete segmentos da, sobre 300 escenas sintéticas, 191
+correctas, 109 abstenciones y ninguna equivocada. Una propuesta falsa que el operador no cace acaba en el registro;
 una abstención solo le obliga a teclear. La confianza que devuelve el lector se
 guarda pero no filtra nada, porque medida no separa aciertos de fallos. **Está
 sin contrastar contra fotos de cronómetros reales** y así está marcada en
@@ -265,9 +291,10 @@ pantalla y en el registro.
 
 ## Pendiente
 
-- Contrastar la lectura asistida del display contra fotografías de cronómetros
-  reales, con el aparato delante: hasta ahora solo está medida sobre escenas
-  sintéticas. Hasta entonces sigue marcada como en pruebas.
+- Contrastar los dos lectores con los aparatos delante. El de tipografías ya
+  está medido contra una foto real; el de siete segmentos, solo contra escenas
+  sintéticas, y es el que más se va a usar: hacen falta fotos de un cronómetro
+  de mano. Hasta entonces la función sigue marcada como en pruebas.
 - Validar en campo la calibración rehecha y una medida de contraste con la
   casilla de altura real: si la escala sale 1,00, el arreglo de la cámara en
   vivo queda confirmado.

@@ -1184,7 +1184,9 @@ function leeDeFuente(fuente, vw, vh, z){
     ctx.drawImage(fuente, vw*z.x, vh*z.y, vw*z.w, vh*z.h, 0, 0, W, H);
     const d=ctx.getImageData(0,0,W,H).data, g=new Float32Array(W*H);
     for(let i=0,j=0;i<g.length;i++,j+=4) g[i]=0.299*d[j]+0.587*d[j+1]+0.114*d[j+2];
-    const r=leeDisplay(g,W,H);
+    /* Primero siete segmentos, que es lo que lleva un cronómetro de mano;
+       si no sale, tipografía normal, que es lo que lleva una app en pantalla. */
+    const r=(()=>{ const q=leeDisplay(g,W,H); return q.texto?q:leeTexto(g,W,H); })();
     if(!r.texto) return null;
     const s=segundosDe(r.texto);
     return isFinite(s)&&s>=0 ? {texto:r.texto, seg:s, conf:+r.conf.toFixed(4)} : null;
@@ -1247,8 +1249,8 @@ function ataLectura(){
     const p=porId(e.currentTarget.dataset.id); if(!p) return;
     const r=await leeDeFoto(p);
     if(r){ p.prop=r; guarda(); pinta(); }
-    else alert("Sigo sin poder leerlo. El lector es de siete segmentos, como el display de un cronómetro "+
-               "de laboratorio; no lee tipografías normales, como las de una app en pantalla. Escribe la lectura.");
+    else alert("Sigo sin poder leerlo. Prueba a acercarte, a encuadrar solo las cifras dentro del recuadro "+
+               "y a evitar reflejos sobre el display. Si no, escribe la lectura.");
   }));
   document.querySelectorAll(".pok").forEach(b=>b.addEventListener("click",e=>{
     const p=porId(e.currentTarget.dataset.id); if(!p||!p.prop) return;
@@ -1291,3 +1293,161 @@ function ataLectura(){
    reales, que es la única prueba que vale. Hasta entonces, la función va
    marcada como en pruebas en la pantalla y en el registro.
 --------------------------------------------------------------------------- */
+
+/* =========================================================================
+   LECTOR DE TIPOGRAFÍAS NORMALES
+
+   El de siete segmentos no sirve para un display que no lo es: la app de
+   cronómetro de otro móvil, un reloj digital con tipografía de palo seco.
+   Aquí cada bloque se compara contra plantillas que dibuja el propio
+   navegador, en varias familias y pesos, y se abstiene si el parecido no es
+   claro o si el mejor candidato y el segundo están demasiado juntos.
+   ========================================================================= */
+const GW_T=12, GH_T=18, UMB_T=0.80, MAR_T=0.05;
+let PLANT=null;
+
+/* Rasgo de un bloque: su tinta, recortada a su caja y llevada a una rejilla
+   fija de 12×18, normalizada. Al normalizar desaparecen el tamaño y el grosor
+   del trazo, que es lo que cambia entre una fuente y otra; queda la forma. */
+function _rasgoT(b,W,x0,x1,y0,y1){
+  let t=-1, bm=-1;
+  for(let y=y0;y<y1;y++){ let n=0; for(let x=x0;x<x1;x++) n+=b[y*W+x];
+    if(n){ if(t<0) t=y; bm=y; } }
+  if(t<0) return null;
+  const ah=bm-t+1, aw=x1-x0, v=new Float32Array(GW_T*GH_T);
+  for(let gy=0;gy<GH_T;gy++){
+    const ya=t+Math.floor(gy*ah/GH_T), yb=Math.max(ya+1, t+Math.floor((gy+1)*ah/GH_T));
+    for(let gx=0;gx<GW_T;gx++){
+      const xa=x0+Math.floor(gx*aw/GW_T), xb=Math.max(xa+1, x0+Math.floor((gx+1)*aw/GW_T));
+      let n=0,m=0;
+      for(let y=ya;y<yb;y++) for(let x=xa;x<xb;x++){ n+=b[y*W+x]; m++; }
+      v[gy*GW_T+gx]= m ? n/m : 0;
+    }
+  }
+  let s=0; for(let i=0;i<v.length;i++) s+=v[i]*v[i];
+  s=Math.sqrt(s); if(!(s>0)) return null;
+  for(let i=0;i<v.length;i++) v[i]/=s;
+  return {v, y0:t, y1:bm};
+}
+
+/* Las plantillas las dibuja el navegador con sus propias fuentes, así que se
+   parecen a lo que de verdad enseña una pantalla de ese aparato. Varios pesos
+   porque el grosor del trazo es lo que más separa una fuente de otra. */
+function _plantillasT(){
+  if(PLANT) return PLANT;
+  PLANT={};
+  try{
+    const W=120,H=160;
+    const c=document.createElement("canvas"); c.width=W; c.height=H;
+    const ctx=c.getContext("2d"); if(!ctx) return PLANT;
+    const vistos=new Set();
+    for(const fam of ["system-ui","Arial","Helvetica","Roboto","sans-serif"])
+      for(const peso of [300,400,600])
+        for(let d=0;d<10;d++){
+          ctx.fillStyle="#fff"; ctx.fillRect(0,0,W,H);
+          ctx.fillStyle="#000"; ctx.font=peso+" 110px "+fam;
+          ctx.textBaseline="alphabetic"; ctx.textAlign="center";
+          ctx.fillText(String(d), W/2, 132);
+          const im=ctx.getImageData(0,0,W,H).data, b=new Uint8Array(W*H);
+          let x0=W, x1=-1;
+          for(let i=0,j=0;i<b.length;i++,j+=4) if(im[j]<128){
+            b[i]=1; const x=i%W; if(x<x0) x0=x; if(x>x1) x1=x; }
+          if(x1<x0) continue;
+          const r=_rasgoT(b,W,x0,x1+1,0,H);
+          if(!r) continue;
+          /* Si la familia no existe el navegador sustituye por otra y saldría
+             la misma plantilla repetida: no aporta y multiplica el coste. */
+          const clave=d+"|"+Array.from(r.v,z=>Math.round(z*24)).join("");
+          if(vistos.has(clave)) continue;
+          vistos.add(clave);
+          (PLANT[d]=PLANT[d]||[]).push(r.v);
+        }
+  }catch(e){}
+  return PLANT;
+}
+
+/* Cuántas manchas separadas en vertical tiene un bloque. Ninguna cifra se
+   parte en dos; los dos puntos sí, siempre. Es una propiedad de la forma y no
+   del parecido, así que vale aunque las plantillas sean malas: sin esto, con
+   plantillas pobres los dos puntos se leían como un «1», que es una lectura
+   falsa en mitad de la cifra. */
+function _manchasV(b,W,x0,x1,y0,y1){
+  let tramos=0, dentro=false, hueco=0, hmax=0;
+  for(let y=y0;y<y1;y++){
+    let n=0; for(let x=x0;x<x1;x++) n+=b[y*W+x];
+    if(n){ if(!dentro){ tramos++; dentro=true; if(hueco>hmax) hmax=hueco; } hueco=0; }
+    else { dentro=false; hueco++; }
+  }
+  return {tramos, hueco:hmax};
+}
+function leeTexto(gris,W,H,plant){
+  try{
+    const b=_binariza(gris,W,H);
+    if(!b) return {texto:null,conf:0};
+    const T=plant||_plantillasT();
+    if(!T||!T[0]||!T[0].length) return {texto:null,conf:0};
+    /* La banda de la lectura es el tramo seguido de filas con más tinta. Sin
+       aislarla, las etiquetas pequeñas de debajo («hr minuto seg» en una app)
+       entran en las mismas columnas y hunden el parecido de todos los dígitos:
+       sobre una foto real los ceros pasaban de 0,99 a 0,66. */
+    const fil=new Int32Array(H); let mx=0;
+    for(let y=0;y<H;y++){ let n=0; for(let x=0;x<W;x++) n+=b[y*W+x]; fil[y]=n; if(n>mx) mx=n; }
+    if(!mx) return {texto:null,conf:0};
+    const u=mx*0.18;
+    let y0=0, y1=-1, ca=-1;
+    for(let y=0;y<=H;y++){
+      if(y<H && fil[y]>u){ if(ca<0) ca=y; }
+      else if(ca>=0){ if(y-ca > y1-y0){ y0=ca; y1=y; } ca=-1; }
+    }
+    if(y1<=y0) return {texto:null,conf:0};
+    const col=new Int32Array(W);
+    for(let x=0;x<W;x++){ let n=0; for(let y=y0;y<y1;y++) n+=b[y*W+x]; col[x]=n; }
+    const bl=[]; let a=-1;
+    for(let x=0;x<=W;x++){
+      if(x<W && col[x]>0){ if(a<0) a=x; }
+      else if(a>=0){ if(x-a>=3) bl.push([a,x]); a=-1; }
+    }
+    if(bl.length<3) return {texto:null,conf:0};
+    const inf=[];
+    for(const [xa,xz] of bl){
+      const r=_rasgoT(b,W,xa,xz,y0,y1);
+      if(!r) return {texto:null,conf:0};
+      let d1=null, s1=-2, s2=-2;
+      for(const d in T){
+        let s=-2;
+        for(const t of T[d]){ let q=0; for(let i=0;i<t.length;i++) q+=t[i]*r.v[i]; if(q>s) s=q; }
+        if(s>s1){ s2=s1; s1=s; d1=d; } else if(s>s2) s2=s;
+      }
+      const m=_manchasV(b,W,xa,xz,y0,y1);
+      inf.push({w:xz-xa, y0:r.y0, y1:r.y1, d:d1, s1, s2, tramos:m.tramos, hueco:m.hueco});
+    }
+    const esDig = x => x.s1>=UMB_T && x.s1-x.s2>=MAR_T;
+    const dig=inf.filter(esDig);
+    if(dig.length<2) return {texto:null,conf:0};
+    const an=dig.map(x=>x.w).sort((p,q)=>p-q), wd=an[an.length>>1];
+    const t0=Math.min(...dig.map(x=>x.y0)), t1=Math.max(...dig.map(x=>x.y1)), hd=t1-t0;
+    let out="", conf=1;
+    for(const x of inf){
+      /* Dos manchas con hueco en un bloque estrecho: son los dos puntos. Se
+         decide antes de mirar el parecido, porque es más fiable que él. */
+      if(x.w <= wd*0.55 && x.tramos===2 && x.hueco >= hd*0.12){ out+=":"; continue; }
+      if(esDig(x)){
+        /* Una coma se parece a un «1» en varias tipografías, y el parecido
+           basta para colarse. Lo que no se parece es su sitio: la coma es
+           bastante más baja que un dígito y se apoya en la línea base. */
+        if((x.y1-x.y0) < hd*0.45 && x.y0 > t0+hd*0.5) out+=",";
+        else { out+=x.d; conf=Math.min(conf, x.s1-x.s2); }
+        continue;
+      }
+      /* Una esquirla mucho más fina que los dos puntos es suciedad del borde,
+         no un carácter: descartarla es mejor que abstenerse por ella. */
+      if(x.w < wd*0.12) continue;
+      /* Un «1» es estrecho, pero ocupa toda la altura del dígito. Si se colara
+         por aquí saldría «:» en su lugar: una lectura falsa, no una
+         abstención, que es justo lo que no puede pasar. */
+      if(x.w > wd*0.55 || (x.y1-x.y0) > hd*0.78) return {texto:null,conf:0};
+      out += (x.y0 > t0+hd*0.5) ? "," : ":";
+    }
+    return {texto:out, conf};
+  }catch(e){ return {texto:null,conf:0}; }
+}

@@ -675,6 +675,53 @@ setTimeout(async () => {
      /exigidas/.test(wBas.document.getElementById("app").innerHTML), true);
   w.eval(`D.tur=5; D.mpeOp="suma";`);
 
+
+  console.log("\n== lector de tipografias normales ==");
+  /* Contra datos reales, no sinteticos: el recorte del display de una app de
+     cronometro fotografiada con el movil, y plantillas de cinco tipografias.
+     En el navegador las plantillas las dibuja el canvas; aqui no hay canvas,
+     asi que vienen de banco-datos.js. */
+  const DAT = require("./banco-datos.js");
+  const leeT = w.eval("leeTexto"), segT = w.eval("segundosDe");
+  const TR = DAT.plantillasReales(), FOTO = DAT.fotoReal();
+  const leeFoto = (g, op) => leeT(g || FOTO, (op && op.W) || DAT.FOTO_W, (op && op.H) || DAT.FOTO_H, TR).texto;
+  ok("lee el display de una foto de verdad", leeFoto(), DAT.FOTO_TXT);
+  ok("y sale el numero", segT(DAT.FOTO_TXT), 14.24, 1e-9);
+  ok("el de siete segmentos no puede con ella, por eso hay dos",
+     w.eval("leeDisplay")(FOTO, DAT.FOTO_W, DAT.FOTO_H).texto, null);
+  ok("sin plantillas no inventa nada", leeT(FOTO, DAT.FOTO_W, DAT.FOTO_H, {}).texto, null);
+  {
+    /* Ruido: puede dejar de leerla, lo que no puede es leer otra cosa. */
+    let distinto = 0;
+    for (let k = 1; k <= 6; k++) {
+      const g = Float32Array.from(FOTO);
+      let x = k * 7919;
+      for (let i = 0; i < g.length; i++) {
+        x = (x * 1103515245 + 12345) & 0x7fffffff;
+        g[i] = Math.max(0, Math.min(255, g[i] + ((x % 1000) / 1000 - 0.5) * 6 * k));
+      }
+      const r = leeFoto(g);
+      if (r !== null && r !== DAT.FOTO_TXT) distinto++;
+    }
+    ok("con ruido creciente nunca lee otra cosa", distinto, 0);
+  }
+  {
+    const g = Float32Array.from(FOTO);
+    for (let y = 10; y < DAT.FOTO_H - 10; y++) { g[y * DAT.FOTO_W + 1] = 0; g[y * DAT.FOTO_W + 2] = 0; }
+    ok("una esquirla en el borde no la tumba", leeFoto(g), DAT.FOTO_TXT);
+  }
+  {
+    /* A la mitad de resolucion deja de distinguir y se abstiene: medido, el
+       limite esta cerca de 264 px de ancho para esta foto. */
+    const W2 = DAT.FOTO_W >> 1, H2 = DAT.FOTO_H >> 1, g = new Float32Array(W2 * H2);
+    for (let y = 0; y < H2; y++) for (let x = 0; x < W2; x++) g[y * W2 + x] = FOTO[(y * 2) * DAT.FOTO_W + x * 2];
+    ok("a la mitad de resolucion se abstiene", leeFoto(g, { W: W2, H: H2 }), null);
+  }
+  ok("leeDeFuente prueba los dos lectores", /leeDisplay\(g,W,H\);[\s\S]{0,80}leeTexto\(g,W,H\)/.test(
+     fs.readFileSync(path.join(AQUI, "crono.js"), "utf8")), true);
+  ok("y la basica lo tiene por cargar el mismo motor",
+     /crono\.js/.test(fs.readFileSync(path.join(AQUI, "crono-basico.html"), "utf8")), true);
+
   console.log(`\n${"=".repeat(58)}`);
   console.log(`${pruebas - fallos} de ${pruebas} comprobaciones correctas` + (fallos ? `  ·  ${fallos} FALLOS` : "  ·  sin fallos"));
   process.exit(fallos ? 1 : 0);
