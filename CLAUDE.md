@@ -1,0 +1,136 @@
+# Visor pirotécnico — contexto del proyecto
+
+Herramientas propias de **Pyroadvice** (Nicolás) para control de calidad en
+pirotecnia. Se publican en GitHub Pages desde la rama `main`.
+
+Habla en **español**, tono técnico y directo.
+
+## Qué hay aquí
+
+| Archivo | Qué es |
+|---|---|
+| `index.html` | Portal: elige herramienta |
+| `visor.html` | Verificación de alturas, versión completa: foto, vídeo, en vivo, cámaras, calibración, bloque técnico |
+| `basico.html` | Lo mismo en versión reducida: medir y, tras la pestaña Ajustes, cámaras, perfiles, calibrar, ensayos y datos |
+| `cronometro.html` | Verificación de cronómetros contra UTC. **Autónomo**, no usa los `.js` compartidos |
+| `nivel.html` | Diagnóstico de sensores |
+| `modelo.js` | **El modelo de medida**: `geom()` y `medidas()` |
+| `calib.js` | **El ajuste de calibración**: `ajusta()`, `ajustaRoll()`, `sospechosa()`, `escalas()`, `registroCalib()` |
+| `ensayos.js` | Configuraciones de ensayo guardadas y distancia sugerida |
+| `datos.js` | Exportar e importar perfiles, cámaras y configuraciones |
+| `pantalla.js` | Pantalla completa y su superposición |
+
+`cronometro.html` se desarrolla en su propia conversación y no comparte
+código con el resto: si trabajas en los visores, no lo toques, y al revés.
+
+`visor.html` y `basico.html` **cargan los mismos cuatro `.js`**. Eso es
+deliberado: son dos herramientas para el mismo ensayo y, con una copia del
+modelo cada una, acabarían dando números distintos sin que nadie se enterase
+hasta tener que explicarlo en una auditoría. **No dupliques el modelo ni el
+ajuste.** Si tocas uno, has tocado las dos páginas: compruébalo en las dos.
+
+Los `.js` compartidos esperan de la página que los usa: `S`, `perfil()`,
+`tiltUsado()`, `rollUsado()`, `vacio()`, `fmt()`, `ROLL_AVISO`. El contrato
+está escrito en la cabecera de cada archivo.
+
+## El modelo, en una línea
+
+Altura = `(r_punto − r_origen) · d`, con `r = tan(atan(−v/f) + φ)`, donde `v`
+es la fila desbalanceada respecto al centro óptico. La focal se guarda
+relativa a la altura del fotograma (`fRel`), de modo que un cambio de
+resolución con la misma relación de aspecto no rompe nada; un cambio de
+**campo de visión** sí.
+
+## Decisiones ya tomadas. No las deshagas sin hablarlo
+
+**Lectura del inclinómetro ≠ ángulo del eje óptico.** `tiltLeido()` y
+`rollLeido()` son la desviación respecto al plomo: valen 0,00° con el móvil
+recto y son lo único que se enseña en la insignia y en las cifras grandes.
+`tiltUsado()` y `rollUsado()` les suman δ y δρ y son lo que entra en el
+modelo. Mezclarlas hizo que un δ mal calibrado contestara «35°» a la pregunta
+«¿lo tengo recto?». La cadena completa va solo en Trazabilidad.
+
+**δ solo se mide si la propia app capturó el fotograma.** Una foto no guarda
+el ángulo del aparato, y una lectura tomada antes o después de disparar no es
+la de la toma. Calibrando desde archivo, δ es recomendable pero no
+obligatorio, y sin él el perfil se guarda con δ = 0 y el ángulo se escribe al
+medir. δ por encima de `DELTA_MAX` (3°) se marca como no creíble: la
+desalineación mecánica es de décimas de grado.
+
+**`ajustaRoll()` fija x₀ en el centro del fotograma.** Dejarlo libre es
+degenerado: sobre un tramo vertical corto la curva de perspectiva es casi una
+recta en `y`, absorbe toda la inclinación y ρ sale siempre cero. Verificado
+con escena sintética: ρ real 0,75° → ajuste libre 0,000°, ajuste con x₀ fijo
+0,750°. El precio es un sesgo de unos 0,09° por lo que se desconoce de x₀, y
+está declarado como incertidumbre.
+
+**`sospechosa()` prueba marcas sueltas y parejas.** Una marca mala se
+encuentra dejando fuera una cada vez; dos no, porque con la otra dentro el
+ajuste sigue malo y ninguna parece culpable. Pasa al teclear una fila de
+alturas: es fácil saltarse una y correr las siguientes.
+
+**`escalas()` no depende del ajuste y por eso es más fiable que su error.**
+Compara la escala aparente en px/cm entre marcas consecutivas; la que se sale
+más del 15 % sale en rojo antes de pulsar Ajustar.
+
+**Las verticales del mundo convergen.** `traza()` lleva el término
+`1/(r·senφ + cosφ)` y parte de la tangente lateral del origen. Sin eso, la
+vertical de referencia no cruza marcas que sí están a plomo.
+
+**`abreDirecto` nunca se cablea como manejador de evento.** Recibiría el
+Event en el primer parámetro, que es el deviceId; un Event es truthy, la
+petición falla, la cascada cae a `facingMode` y se abre otra cámara sin el
+zoom guardado. Eso produjo medidas con un 46 % de error de escala.
+
+**Los campos de ángulo son `type="text"` con `inputmode="decimal"`.** Un
+`type="number"` descarta un «−» a medio teclear y el teclado de Android no
+trae tecla de menos. Llevan un botón ± al lado y `numDe()` admite coma.
+
+**El veredicto de conformidad no se despacha con un «cumple».** Se compara el
+intervalo medido ± U con el admisible y se distinguen tres casos: dentro,
+fuera, o cruzando el límite. En el tercero se dice que depende de la regla de
+decisión acordada, porque esa regla la fija el criterio acordado y no el
+instrumento.
+
+**El criterio del 4 % se refiere a la altura que se verifica**, no a la más
+pequeña que se haya marcado de paso: en alturas pequeñas la incertidumbre
+relativa se dispara sin que nada vaya mal.
+
+**Calibrar una cámara en vivo sustituye su calibración anterior**, preguntando
+antes. Dos perfiles del mismo uso y la misma cámara no se eligen: el modelo
+toma el primero que encuentra, que es el viejo, y una recalibración podía no
+surtir efecto sin que nada lo dijera.
+
+**Importar nunca borra.** Ante choque de identificador se pregunta, y por
+omisión se conserva lo de aquí y lo de fuera entra aparte.
+
+## Cómo se trabaja aquí
+
+- **Comprueba antes de dar algo por bueno**: con los números, con una escena
+  sintética, o cargando la página en jsdom y ejecutando sus funciones. Varias
+  de las decisiones de arriba salieron de que la comprobación contradijo lo
+  que parecía evidente. Si algo no se puede comprobar, dilo.
+- **No borres archivos sin preguntar.**
+- Distingue lo que la norma exige, lo que es práctica aceptada y lo que es
+  recomendación propia. No presentes lo segundo o lo tercero como obligación.
+- No inventes artículos, apartados ni referencias normativas.
+- Interfaz: lo justo en pantalla. La información que justifica el método,
+  accesible pero aparte, para quien tenga que auditarla.
+- Mensajes de commit en español, explicando **por qué**, no solo qué.
+
+## Normas de referencia que se citan en la app
+
+EN 16261-2 y -3 para tolerancias y método de medida, EN 15947 para F1–F3.
+Están citadas como **preajustes a confirmar contra la edición aplicable**, no
+como cita normativa. Mantén esa prudencia.
+
+## Pendiente
+
+- Validar en campo la calibración rehecha y una medida de contraste con la
+  casilla de altura real: si la escala sale 1,00, el arreglo de la cámara en
+  vivo queda confirmado.
+- Congelar una versión de producción (`/v1/`) separada de la de desarrollo,
+  antes de poner esto en manos de un cliente: hoy un informe de enero no se
+  puede reproducir si el modelo cambia en marzo.
+- No hay banco de pruebas en el repositorio. Las comprobaciones se han hecho
+  con guiones de jsdom de usar y tirar. Convendría dejar uno fijo.
