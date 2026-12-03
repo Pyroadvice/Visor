@@ -209,6 +209,9 @@ function pinta(){
      caso peor: ahí el término del oscilador pesa más. */
   const dTprev=Math.max(1,...pr.puntos.map(p=>+p.nom||0));
   const pre=presupuesto(null,null,dTprev), margen=mpeDe(dTprev)/pre.U;
+  /* Sin margen exigido no se da ni visto bueno ni aviso: la casilla vacía
+     valía 0 y cualquier margen salía con ✓ sin que nadie lo hubiera exigido. */
+  const exige=isFinite(+D.tur)&&+D.tur>0;
   h+=`<h2>Criterio de aceptación</h2>`+uiCriterio();
   h+=`<div class="row"><label>Margen mínimo exigido</label><input type="number" step="1" id="fTur" value="${esc(D.tur)}"><span class="u">: 1</span></div>
 
@@ -244,9 +247,9 @@ function pinta(){
   <div class="card">
     <div class="kv"><span>incertidumbre por punto</span><b>${fmt(pre.uPt,4)} s</b></div>
     <div class="kv"><span>U del intervalo a ${esc(nomTxt(dTprev))} (k = 2)</span><b>± ${fmt(pre.U,4)} s</b></div>
-    <div class="kv"><span>margen en ese intervalo</span><b>${fmt(margen,1)} : 1 ${margen>=D.tur?"✓":"✗"}</b></div>
+    <div class="kv"><span>margen en ese intervalo</span><b>${fmt(margen,1)} : 1 ${exige?(margen>=D.tur?"✓":"✗"):""}</b></div>
   </div>`;
-  if(margen<D.tur)
+  if(exige&&margen<D.tur)
     h+=`<div class="verdict v-na">El método no alcanza el margen exigido: la incertidumbre es grande frente a la
       tolerancia. ${D.regla==="simple"
         ? "Con aceptación simple eso importa, porque la regla se apoya precisamente en que el margen sea suficiente: "+

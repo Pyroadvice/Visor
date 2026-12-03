@@ -210,6 +210,20 @@ EN 16261-2 y -3 para tolerancias y método de medida, EN 15947 para F1–F3.
 Están citadas como **preajustes a confirmar contra la edición aplicable**, no
 como cita normativa. Mantén esa prudencia.
 
+**El término fijo y el proporcional se combinan como diga el equipo**, no
+siempre sumándose (`emaDe()`, `D.mpeOp` y `t.op`). Con 0,1 s y 2 %, a 1 min el
+error máximo sale 1,300 s sumando, 1,200 s con «el mayor de los dos» y 0,100 s
+con «el menor», que es usar el fijo como tope. Las tres redacciones existen en
+especificaciones reales y no son equivalentes: la elige quien verifica, leyendo
+la del aparato, y queda escrita en el registro. Por omisión se suma, que es
+como venía. Si uno de los dos términos vale 0 manda el otro: un criterio de 0 s
+no es un criterio, es un equipo que no puede pasar.
+
+**Sin margen exigido no se da por bueno el margen.** `D.tur` vacío valía 0 al
+comparar, así que cualquier margen salía con ✓ en la completa y la reducida
+escribía «por encima de las — exigidas». Ahora, si no hay exigencia, se da la
+cifra y se calla el juicio.
+
 **La lectura del display se propone, no se adopta** (`leeDisplay()`, al final
 de `crono.js`). Tras la foto la aplicación lee los siete segmentos del recorte
 encuadrado y escribe la cifra en la casilla, pero el punto sigue sin lectura

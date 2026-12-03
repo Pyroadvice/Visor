@@ -55,7 +55,7 @@ let guardado={};
 try{ guardado=JSON.parse(localStorage.getItem("cron.d")||"{}"); }catch(e){}
 const D = Object.assign({
   tab:"disp",
-  mpeA:0.10, mpeB:1.0, mpeBu:"s/dia", tur:5,
+  mpeA:0.10, mpeB:1.0, mpeBu:"s/dia", mpeOp:"suma", tur:5,
   emaModo:"unico",
   tramos:[{hasta:5,A:0,B:5,Bu:"%"},{hasta:30,A:0,B:1,Bu:"%"},{hasta:null,A:0.1,B:0,Bu:"s/dia"}],
   metodoExt:"camara", uUtcFoto:0.005, uDesfase:0.040,
@@ -407,7 +407,7 @@ const etqU    = u => (UNID[u]||UNID["s/dia"]).et;
 /* El criterio puede ser único o por tramos. Un tramo es A + B·T, con B en la
    unidad elegida, y `hasta` es el límite superior del intervalo en segundos;
    el último tramo lo deja vacío y recoge todo lo que quede por encima. */
-const tramoUnico = () => ({hasta:null, A:+D.mpeA||0, B:+D.mpeB||0, Bu:D.mpeBu});
+const tramoUnico = () => ({hasta:null, A:+D.mpeA||0, B:+D.mpeB||0, Bu:D.mpeBu, op:D.mpeOp});
 const tramos = () => (D.emaModo==="tramos" && Array.isArray(D.tramos) && D.tramos.length)
   ? D.tramos : [tramoUnico()];
 const sinTope = t => t.hasta===null || t.hasta===undefined || !(+t.hasta>0);
@@ -417,13 +417,29 @@ function tramoDe(dT){
   return L[L.length-1];
 }
 const iTramoDe = dT => tramos().indexOf(tramoDe(dT));
-const emaDe = (t,dT) => (+t.A||0) + (+t.B||0)/divisor(t.Bu)*dT;
+/* Cómo se combinan el término fijo y el proporcional. No es una sutileza de
+   redacción: con 0,1 s y 2 %, a 1 min salen 1,300 s sumando, 1,200 s con «el
+   mayor» y 0,100 s con «el menor». Un fabricante declara el error máximo de
+   las tres maneras según el equipo, así que lo elige quien verifica y no la
+   aplicación. Si uno de los dos términos es 0 manda el otro: un criterio de
+   0 s no es un criterio, es un equipo que nunca pasa. */
+function emaDe(t,dT){
+  const A=+t.A||0, B=(+t.B||0)/divisor(t.Bu)*dT;
+  if(!A) return B;
+  if(!B) return A;
+  return t.op==="mayor" ? Math.max(A,B) : t.op==="menor" ? Math.min(A,B) : A+B;
+}
 const mpeDe = dT => emaDe(tramoDe(dT), dT);
+const OPS={suma:"sumándose: fijo + proporcional", mayor:"el mayor de los dos",
+           menor:"el menor de los dos (el fijo es un tope)"};
 function tramoTxt(t){
-  const p=[];
-  if(+t.A) p.push(fmt(t.A,3)+" s");
-  if(+t.B) p.push(fmt(t.B,3)+" "+etqU(t.Bu)+" × T");
-  return "±"+(p.length?p.join(" + "):"0");
+  const a=fmt(t.A,3)+" s", b=fmt(t.B,3)+" "+etqU(t.Bu)+" × T";
+  if(!+t.A && !+t.B) return "±0";
+  if(!+t.A) return "±"+b;
+  if(!+t.B) return "±"+a;
+  return t.op==="mayor" ? "± el mayor de "+a+" y "+b
+       : t.op==="menor" ? "± el menor de "+a+" y "+b
+       : "±"+a+" + "+b;
 }
 function rangoTxt(i){
   const L=tramos(), t=L[i];
@@ -459,13 +475,17 @@ function uiCriterio(){
       <input type="number" step="0.1" id="fB" value="${esc(D.mpeB)}">
       <select id="fBu" style="flex:0 0 96px">
         ${Object.keys(UNID).map(k=>`<option value="${k}"${D.mpeBu===k?" selected":""}>${UNID[k].et}</option>`).join("")}
-      </select></div>`;
+      </select></div>
+    <div class="row"><label>Cómo se combinan</label>
+      <select id="fOp">${Object.keys(OPS).map(k=>`<option value="${k}"${(D.mpeOp||"suma")===k?" selected":""}>${OPS[k]}</option>`).join("")}</select></div>
+    <div class="note" style="margin:6px 0 0">Las tres formas dan límites distintos y cambian el veredicto:
+    elige la que diga la especificación del equipo. Si dejas uno de los dos términos en 0, manda el otro.</div>`;
     return h;
   }
   const L=tramos();
   h+=`<div class="note" style="margin:7px 0 8px">Cada tramo se aplica a los intervalos <b>por debajo</b> de su
   tope. El último no lleva tope y recoge todo lo que quede por encima. Dentro de cada tramo el error máximo sigue
-  siendo fijo + proporcional, así que puedes poner un suelo en segundos y un porcentaje a la vez.</div>`;
+  teniendo un término fijo y uno proporcional, y cada tramo decide cómo se combinan.</div>`;
   h+=L.map((t,i)=>`<div class="card" style="padding:9px 10px">
     <div class="pt-h" style="margin-bottom:6px">
       <b style="font-size:12.5px">Tramo ${i+1}</b><s>${esc(rangoTxt(i))}</s>
@@ -476,11 +496,13 @@ function uiCriterio(){
       ${i===L.length-1?'disabled style="font-size:12.5px;opacity:.5"':'style="font-size:12.5px"'}></div>
     <div class="pt-r"><span style="flex:0 0 88px">Error máx. fijo</span>
       <input type="number" step="0.01" class="tA" data-i="${i}" value="${esc(t.A)}"><span class="u" style="width:20px">s</span></div>
-    <div class="pt-r"><span style="flex:0 0 88px">… más</span>
+    <div class="pt-r"><span style="flex:0 0 88px">${t.op==="suma"||!t.op?"… más":"… o bien"}</span>
       <input type="number" step="0.1" class="tB" data-i="${i}" value="${esc(t.B)}">
       <select class="tU" data-i="${i}" style="flex:0 0 84px">
         ${Object.keys(UNID).map(k=>`<option value="${k}"${t.Bu===k?" selected":""}>${UNID[k].et}</option>`).join("")}
       </select></div>
+    <div class="pt-r"><span style="flex:0 0 88px">Se combinan</span>
+      <select class="tOp" data-i="${i}" style="font-size:12.5px">${Object.keys(OPS).map(k=>`<option value="${k}"${(t.op||"suma")===k?" selected":""}>${OPS[k]}</option>`).join("")}</select></div>
     <div class="note" style="margin:5px 0 0">Queda <b>${esc(tramoTxt(t))}</b> ${esc(rangoTxt(i))}.</div>
     </div>`).join("");
   return h+`<div class="btns"><button id="tAdd">+ tramo</button></div>`;
@@ -490,11 +512,12 @@ function ataCriterio(){
   const num=(id,k)=>on(id,"change",e=>{D[k]=e.target.value===""?null:+e.target.value; guarda(); pinta();});
   num("fA","mpeA"); num("fB","mpeB");
   on("fBu","change",e=>{D.mpeBu=e.target.value; guarda(); pinta();});
+  on("fOp","change",e=>{D.mpeOp=e.target.value; guarda(); pinta();});
   on("mUni","click",()=>{D.emaModo="unico"; guarda(); pinta();});
   on("mTra","click",()=>{D.emaModo="tramos"; guarda(); pinta();});
   on("tAdd","click",()=>{
     const L=D.tramos, prev=L.length>=2?+L[L.length-2].hasta:0;
-    L.splice(L.length-1,0,{hasta:(prev>0?prev*2:60),A:0,B:0,Bu:"s/dia"});
+    L.splice(L.length-1,0,{hasta:(prev>0?prev*2:60),A:0,B:0,Bu:"s/dia",op:"suma"});
     ordenaTramos(); guarda(); pinta();});
   const campo=(clase,fn)=>document.querySelectorAll("."+clase).forEach(x=>
     x.addEventListener("change",e=>{
@@ -510,6 +533,7 @@ function ataCriterio(){
   campo("tA",(t,el)=>{t.A=el.value===""?0:+el.value;});
   campo("tB",(t,el)=>{t.B=el.value===""?0:+el.value;});
   campo("tU",(t,el)=>{t.Bu=el.value;});
+  campo("tOp",(t,el)=>{t.op=el.value;});
   document.querySelectorAll(".tdel").forEach(b=>b.addEventListener("click",e=>{
     if(D.tramos.length<2) return;
     D.tramos.splice(+e.currentTarget.dataset.i,1);

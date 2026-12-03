@@ -135,14 +135,19 @@ function uiAjustes(){
   <h2>Error máximo admisible</h2>
   ${uiCriterio()}
   ${uiLimitesPuntos()}`;
-  if(margen<D.tur)
+  /* Si no hay margen exigido (aceptación simple) no se inventa uno: se da la
+     cifra y se deja que quien verifica juzgue. Antes escribía «por encima de
+     las — exigidas», que no dice nada. */
+  const exige=isFinite(+D.tur)&&+D.tur>0;
+  if(exige&&margen<D.tur)
     h+=`<div class="verdict v-na">Con este criterio el método no discrimina: la incertidumbre de la medida,
       ± ${fmt(pre.U,3)} s, es grande frente a lo que estás tolerando. Cabe ${fmt(margen,1)} veces en el límite y
       harían falta ${fmt(D.tur,0)}. Un aparato puede salir apto sin serlo. Afloja el criterio, alarga los
       intervalos, o déjalo constar.</div>`;
   else
     h+=`<div class="note">La incertidumbre de la medida es ± ${fmt(pre.U,3)} s y cabe ${fmt(margen,1)} veces
-      dentro del límite del punto más largo, por encima de las ${fmt(D.tur,0)} exigidas. El método discrimina.</div>`;
+      dentro del límite del punto más largo${exige?`, por encima de las ${fmt(D.tur,0)} exigidas`:""}.
+      El método discrimina.</div>`;
   h+=`<div class="note">Lo que no está aquí —regla de decisión, presupuesto de incertidumbre, sistemática de
   comparación, marcha del oscilador y servidores de tiempo— se configura en la
   <a href="cronometro.html">versión completa</a> y esta página lo aplica tal cual.</div>`;

@@ -605,6 +605,53 @@ setTimeout(async () => {
   ok("la basica usa el mismo flujo", /uiLectura\(p\)/.test(
      fs.readFileSync(path.join(AQUI, "crono-basico.html"), "utf8")), true);
 
+
+  console.log("\n== como se combinan el termino fijo y el proporcional ==");
+  const mpeCon = (op, dT) => {
+    w.eval(`D.emaModo="unico"; D.mpeA=0.1; D.mpeB=2; D.mpeBu="%"; D.mpeOp=${JSON.stringify(op)};`);
+    return w.eval(`mpeDe(${dT})`);
+  };
+  /* Los de «suma» son los que se ven hoy en pantalla con 0,1 s y 2 %. */
+  ok("suma · 1 s", mpeCon("suma", 1), 0.120, 1e-9);
+  ok("suma · 5 s", mpeCon("suma", 5), 0.200, 1e-9);
+  ok("suma · 10 s", mpeCon("suma", 10), 0.300, 1e-9);
+  ok("suma · 30 s", mpeCon("suma", 30), 0.700, 1e-9);
+  ok("suma · 1 min", mpeCon("suma", 60), 1.300, 1e-9);
+  ok("mayor · 1 s manda el fijo", mpeCon("mayor", 1), 0.100, 1e-9);
+  ok("mayor · 5 s empatan", mpeCon("mayor", 5), 0.100, 1e-9);
+  ok("mayor · 1 min manda el %", mpeCon("mayor", 60), 1.200, 1e-9);
+  ok("menor · 1 s manda el %", mpeCon("menor", 1), 0.020, 1e-9);
+  ok("menor · 1 min el fijo hace de tope", mpeCon("menor", 60), 0.100, 1e-9);
+  ok("sin operador guardado se suma, como antes",
+     (w.eval(`D.mpeOp=undefined; mpeDe(60)`)), 1.300, 1e-9);
+  /* Un criterio de 0 s no es un criterio: si falta un termino manda el otro. */
+  w.eval(`D.mpeA=0; D.mpeB=2; D.mpeBu="%"; D.mpeOp="menor";`);
+  ok("fijo en 0 con «el menor» no anula el criterio", w.eval(`mpeDe(60)`), 1.2, 1e-9);
+  w.eval(`D.mpeA=0.1; D.mpeB=0; D.mpeOp="menor";`);
+  ok("proporcional en 0 tampoco", w.eval(`mpeDe(60)`), 0.1, 1e-9);
+
+  console.log("\n== el criterio aplicado consta en el registro ==");
+  w.eval(`D.mpeA=0.1; D.mpeB=2; D.mpeBu="%"; D.mpeOp="mayor";`);
+  ok("lo dice con todas las letras", /el mayor de 0,100 s y 2,000 % × T/.test(w.eval(`emaTxt()`)), true);
+  ok("y llega al acta", /el mayor de/.test(w.eval(`registroMd()`)), true);
+  w.eval(`D.mpeOp="menor";`);
+  ok("y el tope tambien", /el menor de 0,100 s y 2,000 % × T/.test(w.eval(`emaTxt()`)), true);
+  w.eval(`D.mpeOp="suma";`);
+  ok("sumando se escribe como antes", /0,100 s \+ 2,000 % × T/.test(w.eval(`emaTxt()`)), true);
+
+  console.log("\n== sin margen exigido no se da por bueno el margen ==");
+  wBas.eval(`D.tur=null; vista="ajustes"; pinta();`);
+  const ajTur = wBas.document.getElementById("app").innerHTML;
+  ok("no habla de un numero exigido que no existe", /exigidas/.test(ajTur), false);
+  ok("pero sigue diciendo cuanto cabe", /cabe .* veces/.test(ajTur), true);
+  w.eval(`D.tur=null; D.tab="ext"; pinta();`);
+  ok("la completa no pone el visto bueno sin exigencia",
+     / : 1 [✓✗]/.test(w.document.getElementById("app").innerHTML), false);
+  wBas.eval(`D.tur=5; vista="ajustes"; pinta();`);
+  ok("con margen exigido vuelve a citarlo",
+     /exigidas/.test(wBas.document.getElementById("app").innerHTML), true);
+  w.eval(`D.tur=5; D.mpeOp="suma";`);
+
   console.log(`\n${"=".repeat(58)}`);
   console.log(`${pruebas - fallos} de ${pruebas} comprobaciones correctas` + (fallos ? `  ·  ${fallos} FALLOS` : "  ·  sin fallos"));
   process.exit(fallos ? 1 : 0);
