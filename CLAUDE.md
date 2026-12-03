@@ -58,6 +58,19 @@ lateral. Lo que se corrige no es despreciable en artículos bajos, que son los
 que obligan a acercarse: una fuente de 5,5 m a su distancia óptima sobra 2,6 %
 por el desnivel; un artículo de 3 m, 8,4 %. A 105 m, 0,007 %.
 
+En oblicuo **no se pide ni el desnivel ni la altura de la lente**, y no es un
+olvido: el desnivel va dentro de la oblicua y `r₀` dice en qué proporción, así
+que el triángulo está cerrado con L y la marca. Sale al revés, deducido
+(`Δh = r₀·d`), y se enseña como comprobación de plausibilidad: si no se parece a
+la altura de la lente sobre el origen, lo que está mal es la distancia escrita o
+la inclinación, no el cálculo. Verificado: desnivel real −1,5 m → deducido
+−1,5000 m.
+
+La **distancia fija de una configuración de ensayo es siempre horizontal**, y al
+aplicarla el modo de medida vuelve a horizontal. Una distancia planificada se
+replantea sobre el terreno antes de tener la cámara puesta, así que no puede ser
+oblicua a una lente que todavía no está en ningún sitio.
+
 En oblicuo la `d` es deducida, así que los términos del presupuesto que mueven
 φ, la focal o la fila del origen **mueven también la d** (`dPar()` en
 `medidas()`). Si no, se contabiliza media derivada. Pesa poco (0,12 % a 6,6 m)
