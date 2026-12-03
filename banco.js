@@ -45,6 +45,70 @@ function carga(nombre) {
   }).window;
 }
 
+/* ------------------------------------------------------------------------
+   Generador de displays de siete segmentos. Solo para las pruebas: no se
+   publica. Permite medir el lector sin depender de fotos reales, que es lo
+   unico que de momento se puede hacer. */
+const SEGP={'0':0b1111110,'1':0b0110000,'2':0b1101101,'3':0b1111001,'4':0b0110011,
+            '5':0b1011011,'6':0b1011111,'7':0b1110000,'8':0b1111111,'9':0b1111011};
+function pinta7(texto,W,H,contraste=1){
+  const a=new Float32Array(W*H).fill(190);
+  const on=190-120*contraste, off=190-12*contraste;
+  const caja=(x0,y0,w,h,v)=>{
+    for(let y=Math.max(0,y0|0);y<Math.min(H,(y0+h)|0);y++)
+      for(let x=Math.max(0,x0|0);x<Math.min(W,(x0+w)|0);x++) a[y*W+x]=v; };
+  const nd=[...texto].filter(c=>/\d/.test(c)).length;
+  const w=W/(nd+0.9), h=H*0.74, g=Math.max(3,Math.round(h*0.11));
+  let x=W*0.03; const y=H*0.13, dw=w*0.74;
+  for(const c of texto){
+    if(/\d/.test(c)){
+      const p=SEGP[c];
+      const S=[[x+g,y,dw-2*g,g],[x+dw-g,y+g,g,h/2-1.5*g],[x+dw-g,y+h/2+g/2,g,h/2-1.5*g],
+               [x+g,y+h-g,dw-2*g,g],[x,y+h/2+g/2,g,h/2-1.5*g],[x,y+g,g,h/2-1.5*g],
+               [x+g,y+h/2-g/2,dw-2*g,g]];
+      for(let i=0;i<7;i++) caja(...S[i], (p>>(6-i))&1?on:off);
+      x+=w;
+    }else if(c===':'){ const r=g*0.55;
+      for(const cy of [y+h*0.33,y+h*0.67]) caja(x-r,cy-r,2*r,2*r,on); x+=w*0.30;
+    }else if(c===','||c==='.'){ const r=g*0.55; caja(x-r,y+h-r,2*r,2*r,on); x+=w*0.30; }
+  }
+  return a;
+}
+function degrada7(a,W,H,o={}){
+  const {giro=0,incl=0,desenf=0,ruido=0,luz=0,reflejo=0,semilla=1}=o;
+  let s=semilla>>>0||1;
+  const rnd=()=>{ s^=s<<13;s>>>=0;s^=s>>17;s^=s<<5;s>>>=0; return s/4294967296; };
+  const gauss=()=>{ let u=0,v=0; while(!u)u=rnd(); while(!v)v=rnd();
+    return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v); };
+  const cx=W/2, cy=H/2, tk=Math.tan(incl*Math.PI/180);
+  const c=Math.cos(giro*Math.PI/180), si=Math.sin(giro*Math.PI/180);
+  const b=new Float32Array(W*H);
+  for(let y=0;y<H;y++) for(let x=0;x<W;x++){
+    /* inversa de: cursiva y luego giro */
+    const xr=(x-cx)*c+(y-cy)*si, yr=-(x-cx)*si+(y-cy)*c;
+    const xs=Math.round(cx+xr+tk*yr), ys=Math.round(cy+yr);
+    b[y*W+x]=(xs>=0&&xs<W&&ys>=0&&ys<H)?a[ys*W+xs]:190;
+  }
+  let out=b;
+  if(desenf>0){
+    const r=Math.max(1,Math.round(desenf)), k=2*r+1, t=new Float32Array(W*H);
+    out=new Float32Array(W*H);
+    for(let y=0;y<H;y++) for(let x=0;x<W;x++){ let ac=0;
+      for(let d=-r;d<=r;d++) ac+=b[y*W+Math.min(W-1,Math.max(0,x+d))]; t[y*W+x]=ac/k; }
+    for(let y=0;y<H;y++) for(let x=0;x<W;x++){ let ac=0;
+      for(let d=-r;d<=r;d++) ac+=t[Math.min(H-1,Math.max(0,y+d))*W+x]; out[y*W+x]=ac/k; }
+  }
+  const z=new Float32Array(W*H);
+  for(let y=0;y<H;y++) for(let x=0;x<W;x++){
+    let v=out[y*W+x];
+    if(luz) v+=luz*((x/W-0.5)*1.4+(y/H-0.5)*0.7)*60;
+    if(reflejo){ const d=((x-W*0.25)**2+(y-H*0.3)**2)/((W*0.30)**2); v+=reflejo*120*Math.exp(-d); }
+    if(ruido) v+=gauss()*ruido;
+    z[y*W+x]=Math.max(0,Math.min(255,v));
+  }
+  return z;
+}
+
 const w = carga("cronometro.html");
 
 setTimeout(async () => {
@@ -442,6 +506,104 @@ setTimeout(async () => {
   w.eval(`CAM.err=""; camAbrir = async () => { CAM.on=true; CAM.stream={getTracks:()=>[]}; };`);
   await w.eval(`camCapturar(D.proc.ext.puntos[1])`);
   ok("con la cámara cerrada, Tomar foto la reabre", w.eval(`CAM.on`), true);
+
+
+  console.log("\n== conversion de la lectura leida a segundos ==");
+  const seg = t => w.eval(`segundosDe(${JSON.stringify(t)})`);
+  ok("«03:00,10»", seg("03:00,10"), 180.1, 1e-9);
+  ok("«00:10,00»", seg("00:10,00"), 10, 1e-9);
+  ok("«05:00,00»", seg("05:00,00"), 300, 1e-9);
+  ok("«12,34» sin minutos", seg("12,34"), 12.34, 1e-9);
+  ok("«1:00:00,0» con horas", seg("1:00:00,0"), 3600, 1e-9);
+  ok("texto vacio", Number.isNaN(seg("")), true);
+  ok("texto sin sentido", Number.isNaN(seg("ab:cd")), true);
+
+  console.log("\n== el lector de siete segmentos ==");
+  const LW = 440, LH = 160;
+  const escenaFoto = (txt, p, semilla) => {
+    const u = (a, b) => a + ((semilla * 2654435761) % 1000) / 1000 * (b - a);
+    return degrada7(pinta7(txt, LW, LH, u(p.ct[0], p.ct[1])), LW, LH, {
+      giro: u(p.giro[0], p.giro[1]), incl: u(p.incl[0], p.incl[1]),
+      desenf: u(p.des[0], p.des[1]), ruido: u(p.rui[0], p.rui[1]),
+      luz: u(p.luz[0], p.luz[1]), reflejo: u(p.refl[0], p.refl[1]), semilla });
+  };
+  const BUENA = { giro:[-3,3], incl:[7,13], des:[0.6,1.6], rui:[2,6], luz:[0,.4], refl:[0,.2], ct:[.85,1] };
+  const lee = (g) => w.eval(`leeDisplay`)(g, LW, LH);
+  ok("lee un display limpio", lee(degrada7(pinta7("03:00,10", LW, LH, 1), LW, LH,
+      { incl: 10, desenf: 1, semilla: 1 })).texto, "03:00,10");
+  ok("lee otro con giro", lee(degrada7(pinta7("12:34,56", LW, LH, 1), LW, LH,
+      { giro: 4, incl: 10, desenf: 1.2, ruido: 4, semilla: 2 })).texto, "12:34,56");
+  ok("distingue el 1 de los dos puntos", lee(degrada7(pinta7("01:00,00", LW, LH, 1), LW, LH,
+      { incl: 10, desenf: 1, semilla: 3 })).texto, "01:00,00");
+  ok("y al reves", lee(degrada7(pinta7("10:00,00", LW, LH, 1), LW, LH,
+      { incl: 10, desenf: 1, semilla: 3 })).texto, "10:00,00");
+  /* Limite conocido: con la lectura casi toda de unos la referencia de ancho
+     se va abajo y se abstiene. Se comprueba que se abstiene, no que acierte:
+     lo que no puede hacer es proponer otra cosa. */
+  for (const t of ["01:10,01", "11:11,11"])
+    ok(`«${t}», casi todo unos: se abstiene`, lee(degrada7(pinta7(t, LW, LH, 1), LW, LH,
+        { incl: 10, desenf: 1, semilla: 3 })).texto, null);
+  /* Lo que de verdad importa: cuando no esta seguro, calla. */
+  let bien = 0, mal = 0, calla = 0;
+  for (let i = 0; i < 120; i++) {
+    const t = `0${i % 10}:${(i * 7) % 6}${(i * 3) % 10},${(i * 11) % 10}${(i * 13) % 10}`;
+    const r = lee(escenaFoto(t, BUENA, i + 1));
+    if (!r.texto) calla++; else if (r.texto === t) bien++; else mal++;
+  }
+  console.log(`         (de 120 fotos: ${bien} bien, ${mal} mal, ${calla} se abstiene)`);
+  /* Lo que se exige es que no se equivoque, no que acierte siempre: una
+     propuesta falsa que el operador no cace acaba en el registro; una
+     abstencion solo le obliga a teclear. */
+  ok("no se equivoca ni una vez en 120", mal, 0);
+  ok("y propone en mas de la mitad", bien > 60, true);
+  ok("ruido puro no produce lectura", !lee(degrada7(pinta7("", LW, LH, 1), LW, LH,
+      { ruido: 40, semilla: 9 })).texto, true);
+
+  console.log("\n== la guia se coloca sobre la imagen, no sobre la caja ==");
+  const rv = (cw, ch, vw, vh) => w.eval(
+    `rectVideo({clientWidth:${cw},clientHeight:${ch},videoWidth:${vw},videoHeight:${vh}})`);
+  const r1 = rv(400, 300, 1600, 900);       // video mas ancho que la caja: bandas arriba y abajo
+  ok("video apaisado: ancho completo", r1.w, 400, 1e-9);
+  ok("y banda vertical centrada", r1.oy, (300 - 225) / 2, 1e-9);
+  const r2 = rv(400, 300, 900, 1600);       // video mas alto: bandas a los lados
+  ok("video vertical: alto completo", r2.h, 300, 1e-9);
+  ok("y banda horizontal centrada", r2.ox, (400 - 168.75) / 2, 1e-9);
+  ok("sin metadatos aun, no coloca nada", rv(400, 300, 0, 0), null);
+
+  console.log("\n== una propuesta sin aceptar NO cuenta como lectura ==");
+  for (const v of [w, wBas]) v.eval(`
+    marcaFotograma = () => Promise.resolve({t:performance.now(), via:"captureTime"});
+    reduce = () => "data:image/jpeg;base64,PRUEBA";
+    leeDelVideo = () => ({texto:"03:00,10", seg:180.1, conf:0.02});
+    D.tab="ext"; D.metodoExt="camara"; SYNC.off=0; SYNC.u=28;
+    D.proc.ext.puntos=nuevosPuntos([180]);
+    D.proc.ext.puntos[0].utc=1764000000000; D.proc.ext.puntos[0].cron=12.345;
+    CAM.on=true; CAM.stream={getTracks:()=>[]};
+  `);
+  await w.eval(`camCapturar(D.proc.ext.puntos[1])`);
+  const pt = () => JSON.parse(w.eval(`JSON.stringify(D.proc.ext.puntos[1])`));
+  ok("la foto deja una propuesta", pt().prop.texto, "03:00,10");
+  ok("pero la lectura sigue vacia", pt().cron, null);
+  ok("y el punto no entra en resultados",
+     w.eval(`resultados().filter(x=>!x.origen&&!x.vacio).length`), 0);
+  w.eval(`pinta()`);
+  ok("la pagina ofrece el boton de aceptar", !!w.document.querySelector(".pok"), true);
+  ok("y avisa de que hay que comprobarla",
+     /Compruébalo contra la imagen/.test(w.document.getElementById("app").innerHTML), true);
+  w.document.querySelector(".pok").click();
+  ok("al aceptar, la lectura es la propuesta", pt().cron, 180.1, 1e-9);
+  ok("y queda constancia de que se acepto", pt().lectura, "aceptada");
+  ok("ahora si entra en resultados",
+     w.eval(`resultados().filter(x=>!x.origen&&!x.vacio).length`), 1);
+  w.eval(`D.proc.ext.puntos[1].cron=180.5; D.proc.ext.puntos[1].lectura="corregida";`);
+  ok("corregir a mano queda marcado distinto", pt().lectura, "corregida");
+  const mdL = w.eval(`registroMd()`);
+  ok("el registro trae la columna de lectura", /\| Lectura \|/.test(mdL), true);
+  ok("y dice que fue corregida", /propuesta, corregida/.test(mdL), true);
+  ok("y advierte de que la lectura asistida esta en pruebas",
+     /Lectura asistida, en pruebas/.test(w.eval(`registroHtml()`)), true);
+  ok("la basica usa el mismo flujo", /uiLectura\(p\)/.test(
+     fs.readFileSync(path.join(AQUI, "crono-basico.html"), "utf8")), true);
 
   console.log(`\n${"=".repeat(58)}`);
   console.log(`${pruebas - fallos} de ${pruebas} comprobaciones correctas` + (fallos ? `  ·  ${fallos} FALLOS` : "  ·  sin fallos"));

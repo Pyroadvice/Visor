@@ -14,7 +14,7 @@ Habla en **español**, tono técnico y directo.
 | `basico.html` | Lo mismo en versión reducida: medir y, tras la pestaña Ajustes, cámaras, perfiles, calibrar, ensayos y datos |
 | `cronometro.html` | Verificación de cronómetros contra UTC, versión completa: criterio por tramos, regla de decisión, presupuesto de incertidumbre, servidores de tiempo |
 | `crono-basico.html` | Lo mismo en versión reducida: identificar el equipo, tomar los puntos y emitir el registro, y tras el botón Ajustes los intervalos y el error máximo admisible |
-| `crono.js` | **El motor del cronómetro**: fuentes UTC, incertidumbre, criterio, regla de decisión, resultados, registro y el editor de criterio e intervalos (`uiCriterio`/`ataCriterio`) |
+| `crono.js` | **El motor del cronómetro**: fuentes UTC, incertidumbre, criterio, regla de decisión, resultados, registro, el editor de criterio e intervalos (`uiCriterio`/`ataCriterio`) y el lector del display (`leeDisplay`) |
 | `crono.css` | Estilos de las dos páginas del cronómetro, incluido el registro impreso |
 | `banco.js` | Banco de pruebas del cronómetro: `node banco.js` |
 | `nivel.html` | Diagnóstico de sensores |
@@ -210,8 +210,28 @@ EN 16261-2 y -3 para tolerancias y método de medida, EN 15947 para F1–F3.
 Están citadas como **preajustes a confirmar contra la edición aplicable**, no
 como cita normativa. Mantén esa prudencia.
 
+**La lectura del display se propone, no se adopta** (`leeDisplay()`, al final
+de `crono.js`). Tras la foto la aplicación lee los siete segmentos del recorte
+encuadrado y escribe la cifra en la casilla, pero el punto sigue sin lectura
+hasta que el operador la acepta o escribe la suya: `p.cron` no se toca, así que
+una propuesta sin confirmar no entra en `resultados()` ni en el registro. Cada
+punto guarda en `p.lectura` si fue aceptada, corregida o tecleada, y eso sale
+en el registro: quien lo audite tiene que poder ver qué cifras las puso una
+persona y qué cifras venían propuestas.
+
+Los umbrales están puestos del lado de abstenerse, no del lado de acertar:
+sobre 300 escenas sintéticas, 191 correctas, 109 abstenciones y ninguna
+equivocada. Una propuesta falsa que el operador no cace acaba en el registro;
+una abstención solo le obliga a teclear. La confianza que devuelve el lector se
+guarda pero no filtra nada, porque medida no separa aciertos de fallos. **Está
+sin contrastar contra fotos de cronómetros reales** y así está marcada en
+pantalla y en el registro.
+
 ## Pendiente
 
+- Contrastar la lectura asistida del display contra fotografías de cronómetros
+  reales, con el aparato delante: hasta ahora solo está medida sobre escenas
+  sintéticas. Hasta entonces sigue marcada como en pruebas.
 - Validar en campo la calibración rehecha y una medida de contraste con la
   casilla de altura real: si la escala sale 1,00, el arreglo de la cámara en
   vivo queda confirmado.

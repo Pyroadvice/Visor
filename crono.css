@@ -114,3 +114,11 @@ a{color:var(--acc)}
   #doc table{page-break-inside:avoid}
   #doc h4{page-break-after:avoid}
 }
+
+/* --------------------------------- guía de encuadre y lectura propuesta */
+#camWrap{position:relative}
+#guia{position:absolute;border:2px solid var(--org);border-radius:4px;
+  box-shadow:0 0 0 2000px rgba(0,0,0,.38);pointer-events:none}
+#guia s{position:absolute;left:0;right:0;top:100%;text-decoration:none;text-align:center;
+  font-size:10px;color:var(--org);padding-top:4px;text-shadow:0 1px 3px #000}
+input.prop{border-color:var(--warn);background:rgba(210,153,34,.10)}

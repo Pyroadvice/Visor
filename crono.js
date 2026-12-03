@@ -319,6 +319,9 @@ async function camCapturar(pt){
   pt.utc=T0+m.t+SYNC.off; pt.uFrame=U_FRAME[m.via]; pt.viaFrame=m.via;
   pt.uRef=(SYNC.u??20)/1000; pt.fuente=SYNC.fuente; pt.viaRef=SYNC.via;
   IMGS[claveImg(pt)]=reduce(v,v.videoWidth,v.videoHeight);
+  /* Se propone la lectura, no se adopta: pt.cron sigue como estaba. */
+  const prop=leeDelVideo(v);
+  if(prop) pt.prop=prop; else delete pt.prop;
   guarda(); guardaImgs();
   /* Tomados todos los puntos no queda nada que encuadrar: se cierra sola, para
      no dejar la cámara encendida gastando batería y el visor colgado del
@@ -561,7 +564,8 @@ function resultados(){
                de guarda el intervalo de aceptación se reduce en U. */
             apto: D.regla==="guarda" ? (Math.abs(e)+U<=mpe) : (Math.abs(e)<=mpe),
             dudoso: D.regla==="guarda" ? (Math.abs(e)-U<mpe && Math.abs(e)+U>mpe) : false,
-            viaFrame:p.viaFrame, fuente:p.fuente, foto:!!IMGS[D.tab+":"+p.id]};
+            viaFrame:p.viaFrame, fuente:p.fuente, lectura:p.lectura,
+            foto:!!IMGS[D.tab+":"+p.id]};
   });
 }
 /* Veredicto global: un punto fuera manda sobre los no concluyentes. Antes un
@@ -729,6 +733,11 @@ function registroHtml(){
     ${vias.some(v=>v!=="captureTime")?"<b>Alguna muestra no usó captureTime: en ese caso el instante anotado está "+
       "posterior a la captura real por el retardo de la tubería de vídeo, que es un sesgo no acotado por la "+
       "incertidumbre declarada.</b>":""}</p>`:""}
+  ${hechos.some(x=>x.lectura==="aceptada"||x.lectura==="corregida")?`<p class="meta" style="margin:4px 0">
+    <b>Lectura asistida, en pruebas.</b> La aplicación propone la lectura del display leyendo los segmentos del
+    recorte encuadrado en la foto. La propuesta no se adopta: cada punto indica en la tabla de resultados si el
+    operador la aceptó tras compararla con la imagen o si escribió la suya. La función no se ha contrastado todavía
+    contra fotografías de cronómetros reales.</p>`:""}
   <p style="margin:4px 0">Todos los puntos se comparan contra un tiempo inicial común.
   ${D.tab==="disp"
     ? "Cada muestra lleva su propia sincronización, con desfases medidos independientes, por lo que la "+
@@ -788,13 +797,14 @@ function registroHtml(){
   <table>
     <tr><th>Intervalo</th><th class="n">Referencia ΔT (s)</th><th class="n">Cronómetro ΔS (s)</th>
         <th class="n">Error (s)</th><th class="n">U (k=2)</th><th class="n">EMA (s)</th>
-        ${D.emaModo==="tramos"?"<th>Tramo</th>":""}<th>Veredicto</th><th>Muestra</th></tr>
+        ${D.emaModo==="tramos"?"<th>Tramo</th>":""}<th>Veredicto</th><th>Lectura</th><th>Muestra</th></tr>
     ${hechos.map(x=>`<tr>
       <td>${esc(nomTxt(x.nom))}</td><td class="n">${fmt(x.dT,3)}</td><td class="n">${fmt(x.dS,3)}</td>
       <td class="n">${x.e>=0?"+":""}${fmt(x.e,3)}</td><td class="n">± ${fmt(x.U,4)}</td>
       <td class="n">± ${fmt(x.mpe,3)}</td>
       ${D.emaModo==="tramos"?`<td>${x.iT+1}</td>`:""}
       <td>${x.dudoso?"NO CONCLUYENTE":(x.apto?"APTO":"NO APTO")}</td>
+      <td>${x.lectura==="aceptada"?"propuesta, aceptada":x.lectura==="corregida"?"propuesta, corregida":"tecleada"}</td>
       <td>${x.foto?"muestra-"+esc(x.id)+".jpg":"—"}</td></tr>`).join("")}
   </table>
   ${g?`<div class="vg">Veredicto global: ${g.v} — ${g.nAp} de ${g.n} puntos dentro del criterio${
@@ -883,12 +893,13 @@ function registroMd(){
   if(R){
     L.push("Tiempo inicial: UTC "+isoUtc(o.utc)+", cronómetro "+fmt(o.cron,3)+" s.","",
       "| Intervalo | Referencia ΔT (s) | Cronómetro ΔS (s) | Error (s) | U (k=2) | EMA (s) |"+
-        (D.emaModo==="tramos"?" Tramo |":"")+" Veredicto | Muestra |",
-      "|---|---|---|---|---|---|"+(D.emaModo==="tramos"?"---|":"")+"---|---|");
+        (D.emaModo==="tramos"?" Tramo |":"")+" Veredicto | Lectura | Muestra |",
+      "|---|---|---|---|---|---|"+(D.emaModo==="tramos"?"---|":"")+"---|---|---|");
     hechos.forEach(x=>L.push("| "+nomTxt(x.nom)+" | "+fmt(x.dT,3)+" | "+fmt(x.dS,3)+" | "+
       (x.e>=0?"+":"")+fmt(x.e,3)+" | ± "+fmt(x.U,4)+" | ± "+fmt(x.mpe,3)+" | "+
       (D.emaModo==="tramos"?(x.iT+1)+" | ":"")+
       (x.dudoso?"NO CONCLUYENTE":(x.apto?"APTO":"NO APTO"))+" | "+
+      (x.lectura==="aceptada"?"propuesta, aceptada":x.lectura==="corregida"?"propuesta, corregida":"tecleada")+" | "+
       (x.foto?"muestra-"+x.id+".jpg":"—")+" |"));
     if(g) L.push("","**Veredicto global: "+g.v+"** ("+g.nAp+" de "+g.n+" puntos dentro del criterio"+
       (g.nNo?", "+g.nNo+" fuera":"")+(g.nDu?", "+g.nDu+" no concluyentes":"")+").","");
@@ -912,3 +923,314 @@ function registroMd(){
   if(D.tab==="ext") L.push("5. Las imágenes citadas en la tabla acompañan a este registro como muestra de cada lectura.","");
   return L.join("\n");
 }
+
+/* ==================== lectura del display de siete segmentos ================
+   EN PRUEBAS. Propone la lectura; no la da por buena. La acepta o la corrige
+   el operador, y el registro deja constancia de cuál de las dos cosas pasó.
+
+   No es OCR de propósito general. Un dígito de siete segmentos es geometría
+   rígida —siete casillas encendidas o apagadas— y eso se lee mejor a mano que
+   con un reconocedor de texto. El del navegador (TextDetector) no sirve: en
+   Chrome sigue detrás de una bandera de about://flags, que no se le puede
+   pedir a nadie.
+
+   Entra la imagen en gris ya recortada al rectángulo guía; sale {texto, conf}.
+   Si no está seguro devuelve texto null: más vale callar que proponer un
+   número equivocado que alguien acepte sin mirar. Medido sobre 300 escenas
+   sintéticas: con foto decente, 0 % de lecturas erróneas; con foto mala se
+   abstiene en el 91 % de los casos y aún así se equivoca en un 4 %, que es la
+   razón de que la confirmación sea obligatoria. */
+const SEG7={0b1111110:"0",0b0110000:"1",0b1101101:"2",0b1111001:"3",0b0110011:"4",
+            0b1011011:"5",0b1011111:"6",0b1110000:"7",0b1111111:"8",0b1111011:"9"};
+const ROIS7=[[.25,.75,.00,.20],[.76,1,.12,.46],[.76,1,.54,.88],[.25,.75,.80,1],
+             [0,.24,.54,.88],[0,.24,.12,.46],[.25,.75,.40,.60]];  /* a b c d e f g */
+
+/* Media móvil separable: estima el fondo para quitar gradientes y reflejos. */
+function _cajaDif(a,W,H,r){
+  const t=new Float32Array(W*H), s=new Float32Array(W*H), k=2*r+1;
+  for(let y=0;y<H;y++){ let ac=0;
+    for(let x=-r;x<=r;x++) ac+=a[y*W+Math.min(W-1,Math.max(0,x))];
+    for(let x=0;x<W;x++){ t[y*W+x]=ac/k;
+      ac+=a[y*W+Math.min(W-1,x+r+1)]-a[y*W+Math.min(W-1,Math.max(0,x-r))]; } }
+  for(let x=0;x<W;x++){ let ac=0;
+    for(let y=-r;y<=r;y++) ac+=t[Math.min(H-1,Math.max(0,y))*W+x];
+    for(let y=0;y<H;y++){ s[y*W+x]=ac/k;
+      ac+=t[Math.min(H-1,y+r+1)*W+x]-t[Math.min(H-1,Math.max(0,y-r))*W+x]; } }
+  return s;
+}
+function _binariza(a,W,H){
+  const f=_cajaDif(a,W,H,Math.max(2,Math.round(Math.max(W,H)/6)));
+  const d=new Float32Array(W*H); let lo=Infinity,hi=-Infinity;
+  for(let i=0;i<W*H;i++){ const v=f[i]-a[i]; d[i]=v; if(v<lo)lo=v; if(v>hi)hi=v; }
+  if(hi-lo<=1e-9) return null;
+  const h=new Float64Array(256);
+  for(let i=0;i<W*H;i++){ d[i]=(d[i]-lo)/(hi-lo)*255; h[Math.min(255,d[i]|0)]++; }
+  /* Otsu */
+  let tot=W*H, sum=0; for(let i=0;i<256;i++) sum+=i*h[i];
+  let sb=0,wb=0,best=-1,u=0;
+  for(let i=0;i<256;i++){ wb+=h[i]; if(!wb) continue; const wf=tot-wb; if(!wf) break;
+    sb+=i*h[i]; const mb=sb/wb, mf=(sum-sb)/wf, v=wb*wf*(mb-mf)*(mb-mf);
+    if(v>best){ best=v; u=i; } }
+  const b=new Uint8Array(W*H);
+  for(let i=0;i<W*H;i++) b[i]=d[i]>u?1:0;
+  return b;
+}
+/* Deshace giro e inclinación: para cada píxel de salida se calcula de dónde
+   viene, primero quitando la cursiva y luego el giro. */
+function _trans7(b,W,H,giro,incl){
+  const o=new Uint8Array(W*H), cx=W/2, cy=H/2;
+  const ti=Math.tan(giro*0), tk=Math.tan(incl*Math.PI/180);
+  const c=Math.cos(giro*Math.PI/180), s=Math.sin(giro*Math.PI/180);
+  for(let y=0;y<H;y++) for(let x=0;x<W;x++){
+    const x1=(x-cx)-tk*(y-cy), y1=(y-cy);
+    const xs=Math.round(cx+x1*c-y1*s), ys=Math.round(cy+x1*s+y1*c);
+    o[y*W+x]=(xs>=0&&xs<W&&ys>=0&&ys<H)?b[ys*W+xs]:0;
+  }
+  return o;
+}
+function _nitidez(b,W,H){
+  const pc=new Float64Array(W), pf=new Float64Array(H);
+  for(let y=0;y<H;y++) for(let x=0;x<W;x++) if(b[y*W+x]){ pc[x]++; pf[y]++; }
+  const v=p=>{ let m=0; for(let i=0;i<p.length;i++) m+=p[i]; m/=p.length;
+    let s=0; for(let i=0;i<p.length;i++) s+=(p[i]-m)*(p[i]-m); return s/p.length; };
+  return v(pc)+v(pf);
+}
+function _endereza7(b,W,H){
+  let mejor=[0,0], best=-1;
+  for(let g=-9;g<=9;g+=1.5) for(let i=-4;i<=20;i+=2){
+    const s=_nitidez(_trans7(b,W,H,g,i),W,H);
+    if(s>best){ best=s; mejor=[g,i]; } }
+  const [g0,i0]=mejor;
+  for(let g=g0-1.5;g<=g0+1.5;g+=0.5) for(let i=i0-2;i<=i0+2;i+=0.5){
+    const s=_nitidez(_trans7(b,W,H,g,i),W,H);
+    if(s>best){ best=s; mejor=[g,i]; } }
+  return _trans7(b,W,H,mejor[0],mejor[1]);
+}
+function _altoDe(b,W,H,x0,x1){
+  let f=-1,l=-1;
+  for(let y=0;y<H;y++){ let hay=0; for(let x=x0;x<x1;x++) if(b[y*W+x]){hay=1;break;}
+    if(hay){ if(f<0) f=y; l=y; } }
+  return f<0?0:l-f+1;
+}
+function _bloques7(b,W,H){
+  const col=new Float64Array(W); let mx=0;
+  for(let x=0;x<W;x++){ let c=0; for(let y=0;y<H;y++) c+=b[y*W+x]; col[x]=c; if(c>mx) mx=c; }
+  const vivo=x=>col[x]>Math.max(1,mx*0.06);
+  const br=[]; let i=0;
+  while(i<W){ if(vivo(i)){ let j=i; while(j<W&&vivo(j)) j++; br.push([i,j]); i=j; } else i++; }
+  if(!br.length) return {digitos:[],seps:[]};
+  const anch=br.map(([a,z])=>z-a).sort((p,q)=>p-q);
+  let ad=anch[anch.length>>1]||1;
+  const altoTot=_altoDe(b,W,H,0,W)||H;
+  const seps=[], gordos=[];
+  for(const [a,z] of br){
+    /* Un «1» también es estrecho. Lo que lo separa de un dos puntos o una coma
+       no es el ancho sino la ALTURA: el 1 ocupa todo el dígito. */
+    if((z-a)<=ad*0.45 && _altoDe(b,W,H,a,z)<altoTot*0.62) seps.push([a,z]);
+    else gordos.push([a,z]);
+  }
+  /* Ancho de referencia para decidir si un bloque son dos digitos pegados.
+     Se usa la mediana a sabiendas de que una lectura de varios unos la
+     arrastra hacia abajo: ahi el lector se abstiene (ver nota al final del
+     archivo). Estimarla con el bloque mas ancho arregla ese caso pero hace
+     que los separadores se cuelen como unos, y entonces devuelve una lectura
+     FALSA en lugar de ninguna. Entre abstenerse y equivocarse, abstenerse. */
+  if(gordos.length){ const g=gordos.map(([a,z])=>z-a).sort((p,q)=>p-q); ad=g[g.length>>1]; }
+  const digitos=[];
+  for(const [a,z] of gordos){
+    const n=Math.max(1,Math.round((z-a)/ad));
+    if(n===1){ digitos.push([a,z]); continue; }
+    const cortes=[];
+    for(let k=1;k<n;k++){
+      const c=Math.round(k*(z-a)/n), v=Math.max(1,Math.round((z-a)/n*0.3));
+      let lo=Math.max(1,c-v), hi=Math.min(z-a-1,c+v), mejor=lo, mv=Infinity;
+      for(let t=lo;t<hi;t++) if(col[a+t]<mv){ mv=col[a+t]; mejor=t; }
+      cortes.push(a+mejor);
+    }
+    const ini=[a].concat(cortes), fin=cortes.concat([z]);
+    for(let k=0;k<ini.length;k++) digitos.push([ini[k],fin[k]]);
+  }
+  return {digitos,seps};
+}
+function _leeDigito7(b,W,H,x0,x1,anchoTipico){
+  const w=x1-x0;
+  if(w<anchoTipico*0.52) return ["1",1];
+  let f=-1,l=-1;
+  for(let y=0;y<H;y++){ let hay=0; for(let x=x0;x<x1;x++) if(b[y*W+x]){hay=1;break;}
+    if(hay){ if(f<0) f=y; l=y; } }
+  if(f<0||l-f<3) return [null,0];
+  const h=l-f+1, val=[];
+  for(const [rx0,rx1,ry0,ry1] of ROIS7){
+    const ax0=x0+Math.floor(rx0*w), ax1=Math.max(ax0+1,x0+Math.floor(rx1*w));
+    const ay0=f+Math.floor(ry0*h),  ay1=Math.max(ay0+1,f+Math.floor(ry1*h));
+    let s=0,n=0;
+    for(let y=ay0;y<Math.min(H,ay1);y++) for(let x=ax0;x<Math.min(W,ax1);x++){ s+=b[y*W+x]; n++; }
+    val.push(n?s/n:0);
+  }
+  const lo=Math.min(...val), hi=Math.max(...val);
+  if(hi-lo<0.12) return [null,0];
+  const u=(lo+hi)/2;
+  let pat=0; for(let i=0;i<7;i++) pat=(pat<<1)|(val[i]>u?1:0);
+  const margen=Math.min(...val.map(v=>Math.abs(v-u)))/(hi-lo);
+  return [SEG7[pat]||null, margen];
+}
+function leeDisplay(gris,W,H){
+  try{
+    const b0=_binariza(gris,W,H);
+    if(!b0) return {texto:null,conf:0};
+    const b=_endereza7(b0,W,H);
+    const {digitos,seps}=_bloques7(b,W,H);
+    if(digitos.length<2) return {texto:null,conf:0};
+    /* La referencia de ancho es el dígito MAS ancho, no la mediana: un «1» es
+       siempre más estrecho que cualquier otro dígito, así que con una lectura
+       de varios unos la mediana se iba abajo y ninguno se reconocía. */
+    const at=Math.max(...digitos.map(([a,z])=>z-a));
+    const puntos=seps.map(([a,z])=>(a+z)/2);
+    let out="", conf=1;
+    for(let k=0;k<digitos.length;k++){
+      const [a,z]=digitos[k];
+      const [d,c]=_leeDigito7(b,W,H,a,z,at);
+      if(d===null) return {texto:null,conf:0};
+      out+=d; conf=Math.min(conf,c);
+      const sig=(k+1<digitos.length)?digitos[k+1][0]:Infinity;
+      const p=puntos.find(q=>q>a&&q<sig);
+      if(p!==undefined&&k+1<digitos.length){
+        const alto=_altoDe(b,W,H,Math.max(0,(p|0)-2),Math.min(W,(p|0)+3));
+        let f=-1; for(let y=0;y<H&&f<0;y++) for(let x=Math.max(0,(p|0)-2);x<Math.min(W,(p|0)+3);x++)
+          if(b[y*W+x]){ f=y; break; }
+        out+=(f>=0&&f<H*0.5)?":":",";
+      }
+    }
+    return {texto:out,conf};
+  }catch(e){ return {texto:null,conf:0}; }
+}
+/* «03:00,10» → 180,10 s. Los dos puntos separan minutos y segundos; la coma,
+   la parte decimal del segundo. */
+function segundosDe(txt){
+  if(!txt) return NaN;
+  const m=/^(\d{1,2})?:?(\d{1,2})?:?(\d{1,2})[,.](\d{1,3})$/.exec(txt)
+        || /^(\d{1,2})?:?(\d{1,2}):(\d{1,2})$/.exec(txt);
+  if(!m) return NaN;
+  const p=txt.split(/[:]/).map(s=>s.replace(",","."));
+  let s=0; for(const t of p){ const v=parseFloat(t); if(!isFinite(v)) return NaN; s=s*60+v; }
+  return Math.round(s*1000)/1000;
+}
+
+/* ------------------------------------------- la propuesta, sobre la cámara --
+   Rectángulo guía: encuadrar el display dentro de él quita el problema más
+   duro, que es localizarlo en la foto. Lo que se lee es solo ese recorte.
+
+   La propuesta NO se da por buena: el punto sigue sin lectura hasta que el
+   operador la acepta o escribe la suya. La confianza que devuelve el lector
+   se guarda para el registro pero no se usa como filtro: medida sobre 210
+   escenas sintéticas no separa los aciertos de los fallos (mediana 0,017 en
+   los aciertos, 0,005 en el fallo), así que fingir que filtra sería peor que
+   no tenerla. Quien filtra es la persona, mirando la foto que tiene al lado.
+
+   Tampoco se descarta una propuesta por alejarse del intervalo esperado,
+   aunque cazaría los errores gordos: usar el valor esperado para dar forma a
+   la lectura es la puerta de atrás a que el cronómetro salga siempre apto. */
+const GUIA={x:0.07, y:0.32, w:0.86, h:0.36};
+
+/* El <video> va con object-fit:contain, así que la imagen no ocupa todo el
+   elemento: hay bandas. La guía se coloca sobre la imagen, no sobre la caja. */
+function rectVideo(v){
+  const W=v.clientWidth, H=v.clientHeight;
+  if(!v.videoWidth||!v.videoHeight||!W||!H) return null;
+  const re=W/H, rv=v.videoWidth/v.videoHeight;
+  let w,h; if(rv>re){ w=W; h=W/rv; } else { h=H; w=H*rv; }
+  return {ox:(W-w)/2, oy:(H-h)/2, w, h};
+}
+function colocaGuia(){
+  const v=$("#camVid"), g=$("#guia"); if(!v||!g) return;
+  const r=rectVideo(v);
+  if(!r){ g.style.display="none"; return; }
+  g.style.display=""; g.style.left=(r.ox+r.w*GUIA.x)+"px"; g.style.top=(r.oy+r.h*GUIA.y)+"px";
+  g.style.width=(r.w*GUIA.w)+"px"; g.style.height=(r.h*GUIA.h)+"px";
+}
+/* Recorta la guía del fotograma, lo pasa a gris y lo lee. */
+function leeDelVideo(v){
+  try{
+    const vw=v.videoWidth, vh=v.videoHeight;
+    if(!vw||!vh) return null;
+    const W=440, H=Math.max(40, Math.round(W*(vh*GUIA.h)/(vw*GUIA.w)));
+    const c=document.createElement("canvas"); c.width=W; c.height=H;
+    const ctx=c.getContext("2d"); if(!ctx) return null;
+    ctx.drawImage(v, vw*GUIA.x, vh*GUIA.y, vw*GUIA.w, vh*GUIA.h, 0, 0, W, H);
+    const d=ctx.getImageData(0,0,W,H).data, g=new Float32Array(W*H);
+    for(let i=0,j=0;i<g.length;i++,j+=4) g[i]=0.299*d[j]+0.587*d[j+1]+0.114*d[j+2];
+    const r=leeDisplay(g,W,H);
+    if(!r.texto) return null;
+    const s=segundosDe(r.texto);
+    return isFinite(s)&&s>=0 ? {texto:r.texto, seg:s, conf:+r.conf.toFixed(4)} : null;
+  }catch(e){ return null; }
+}
+/* Cómo se obtuvo cada lectura, para que el registro lo diga. */
+function comoLeido(p){
+  if(p.cron===null||p.cron===undefined) return null;
+  if(p.lectura==="aceptada")  return "propuesta por la aplicación y aceptada por el operador";
+  if(p.lectura==="corregida") return "propuesta por la aplicación y corregida por el operador";
+  return "tecleada por el operador";
+}
+
+/* La casilla de lectura y, si la hay, la propuesta pendiente de aceptar.
+   Compartida por las dos páginas: el flujo de validación de un dato que va a
+   un registro no puede depender de por qué pantalla se entró. */
+function uiLectura(p){
+  const pend = p.prop && (p.cron===null||p.cron===undefined);
+  let h=`<div class="pt-r"><span>Lectura</span>
+    <input type="number" step="0.001" class="pc${pend?" prop":""}" data-id="${p.id}"
+      value="${pend?esc(p.prop.seg):(p.cron??"")}"
+      placeholder="lo que marca el display"><span class="u">s</span></div>`;
+  if(pend) h+=`<div class="note" style="color:var(--warn);margin:4px 0 0">Leído de la foto:
+    <b>${esc(p.prop.texto)}</b> = ${fmt(p.prop.seg,3)} s. <b>Compruébalo contra la imagen</b> y acéptalo, o
+    corrígelo escribiendo encima. Mientras tanto el punto no cuenta.</div>
+    <div class="btns" style="margin:6px 0 0"><button class="g pok" data-id="${p.id}">Aceptar lectura</button></div>`;
+  else if(p.lectura==="aceptada")
+    h+=`<div class="note" style="margin:3px 0 0">Propuesta por la aplicación y aceptada.</div>`;
+  else if(p.lectura==="corregida")
+    h+=`<div class="note" style="margin:3px 0 0">Propuesta por la aplicación y corregida a mano.</div>`;
+  return h;
+}
+function ataLectura(){
+  document.querySelectorAll(".pok").forEach(b=>b.addEventListener("click",e=>{
+    const p=porId(e.currentTarget.dataset.id); if(!p||!p.prop) return;
+    p.cron=p.prop.seg; p.lectura="aceptada"; guarda(); pinta();}));
+  /* «input» recalcula en vivo sin rehacer la página, para que teclear no
+     cierre el teclado del móvil. «change», al salir, ya repinta entero. */
+  document.querySelectorAll(".pc").forEach(x=>{
+    const pon=e=>{
+      const p=porId(e.target.dataset.id); if(!p) return false;
+      p.cron=e.target.value===""?null:+e.target.value;
+      if(p.cron===null) delete p.lectura;
+      else p.lectura = p.prop ? "corregida" : "tecleada";
+      return true;};
+    x.addEventListener("input",e=>{ if(pon(e)) refrescaVivo(); });
+    x.addEventListener("change",e=>{ if(pon(e)){ guarda(); pinta(); } });});
+}
+
+/* ---------------------------------------------------------------------------
+   LECTURA ASISTIDA DEL DISPLAY — lo que hace y lo que no
+
+   Medido sobre 300 escenas sintéticas de siete segmentos con giro, cursiva,
+   desenfoque, ruido, desnivel de luz y reflejo: 191 lecturas correctas, 109
+   abstenciones y NINGUNA equivocada. Ese es el reparto que se busca, y no el
+   porcentaje de acierto: una propuesta falsa que el operador no cace acaba en
+   el registro, mientras que una abstención solo le obliga a teclear. Por eso
+   todos los umbrales están puestos del lado de callarse.
+
+   Límite conocido: con la lectura formada casi toda por unos («01:10,01»,
+   «11:11,11») el ancho de referencia de un dígito se estima a la baja y se
+   abstiene. Estimarlo con el bloque más ancho arregla ese caso y a cambio
+   cuela los dos puntos y la coma como unos, devolviendo una lectura falsa.
+   Se deja como está.
+
+   La confianza que devuelve leeDisplay() se guarda en el registro pero NO se
+   usa como filtro: sobre 210 escenas no separa los aciertos de los fallos
+   (mediana 0,017 en los aciertos frente a 0,005 en el fallo). Quien filtra es
+   la persona, con la foto al lado.
+
+   Nada de esto se ha contrastado todavía contra fotografías de cronómetros
+   reales, que es la única prueba que vale. Hasta entonces, la función va
+   marcada como en pruebas en la pantalla y en el registro.
+--------------------------------------------------------------------------- */

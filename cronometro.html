@@ -52,6 +52,7 @@
       <video id="camVid" playsinline muted
         style="width:100%;display:block;max-height:30vh;object-fit:contain"></video>
     </div>
+    <div id="guia" style="display:none"><s>encuadra aquí el display</s></div>
   </div></div>
   <div id="docBox" class="hide"><div id="doc"></div></div>
 </div>
@@ -308,8 +309,7 @@ function pinta(){
                value="${p.utc===null?"":esc(isoUtc(p.utc))}" placeholder="UTC leído en la foto"
                style="font-size:11px;padding:6px 7px"></div>`
           : `<div class="pt-r"><span>UTC</span><b>${p.utc===null?'<span style="color:var(--dim)">sin tomar</span>':hms(p.utc).h}</b></div>`}
-        <div class="pt-r"><span>Lectura</span><input type="number" step="0.001" class="pc" data-id="${p.id}"
-          value="${p.cron??""}" placeholder="s que marca el cronómetro"><span class="u">s</span></div>
+        ${uiLectura(p)}
         <div class="verdict ${l?l.cls:"v-na"}" id="v_${p.id}"
           style="margin-top:8px;font-size:11.5px;font-weight:500${l?"":";display:none"}">${l?esc(l.txt):""}</div>
         <div class="btns" style="margin:8px 0 0">
@@ -358,6 +358,7 @@ function pinta(){
       /* play() devuelve promesa en los navegadores modernos, pero no siempre. */
       const v=$("#camVid");
       if(v&&v.paused){ try{ const q=v.play(); if(q&&q.catch) q.catch(()=>{}); }catch(e){} }
+      colocaGuia(); setTimeout(colocaGuia,120);   /* y otra vez con el vídeo ya medido */
     }
   }
   enlaza();
@@ -386,14 +387,7 @@ function enlaza(){
 
   document.querySelectorAll(".fk").forEach(x=>x.addEventListener("change",e=>{
     pr.func[e.target.dataset.k]=e.target.checked; guarda();}));
-  /* «input» recalcula en vivo sin rehacer la página: el resultado del punto
-     aparece según se teclea y el teclado del móvil no se cierra. «change»,
-     al salir del campo, ya repinta entero. */
-  document.querySelectorAll(".pc").forEach(x=>{
-    const pon=e=>{const p=porId(e.target.dataset.id); if(!p) return false;
-      p.cron=e.target.value===""?null:+e.target.value; return true;};
-    x.addEventListener("input",e=>{ if(pon(e)) refrescaVivo(); });
-    x.addEventListener("change",e=>{ if(pon(e)){ guarda(); pinta(); } });});
+  ataLectura();
   document.querySelectorAll(".pu").forEach(x=>x.addEventListener("change",e=>{
     const p=porId(e.target.dataset.id); if(!p) return;
     if(e.target.value.trim()===""){ p.utc=null; guarda(); pinta(); return; }
