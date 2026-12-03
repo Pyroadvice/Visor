@@ -1176,7 +1176,12 @@ function uiMedida(m){
            usarlo para medir daría cerca del 2 % de error en cada altura.`
         : "Esta imagen no trae datos de la óptica, así que <b>el perfil se elige a mano</b>: tiene que ser el calibrado para la cámara y el modo con los que se grabó. Las fotos reenviadas por mensajería suelen perder esos datos; usa el archivo original.")}</div>`;
   }
-  h += `<div class="row"><label>Distancia de observación</label><input type="number" step="0.01" id="iD" value="${S.med.d}"><span class="u">m</span></div>`;
+  h += `<div class="row"><label>Distancia horizontal al disparo</label><input type="number" step="0.01" id="iD" value="${S.med.d}"><span class="u">m</span></div>
+  <div class="note">La distancia de observación del informe es la <b>horizontal</b>: de la vertical que
+    pasa por la lente a la vertical que pasa por el origen de alturas. Sobre el suelo, con la cinta a
+    nivel, desde el punto bajo la cámara hasta el punto de disparo. La altura de la lente no entra aquí:
+    la altura se obtiene por diferencia entre origen y punto, y se cancela. En diagonal desde la lente
+    sobra ≈h²/2d² (con la lente a 1,5 m: +17 % a 2,5 m, +1,1 % a 10 m, 0,007 % a 128 m).</div>`;
 
   /* Lo que se muestra es la LECTURA: desviación respecto al plomo, cero cuando
      el móvil está recto. El ángulo del eje óptico, que es el que entra en el

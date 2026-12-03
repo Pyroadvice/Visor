@@ -615,7 +615,10 @@ function pinta(){
     ${ENS.map(e=>`<option value="${e.id}"${e.id===S.med.ensayoId?" selected":""}>${e.nombre}${
       e.hNom?" · "+fmtEtiq(+e.hNom)+" m ±"+fmt(+e.tol,0)+" %":""}</option>`).join("")}
   </select></div>
-  <div class="row"><label>Distancia al punto de disparo</label><input type="number" step="0.01" id="iD" value="${S.med.d}"><span class="u">m</span></div>
+  <div class="row"><label>Distancia horizontal al disparo</label><input type="number" step="0.01" id="iD" value="${S.med.d}"><span class="u">m</span></div>
+  <div class="nota">Medida sobre el suelo, con la cinta a nivel, desde el punto que queda bajo la
+    cámara hasta el punto de disparo. <b>No</b> en diagonal desde la lente: la altura de la lente no
+    se usa al medir, porque la altura sale de la diferencia entre el origen y el punto y se cancela.</div>
   ${sug?`<div class="bt"><button class="mini" id="usaD">Usar ${fmtEtiq(sug.d)} m${
     sug.origen==="calculada"?" (sugerida)":""}</button></div>`:""}
   ${(Hn&&dAct)?`<div class="nota">Altura declarada ${fmtEtiq(Hn)} m ± ${fmt(+S.med.tol,0)} % ·
