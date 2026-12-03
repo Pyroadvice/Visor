@@ -6,12 +6,19 @@
 <meta name="theme-color" content="#0d1117">
 <link rel="apple-touch-icon" href="icon/crono-192.png">
 <link rel="stylesheet" href="crono.css">
+<style>
+.hdr h1{flex:1 1 auto}
+.hdr .tb{padding:6px 10px;font-size:12px;border-radius:6px;flex:0 0 auto}
+.hdr .tb.on{background:var(--acc);border-color:var(--acc);color:#fff}
+</style>
 <title>Verificar cronómetro</title>
 </head>
 <body>
 <header><div class="wrap hdr">
   <a href="index.html" title="Inicio">&#8962;</a>
-  <h1>Verificar cronómetro</h1>
+  <h1 id="tit">Cronómetro</h1>
+  <button class="tb" id="tbVer">Verificar</button>
+  <button class="tb" id="tbAju">Ajustes</button>
 </div></header>
 
 <div id="fijo"><div class="wrap">
@@ -32,7 +39,7 @@
 </div></div>
 
 <div class="wrap">
-  <div class="tabs">
+  <div class="tabs" id="tabsEq">
     <button id="tDisp">Este móvil</button>
     <button id="tExt">Cronómetro externo</button>
   </div>
@@ -57,7 +64,13 @@
 
    Comparte almacenamiento (cron.d, cron.imgs) y motor (crono.js) con la
    versión completa, así que las dos dan el mismo veredicto con los mismos
-   datos. Eso lo comprueba banco.js. */
+   datos. Eso lo comprueba banco.js.
+
+   Excepción a lo anterior: los intervalos y el error máximo admisible sí se
+   editan aquí, tras el botón Ajustes. Cambian con cada equipo que se verifica
+   y quien usa esta página puede no tener la completa instalada. El editor es
+   el mismo de crono.js (uiCriterio/ataCriterio), no una copia. */
+let vista="verificar";
 
 /* Tabla de resultados reducida: el error contra su límite y poco más. La U se
    sigue calculando y va en el registro, pero en pantalla estorba a quien solo
@@ -100,14 +113,52 @@ function tarjetaCriterio(){
     <div class="kv"><span>Regla de decisión</span><b>${D.regla==="simple"?"aceptación simple":"banda de guarda"}</b></div>
     <div class="kv"><span>Sistemática</span><b style="font-weight:500">${esc(metodo)}</b></div>
     <div class="kv"><span>Intervalos</span><b>${esc(txtIntervalos())}</b></div>
-    <div class="note" style="margin:7px 0 0">Esto se configura en la
-    <a href="cronometro.html">versión completa</a>, junto con el presupuesto de incertidumbre y los servidores de
-    tiempo. Aquí se aplica tal cual y se mide.</div>
+    <div class="note" style="margin:7px 0 0">Los intervalos y el error máximo se cambian en
+    <b>Ajustes</b>. La regla de decisión, el presupuesto de incertidumbre y los servidores de tiempo se configuran
+    en la <a href="cronometro.html">versión completa</a>.</div>
   </div>`;
 }
 
+/* ----------------------------------------------------------------- ajustes */
+function uiAjustes(){
+  const pr=P();
+  const dTprev=Math.max(1,...pr.puntos.map(p=>+p.nom||0));
+  const pre=presupuesto(null,null,dTprev), margen=mpeDe(dTprev)/pre.U;
+  let h=`<h2>Intervalos de comprobación</h2>
+  ${uiIntervalos()}
+  <div class="btns" style="margin:4px 0 6px"><button id="bInt">Aplicar intervalos</button></div>
+  <div class="note" style="margin:0 0 4px">Ajústalos al rango de uso real del equipo. Admite «45 s», «3 min»,
+  «1 h» o un número suelto, que se entiende en segundos. Aplicarlos rehace los puntos de este equipo y borra sus
+  lecturas y fotos.</div>
+
+  <h2>Error máximo admisible</h2>
+  ${uiCriterio()}
+  ${uiLimitesPuntos()}`;
+  if(margen<D.tur)
+    h+=`<div class="verdict v-na">Con este criterio el método no discrimina: la incertidumbre de la medida,
+      ± ${fmt(pre.U,3)} s, es grande frente a lo que estás tolerando. Cabe ${fmt(margen,1)} veces en el límite y
+      harían falta ${fmt(D.tur,0)}. Un aparato puede salir apto sin serlo. Afloja el criterio, alarga los
+      intervalos, o déjalo constar.</div>`;
+  else
+    h+=`<div class="note">La incertidumbre de la medida es ± ${fmt(pre.U,3)} s y cabe ${fmt(margen,1)} veces
+      dentro del límite del punto más largo, por encima de las ${fmt(D.tur,0)} exigidas. El método discrimina.</div>`;
+  h+=`<div class="note">Lo que no está aquí —regla de decisión, presupuesto de incertidumbre, sistemática de
+  comparación, marcha del oscilador y servidores de tiempo— se configura en la
+  <a href="cronometro.html">versión completa</a> y esta página lo aplica tal cual.</div>`;
+  return h;
+}
+
 function pinta(){
-  const esDisp = D.tab==="disp";
+  const esDisp = D.tab==="disp", aju = vista==="ajustes";
+  $("#tit").textContent  = aju?"Ajustes":"Cronómetro";
+  $("#tbVer").className  = "tb"+(aju?"":" on");
+  $("#tbAju").className  = "tb"+(aju?" on":"");
+  $("#fijo").className   = aju?"hide":"";
+  $("#tabsEq").className = aju?"tabs hide":"tabs";
+  /* En Ajustes no se mide: fuera el reloj, el cronómetro y los puntos, que
+     solo serían ruido en una pantalla donde no se toca ninguno. */
+  if(aju){ $("#app").innerHTML=uiAjustes(); enlaza(); return; }
+
   $("#tDisp").className = esDisp?"on":"";
   $("#tExt").className  = esDisp?"":"on";
   $("#crono").className  = esDisp?"":"hide";
@@ -243,6 +294,9 @@ function enlaza(){
   const on=(id,ev,fn)=>{const x=$("#"+id); if(x) x.addEventListener(ev,fn);};
   const txt=(id,k,o)=>on(id,"input",e=>{o[k]=e.target.value; guarda();});
   const pr=P();
+  /* El editor de criterio e intervalos es el de crono.js, el mismo que usa la
+     versión completa: así las dos no pueden admitir criterios distintos. */
+  if(vista==="ajustes"){ ataIntervalos(); ataCriterio(); return; }
   txt("fEq","equipo",pr); txt("fMod","modelo",pr); txt("fSer","serie",pr);
   txt("fObs","obs",pr); txt("fOp","operador",D);
   on("fRes","change",e=>{pr.resol=e.target.value===""?null:+e.target.value; guarda(); pinta();});
@@ -289,6 +343,8 @@ function enlaza(){
     guarda(); guardaImgs(); $("#docBox").className="hide"; pinta();});
 }
 
+$("#tbVer").addEventListener("click",()=>{vista="verificar"; pinta();});
+$("#tbAju").addEventListener("click",()=>{vista="ajustes"; if(CAM.on) camCerrar(); else pinta();});
 $("#tDisp").addEventListener("click",()=>{D.tab="disp"; if(CAM.on) camCerrar(); guarda(); pinta();});
 $("#tExt").addEventListener("click",()=>{D.tab="ext"; guarda(); pinta();});
 $("#crGo").addEventListener("click",async()=>{

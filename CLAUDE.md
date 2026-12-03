@@ -13,8 +13,8 @@ Habla en **español**, tono técnico y directo.
 | `visor.html` | Verificación de alturas, versión completa: foto, vídeo, en vivo, cámaras, calibración, bloque técnico |
 | `basico.html` | Lo mismo en versión reducida: medir y, tras la pestaña Ajustes, cámaras, perfiles, calibrar, ensayos y datos |
 | `cronometro.html` | Verificación de cronómetros contra UTC, versión completa: criterio por tramos, regla de decisión, presupuesto de incertidumbre, servidores de tiempo |
-| `crono-basico.html` | Lo mismo en versión reducida: identificar el equipo, tomar los puntos y emitir el registro. No configura nada del cálculo |
-| `crono.js` | **El motor del cronómetro**: fuentes UTC, incertidumbre, criterio, regla de decisión, resultados y registro |
+| `crono-basico.html` | Lo mismo en versión reducida: identificar el equipo, tomar los puntos y emitir el registro, y tras el botón Ajustes los intervalos y el error máximo admisible |
+| `crono.js` | **El motor del cronómetro**: fuentes UTC, incertidumbre, criterio, regla de decisión, resultados, registro y el editor de criterio e intervalos (`uiCriterio`/`ataCriterio`) |
 | `crono.css` | Estilos de las dos páginas del cronómetro, incluido el registro impreso |
 | `banco.js` | Banco de pruebas del cronómetro: `node banco.js` |
 | `nivel.html` | Diagnóstico de sensores |
@@ -36,6 +36,14 @@ presupuesto de incertidumbre, tramos del error máximo admisible, regla de
 decisión — vive en un solo sitio. `banco.js` comprueba que las dos páginas
 dan el mismo `resultados()` y el mismo registro carácter por carácter; si
 alguna vez falla esa comprobación, es que alguien ha duplicado cálculo.
+
+**El editor de criterio también está compartido** (`uiCriterio()`,
+`ataCriterio()`, `uiIntervalos()`, `ataIntervalos()`). La reducida deja tocar
+intervalos y error máximo porque cambian con cada equipo y quien la usa puede
+no tener instalada la completa; con dos editores distintos podrían acabar
+admitiendo criterios distintos para el mismo cálculo. Lo que sigue solo en la
+completa son decisiones de método, no de equipo: regla de decisión, margen
+exigido, sistemática de comparación, marcha del oscilador y servidores.
 
 `visor.html` y `basico.html` **cargan los mismos cuatro `.js`**. Eso es
 deliberado: son dos herramientas para el mismo ensayo y, con una copia del

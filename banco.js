@@ -47,7 +47,7 @@ function carga(nombre) {
 
 const w = carga("cronometro.html");
 
-setTimeout(() => {
+setTimeout(async () => {
   const errores = [];
   w.addEventListener("error", e => errores.push(String(e.message)));
   const ev = code => w.eval(code);
@@ -388,15 +388,60 @@ setTimeout(() => {
   }
   [w, wBas].forEach(v => v.eval(`D.tab="ext"; D.regla="simple"; D.emaModo="tramos"; D.metodoExt="camara"; D.oscPpm=20;`));
 
-  console.log("\n== la version basica no deja configurar el calculo ==");
+  console.log("\n== que ofrece cada pantalla de la version basica ==");
+  const hay = (v, id) => !!v.document.getElementById(id);
+  wBas.eval(`vista="verificar"; D.tab="ext"; pinta();`);
+  for (const campo of ["fEq", "fMod", "fSer", "fRes", "fOp", "fObs", "bReg", "bPdf", "bNuevo"])
+    ok("verificar ofrece " + campo, hay(wBas, campo), true);
+  for (const campo of ["fA", "fB", "fTur", "fPpm", "fInt", "mUni", "mTra", "tAdd",
+                       "rSim", "rGua", "mCam", "mFoto", "mLap", "pAdd", "bServ", "bModo"])
+    ok("verificar no ofrece " + campo, hay(wBas, campo), false);
+
+  wBas.eval(`vista="ajustes"; pinta();`);
+  for (const campo of ["fInt", "bInt", "mUni", "mTra"])
+    ok("ajustes ofrece " + campo, hay(wBas, campo), true);
+  wBas.eval(`D.emaModo="unico"; pinta();`);
+  ok("ajustes, criterio unico: fA y fB", hay(wBas, "fA") && hay(wBas, "fB"), true);
+  wBas.eval(`D.emaModo="tramos"; pinta();`);
+  ok("ajustes, por tramos: tAdd", hay(wBas, "tAdd"), true);
+  ok("y los campos de cada tramo", wBas.document.querySelectorAll(".tH,.tA,.tB,.tU").length >= 12, true);
+  /* Lo que sigue estando solo en la completa: son decisiones de método, no
+     cosas que cambien con cada equipo que entra por la puerta. */
+  for (const campo of ["fTur", "fPpm", "rSim", "rGua", "mCam", "mFoto", "mLap"])
+    ok("ajustes tampoco ofrece " + campo, hay(wBas, campo), false);
+  wBas.eval(`vista="verificar"; pinta();`);
+
   const fuenteBas = fs.readFileSync(path.join(AQUI, "crono-basico.html"), "utf8");
-  for (const campo of ["fA", "fB", "fTur", "fPpm", "fInt", "fUF", "fUD",
-                       "mUni", "mTra", "rSim", "rGua", "mCam", "mFoto", "mLap", "tAdd", "pAdd"])
-    ok("no ofrece " + campo, new RegExp(`id="${campo}"`).test(fuenteBas), false);
-  ok("pero sí identifica el equipo", /id="fEq"/.test(fuenteBas) && /id="fSer"/.test(fuenteBas), true);
-  ok("y emite el registro", /registroHtml\(\)/.test(fuenteBas), true);
-  ok("ninguna de las dos duplica el calculo",
-     /function resultados\(/.test(fuenteBas) || /function presupuesto\(/.test(fuenteBas), false);
+  ok("la basica no duplica el calculo",
+     /function resultados\(|function presupuesto\(|function mpeDe\(/.test(fuenteBas), false);
+  ok("ni duplica el editor de criterio",
+     /function uiCriterio\(|function ataCriterio\(/.test(fuenteBas), false);
+
+  console.log("\n== la camara se cierra sola al terminar ==");
+  for (const v of [w, wBas]) {
+    v.eval(`
+      marcaFotograma = () => Promise.resolve({t:performance.now(), via:"captureTime"});
+      reduce = () => "data:image/jpeg;base64,PRUEBA";
+      D.tab="ext"; D.metodoExt="camara"; SYNC.off=0; SYNC.u=28;
+      D.proc.ext.puntos=nuevosPuntos([10,180]);
+      CAM.on=true; CAM.stream={getTracks:()=>[]};
+    `);
+  }
+  await w.eval(`camCapturar(D.proc.ext.puntos[0])`);
+  ok("con puntos pendientes sigue abierta", w.eval(`CAM.on`), true);
+  await w.eval(`camCapturar(D.proc.ext.puntos[1])`);
+  ok("aún queda uno, sigue abierta", w.eval(`CAM.on`), true);
+  await w.eval(`camCapturar(D.proc.ext.puntos[2])`);
+  ok("tomado el último, se cierra", w.eval(`CAM.on`), false);
+  ok("y guarda las tres fotos", w.eval(`D.proc.ext.puntos.filter(p=>IMGS[claveImg(p)]).length`), 3);
+  await wBas.eval(`camCapturar(D.proc.ext.puntos[0]);`);
+  await wBas.eval(`camCapturar(D.proc.ext.puntos[1]);`);
+  await wBas.eval(`camCapturar(D.proc.ext.puntos[2]);`);
+  ok("la básica se comporta igual", wBas.eval(`CAM.on`), false);
+  /* Y con la camara cerrada, «Tomar foto» la vuelve a abrir en vez de reganar. */
+  w.eval(`CAM.err=""; camAbrir = async () => { CAM.on=true; CAM.stream={getTracks:()=>[]}; };`);
+  await w.eval(`camCapturar(D.proc.ext.puntos[1])`);
+  ok("con la cámara cerrada, Tomar foto la reabre", w.eval(`CAM.on`), true);
 
   console.log(`\n${"=".repeat(58)}`);
   console.log(`${pruebas - fallos} de ${pruebas} comprobaciones correctas` + (fallos ? `  ·  ${fallos} FALLOS` : "  ·  sin fallos"));

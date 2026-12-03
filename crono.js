@@ -309,14 +309,21 @@ function reduce(fuente,ancho,alto){
 }
 async function camCapturar(pt){
   if(SYNC.off===null){ alert("Sincroniza primero con UTC."); return; }
-  if(!CAM.on){ alert("Abre la cámara antes de tomar la foto."); return; }
+  /* Con la cámara cerrada se abre y se espera a la siguiente pulsación: el
+     primer fotograma recién abierta sale sin enfocar ni estabilizar, y esa
+     foto es la muestra que respalda la lectura. */
+  if(!CAM.on){ await camAbrir(); return; }
   const v=$("#camVid");
   const m=await marcaFotograma(v);
   CAM.via=m.via;
   pt.utc=T0+m.t+SYNC.off; pt.uFrame=U_FRAME[m.via]; pt.viaFrame=m.via;
   pt.uRef=(SYNC.u??20)/1000; pt.fuente=SYNC.fuente; pt.viaRef=SYNC.via;
   IMGS[claveImg(pt)]=reduce(v,v.videoWidth,v.videoHeight);
-  guarda(); guardaImgs(); pinta();
+  guarda(); guardaImgs();
+  /* Tomados todos los puntos no queda nada que encuadrar: se cierra sola, para
+     no dejar la cámara encendida gastando batería y el visor colgado del
+     último punto. Si hay que repetir una foto, «Tomar foto» la vuelve a abrir. */
+  if(P().puntos.every(p=>p.utc!==null)) camCerrar(); else pinta();
 }
 function adjuntaFoto(pt,file){
   const fr=new FileReader();
@@ -431,6 +438,108 @@ function ordenaTramos(){
   const L=D.tramos;
   L.sort((a,b)=>(sinTope(a)?Infinity:+a.hasta)-(sinTope(b)?Infinity:+b.hasta));
   if(L.length) L[L.length-1].hasta=null;
+}
+
+/* --------------------------- editor del criterio y de los intervalos ------
+   Lo usan las dos páginas y por eso vive aquí. Si cada una tuviera el suyo
+   podrían acabar admitiendo criterios distintos para el mismo cálculo, que es
+   la misma razón por la que el cálculo está compartido. Piden pinta(). */
+function uiCriterio(){
+  let h=`<div class="seg">
+    <button class="${D.emaModo==="unico"?"on":""}" id="mUni">Un solo criterio</button>
+    <button class="${D.emaModo==="tramos"?"on":""}" id="mTra">Por tramos de tiempo</button>
+  </div>`;
+  if(D.emaModo==="unico"){
+    h+=`<div class="row"><label>Error máximo, fijo</label>
+      <input type="number" step="0.01" id="fA" value="${esc(D.mpeA)}"><span class="u">s</span></div>
+    <div class="row"><label>Error máximo, proporcional</label>
+      <input type="number" step="0.1" id="fB" value="${esc(D.mpeB)}">
+      <select id="fBu" style="flex:0 0 96px">
+        ${Object.keys(UNID).map(k=>`<option value="${k}"${D.mpeBu===k?" selected":""}>${UNID[k].et}</option>`).join("")}
+      </select></div>`;
+    return h;
+  }
+  const L=tramos();
+  h+=`<div class="note" style="margin:7px 0 8px">Cada tramo se aplica a los intervalos <b>por debajo</b> de su
+  tope. El último no lleva tope y recoge todo lo que quede por encima. Dentro de cada tramo el error máximo sigue
+  siendo fijo + proporcional, así que puedes poner un suelo en segundos y un porcentaje a la vez.</div>`;
+  h+=L.map((t,i)=>`<div class="card" style="padding:9px 10px">
+    <div class="pt-h" style="margin-bottom:6px">
+      <b style="font-size:12.5px">Tramo ${i+1}</b><s>${esc(rangoTxt(i))}</s>
+      ${L.length>1?`<button class="mini tdel" data-i="${i}">×</button>`:""}</div>
+    <div class="pt-r"><span>Hasta</span><input type="text" class="tH" data-i="${i}"
+      value="${sinTope(t)?"":esc(nomTxt(+t.hasta))}"
+      placeholder="${i===L.length-1?"sin tope, recoge el resto":"p. ej. 30 s"}"
+      ${i===L.length-1?'disabled style="font-size:12.5px;opacity:.5"':'style="font-size:12.5px"'}></div>
+    <div class="pt-r"><span style="flex:0 0 88px">Error máx. fijo</span>
+      <input type="number" step="0.01" class="tA" data-i="${i}" value="${esc(t.A)}"><span class="u" style="width:20px">s</span></div>
+    <div class="pt-r"><span style="flex:0 0 88px">… más</span>
+      <input type="number" step="0.1" class="tB" data-i="${i}" value="${esc(t.B)}">
+      <select class="tU" data-i="${i}" style="flex:0 0 84px">
+        ${Object.keys(UNID).map(k=>`<option value="${k}"${t.Bu===k?" selected":""}>${UNID[k].et}</option>`).join("")}
+      </select></div>
+    <div class="note" style="margin:5px 0 0">Queda <b>${esc(tramoTxt(t))}</b> ${esc(rangoTxt(i))}.</div>
+    </div>`).join("");
+  return h+`<div class="btns"><button id="tAdd">+ tramo</button></div>`;
+}
+function ataCriterio(){
+  const on=(id,ev,fn)=>{const x=$("#"+id); if(x) x.addEventListener(ev,fn);};
+  const num=(id,k)=>on(id,"change",e=>{D[k]=e.target.value===""?null:+e.target.value; guarda(); pinta();});
+  num("fA","mpeA"); num("fB","mpeB");
+  on("fBu","change",e=>{D.mpeBu=e.target.value; guarda(); pinta();});
+  on("mUni","click",()=>{D.emaModo="unico"; guarda(); pinta();});
+  on("mTra","click",()=>{D.emaModo="tramos"; guarda(); pinta();});
+  on("tAdd","click",()=>{
+    const L=D.tramos, prev=L.length>=2?+L[L.length-2].hasta:0;
+    L.splice(L.length-1,0,{hasta:(prev>0?prev*2:60),A:0,B:0,Bu:"s/dia"});
+    ordenaTramos(); guarda(); pinta();});
+  const campo=(clase,fn)=>document.querySelectorAll("."+clase).forEach(x=>
+    x.addEventListener("change",e=>{
+      const t=D.tramos[+e.target.dataset.i]; if(!t) return;
+      if(fn(t,e.target)===false) return;
+      ordenaTramos(); guarda(); pinta();}));
+  campo("tH",(t,el)=>{
+    const v=el.value.trim();
+    if(v===""){ t.hasta=null; return; }
+    const s=segDe(v);
+    if(!isFinite(s)||s<=0){ alert("No he entendido ese tope. Escribe algo como «30 s», «2 min» o «1 h»."); return false; }
+    t.hasta=s;});
+  campo("tA",(t,el)=>{t.A=el.value===""?0:+el.value;});
+  campo("tB",(t,el)=>{t.B=el.value===""?0:+el.value;});
+  campo("tU",(t,el)=>{t.Bu=el.value;});
+  document.querySelectorAll(".tdel").forEach(b=>b.addEventListener("click",e=>{
+    if(D.tramos.length<2) return;
+    D.tramos.splice(+e.currentTarget.dataset.i,1);
+    ordenaTramos(); guarda(); pinta();}));
+}
+const uiIntervalos = () => `<div class="row"><label>Intervalos definidos</label>
+  <input type="text" id="fInt" value="${esc(txtIntervalos())}" placeholder="10 s, 3 min, 5 min"></div>`;
+function ataIntervalos(){
+  const b=$("#bInt"); if(!b) return;
+  b.addEventListener("click",()=>{
+    const pr=P();
+    const lista=String($("#fInt").value||"").split(/[,;]+/).map(segDe).filter(v=>isFinite(v)&&v>0);
+    if(!lista.length){ alert("No he entendido ningún intervalo. Escribe algo como: 10 s, 3 min, 5 min"); return; }
+    lista.sort((a,b)=>a-b);
+    if(!confirm("¿Rehacer los puntos con "+lista.map(nomTxt).join(", ")+"? Se pierden las lecturas y las fotos de este equipo.")) return;
+    pr.puntos.forEach(p=>delete IMGS[D.tab+":"+p.id]);
+    pr.nomDef=lista;            /* la definición es de este equipo */
+    D.nomDef=lista.slice();     /* y queda como arranque de los siguientes */
+    pr.puntos=nuevosPuntos(lista);
+    CR.t0=null; CR.tStop=null; CR.corriendo=false;
+    guarda(); guardaImgs(); pinta();});
+}
+/* Qué límite sale en cada punto configurado: hace visibles los saltos entre
+   tramos antes de medir, en vez de al leer el acta. */
+function uiLimitesPuntos(){
+  return `<div class="card">
+    <div class="kv" style="color:var(--txt);padding-bottom:5px">
+      <b style="text-align:left">Error máximo en tus puntos</b><b></b></div>
+    <table><tr><th>Intervalo</th><th>Error máximo</th>${D.emaModo==="tramos"?"<th>Tramo</th>":""}</tr>
+    ${P().puntos.slice(1).map(p=>`<tr>
+      <td>${esc(nomTxt(p.nom))}</td><td>± ${fmt(mpeDe(+p.nom||0),3)} s</td>
+      ${D.emaModo==="tramos"?`<td>${iTramoDe(+p.nom||0)+1}</td>`:""}</tr>`).join("")}
+    </table></div>`;
 }
 
 function resultados(){
