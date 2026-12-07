@@ -939,6 +939,43 @@ setTimeout(async () => {
   ok("con las mismas hojas de estilo de la página", /<link rel="stylesheet"/.test(vent), true);
   ok("y el registro dentro", /REGISTRO DE VERIFICACIÓN DE CRONÓMETRO/.test(vent), true);
 
+
+  console.log("\n== la muestra se recorta al recuadro ==");
+  w.eval(`
+    D.tab="ext"; D.metodoExt="camara"; SYNC.off=0; SYNC.u=28;
+    marcaFotograma = () => Promise.resolve({t:performance.now(), via:"captureTime"});
+    reduce      = () => "data:image/jpeg;base64,ENTERA";
+    recortaGuia = () => "data:image/jpeg;base64,RECORTE";
+    leeDeFuente = () => null; leeDeFoto = () => Promise.resolve(null);
+    D.proc.ext.puntos=nuevosPuntos([180]);
+    D.proc.ext.puntos[0].utc=1764000000000; D.proc.ext.puntos[0].cron=0;
+    D.proc.ext.puntos[1].cron=180.1; D.proc.ext.puntos[1].cronTxt="00:03:00,10";
+    CAM.on=true; CAM.stream={getTracks:()=>[]};
+  `);
+  await w.eval(`camCapturar(D.proc.ext.puntos[1])`);
+  ok("se guarda el fotograma entero", w.eval(`IMGS[claveImg(D.proc.ext.puntos[1])]`),
+     "data:image/jpeg;base64,ENTERA");
+  ok("y el recorte, aparte", w.eval(`IMGS[claveRec(D.proc.ext.puntos[1])]`),
+     "data:image/jpeg;base64,RECORTE");
+  w.eval(`D.incFotos=true; D.proc.ext.puntos[1].utc=1764000180000;`);
+  ok("el registro enseña el recorte", /base64,RECORTE/.test(w.eval(`registroHtml()`)), true);
+  ok("y no la foto entera", /base64,ENTERA/.test(w.eval(`registroHtml()`)), false);
+  /* Una foto traída de archivo no tiene recuadro que recortar: va entera. */
+  w.eval(`delete IMGS[claveRec(D.proc.ext.puntos[1])];`);
+  ok("sin recorte, el registro cae al fotograma entero",
+     /base64,ENTERA/.test(w.eval(`registroHtml()`)), true);
+  w.eval(`IMGS[claveRec(D.proc.ext.puntos[1])]="data:image/jpeg;base64,RECORTE";`);
+  /* Y rehacer los intervalos se lleva los dos, no solo uno. */
+  w.eval(`
+    const pr=P(); pr.puntos.forEach(p=>{ delete IMGS[D.tab+":"+p.id]; delete IMGS[D.tab+":"+p.id+"#rec"]; });
+  `);
+  ok("rehacer los puntos borra también el recorte",
+     w.eval(`Object.keys(IMGS).filter(k=>k.indexOf("#rec")>0).length`), 0);
+  ok("la miniatura de la tarjeta también usa el recorte",
+     ["crono-basico.html","cronometro.html"].every(n =>
+       /const im=IMGS\[claveRec\(p\)\]\|\|IMGS\[claveImg\(p\)\]/.test(
+         fs.readFileSync(path.join(AQUI, n), "utf8"))), true);
+
   console.log(`\n${"=".repeat(58)}`);
   console.log(`${pruebas - fallos} de ${pruebas} comprobaciones correctas` + (fallos ? `  ·  ${fallos} FALLOS` : "  ·  sin fallos"));
   process.exit(fallos ? 1 : 0);

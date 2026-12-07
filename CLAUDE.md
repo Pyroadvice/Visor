@@ -510,7 +510,11 @@ Decisiones del registro que no conviene deshacer:
   del día en que alguien abra el registro.
 - **La fotografía del display va dentro de la tabla**, en la celda de la
   lectura, no en un anexo. Un anexo obliga a ir y volver para comprobar una
-  cifra.
+  cifra. Y va **recortada al recuadro de encuadre** (`recortaGuia()`, clave
+  `…#rec`): una foto del taller entera no acredita una lectura, porque el
+  display sale tan pequeño que no se lee. El fotograma completo se sigue
+  guardando aparte, porque es lo que permite reintentar la lectura sobre toda
+  la imagen cuando lo encuadrado no sale, y es lo que abre la lupa.
 - **La procedencia de la lectura es una línea, no una columna**: solo aparece
   cuando alguna la propuso el lector automático, y nombra cuáles. La decisión
   de que eso conste sigue en pie; lo que cambió es el sitio.

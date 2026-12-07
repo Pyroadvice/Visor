@@ -311,7 +311,9 @@ function pinta(){
     const armado = (pr.puntos.find(p=>p.utc===null) || pr.puntos[pr.puntos.length-1] || {}).id;
     const porPunto={}; (R||[]).forEach(x=>{porPunto[x.id]=x;});
     h+=pr.puntos.map((p,i)=>{
-      const im=IMGS[claveImg(p)], lleno=p.utc!==null&&p.cron!==null;
+      /* La miniatura enseña lo encuadrado, que es donde está la cifra que hay
+         que comprobar; al ampliarla sale el fotograma entero. */
+      const im=IMGS[claveRec(p)]||IMGS[claveImg(p)], lleno=p.utc!==null&&p.cron!==null;
       const l=lineaPunto(porPunto[p.id]);
       return `<div class="pt${lleno?" lleno":""}">
         <div class="pt-h"><b>${esc(etqPunto(p,i))}</b><s>${i===0?"origen de la comparación":"nominal "+esc(nomTxt(p.nom))}</s>

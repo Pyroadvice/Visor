@@ -313,6 +313,22 @@ function marcaFotograma(v){
     });
   });
 }
+/* El recorte del recuadro de encuadre, que es lo que se enseña en el registro:
+   una foto entera del taller no acredita una lectura, y el display sale tan
+   pequeño que no se lee. Se guarda aparte del fotograma completo, que se
+   conserva para poder reintentar la lectura sobre toda la imagen cuando lo
+   encuadrado no sale. */
+const claveRec = p => claveImg(p)+"#rec";
+function recortaGuia(fuente,vw,vh){
+  try{
+    if(!vw||!vh) return "";
+    const W=480, H=Math.max(40,Math.round(W*(vh*GUIA.h)/(vw*GUIA.w)));
+    const c=document.createElement("canvas"); c.width=W; c.height=H;
+    const x=c.getContext("2d"); if(!x) return "";
+    x.drawImage(fuente, vw*GUIA.x, vh*GUIA.y, vw*GUIA.w, vh*GUIA.h, 0, 0, W, H);
+    return c.toDataURL("image/jpeg",0.78);
+  }catch(e){ return ""; }
+}
 function reduce(fuente,ancho,alto){
   const anchoMax=1280, e=Math.min(1,anchoMax/(ancho||anchoMax));
   const c=document.createElement("canvas");
@@ -332,6 +348,8 @@ async function camCapturar(pt){
   pt.utc=T0+m.t+SYNC.off; pt.uFrame=U_FRAME[m.via]; pt.viaFrame=m.via;
   pt.uRef=(SYNC.u??20)/1000; pt.fuente=SYNC.fuente; pt.viaRef=SYNC.via;
   IMGS[claveImg(pt)]=reduce(v,v.videoWidth,v.videoHeight);
+  const rec=recortaGuia(v,v.videoWidth,v.videoHeight);
+  if(rec) IMGS[claveRec(pt)]=rec; else delete IMGS[claveRec(pt)];
   /* Se propone la lectura, no se adopta: pt.cron sigue como estaba. */
   delete pt.prop;
   const prop=leeDelVideo(v) || await leeDeFoto(pt);
@@ -574,7 +592,7 @@ function ataIntervalos(){
     if(!lista.length){ alert("No he entendido ningún intervalo. Escribe algo como: 10 s, 3 min, 5 min"); return; }
     lista.sort((a,b)=>a-b);
     if(!confirm("¿Rehacer los puntos con "+lista.map(nomTxt).join(", ")+"? Se pierden las lecturas y las fotos de este equipo.")) return;
-    pr.puntos.forEach(p=>delete IMGS[D.tab+":"+p.id]);
+    pr.puntos.forEach(p=>{ delete IMGS[D.tab+":"+p.id]; delete IMGS[D.tab+":"+p.id+"#rec"]; });
     pr.nomDef=lista;            /* la definición es de este equipo */
     D.nomDef=lista.slice();     /* y queda como arranque de los siguientes */
     pr.puntos=nuevosPuntos(lista);
@@ -800,7 +818,9 @@ function registroHtml(){
   const FUNC=[["bateria","Batería con carga suficiente"],["display","Display legible"],
               ["pulsadores","Pulsadores responden"],["cero","Puesta a cero y conteo continuo"]];
   const cel = p => {
-    const im = conFoto ? IMGS[claveImg(p)] : null;
+    /* Lo encuadrado si lo hay; si no —una foto traída de archivo, o una
+       capturada antes de que existiera el recorte—, el fotograma entero. */
+    const im = conFoto ? (IMGS[claveRec(p)]||IMGS[claveImg(p)]) : null;
     const t  = lecturaTxt(p,pr.resol);
     const sg = (p.cron===null||p.cron===undefined) ? null : fmt(p.cron,3);
     return `<td class="lec">${im?`<img src="${im}" alt="muestra">`:""}
