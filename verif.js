@@ -23,7 +23,7 @@
    maneja en parámetros de funcionamiento, el ±20 % de los artículos de
    categoría T, para que el instrumento no se coma una parte apreciable de la
    tolerancia que tiene que juzgar. Es una **regla de buena práctica
-   metrológica**, no una exigencia reglamentaria, y por eso `VERIF_EMA` es un
+   metrológica**, no una exigencia reglamentaria, y por eso `verifEma()` es un
    número que quien verifica puede cambiar y que queda escrito en el registro.
 
    ESTADO DEL EQUIPO. Un monitorizador de aluminio se abolla, se raya y se le
@@ -46,8 +46,35 @@ const VERIF_RANGOS = [
   {id:"h3", min:0.80, max:1.00},
   {id:"h4", min:1.00, max:1.40}
 ];
-const VERIF_EMA = 4.0;          /* % de error máximo admisible por punto */
-const VERIF_MESES = 12;         /* antigüedad a partir de la cual se avisa */
+const VERIF_KEY = "vpd.verif";
+
+/* EL CRITERIO NO ES UNA CONSTANTE, ES UNA DECISIÓN DE QUIEN VERIFICA. El 4 %
+   sale de dividir entre cinco el ±20 % de la categoría T, que es la tolerancia
+   más estrecha en parámetros de funcionamiento. Pero un cliente que solo hace
+   F4 tiene ±30 %, y entonces su criterio es 30/5 = 6 %: exigirle un 4 % sería
+   pedirle más de lo que su propio control necesita. Así que la tolerancia de
+   referencia y el divisor se escriben, y los dos quedan en el registro.
+
+   LA PERIODICIDAD SE DEJA VACÍA A PROPÓSITO. No hay ninguna norma que diga
+   cada cuánto se verifica una cámara: lo fija el plan de calibraciones de cada
+   empresa. Mientras esté vacía, la antigüedad se informa pero no se juzga —
+   igual que el margen exigido del cronómetro, que sin exigencia da la cifra y
+   se calla el juicio. Poner doce meses por mi cuenta era inventarme un
+   criterio y darle aspecto de requisito. */
+function verifCfg(){
+  let C = {};
+  try{ C = JSON.parse(localStorage.getItem(VERIF_KEY)||"{}") || {}; }catch(e){ C = {}; }
+  return Object.assign({tolRef:20, div:5, regla:"guarda", periodicidad:"",
+                        patTipo:"", patIdent:"", patRef:""}, C);
+}
+function verifCfgGuarda(C){ try{ localStorage.setItem(VERIF_KEY, JSON.stringify(C)); }catch(e){} }
+
+/* El error máximo admisible que resulta del criterio escrito. */
+function verifEma(){
+  const C = verifCfg();
+  const t = +C.tolRef, d = +C.div;
+  return (isFinite(t) && t>0 && isFinite(d) && d>0) ? t/d : 4.0;
+}
 
 /* Los cuatro tramos traducidos a metros para la distancia de observación
    actual, que es lo que hay que replantear con la cinta antes de empezar. */
@@ -69,6 +96,7 @@ function verifTramoDe(hReal, d){
    una condición que invalida ESTA verificación, y se dice como tal. */
 function verifEstado(){
   const p = perfil(), c = S.camaraId ? camara(S.camaraId) : null, L = [];
+  const vivo = !!(S.src && S.src.kind==='live');
   /* `clave` es para el código; `titulo` es lo que lee una persona en el
      registro. Imprimir la clave dejaba filas como «antiguedad» en un
      documento de calidad. */
@@ -78,7 +106,7 @@ function verifEstado(){
                        : "no hay perfil óptico aplicado: la medida no tiene escala");
 
   if(p && c){
-    add("objetivo", "Correspondencia perfil-cámara", p.camaraId===c.id,
+    add("objetivo", "El perfil es el de esta cámara", p.camaraId===c.id,
       p.camaraId===c.id ? "el perfil corresponde a la cámara en uso"
         : "el perfil aplicado NO es el de la cámara en uso: la escala no es la de este objetivo");
   }
@@ -86,37 +114,59 @@ function verifEstado(){
   /* La lente que el navegador abrió de verdad. Es la comprobación que faltaba
      el día que una cascada a facingMode abrió otro objetivo y dio un 46 % de
      error de escala. */
-  add("lente", "Lente abierta", S.camDistinta!==true,
-    S.camDistinta===true ? "el navegador ha abierto una lente distinta de la guardada"
-                         : "la lente abierta es la guardada para esta cámara");
+  /* Solo se puede comprobar con la cámara abierta: desde una foto no hay
+     lente que mirar. Decir «correcto» ahí sería dar por comprobado lo que no
+     se ha comprobado, que en un registro es peor que no decir nada. */
+  if(vivo){
+    add("lente", "Se abrió la lente guardada", S.camDistinta!==true,
+      S.camDistinta===true ? "el navegador abrió una lente distinta de la guardada"
+                           : "la lente abierta es la guardada para esta cámara");
+  } else add("lente", "Se abrió la lente guardada", null,
+    "no comprobable: la medida no viene de la cámara en vivo");
 
   /* El zoom cambia el campo de visión, y con él la focal: una calibración con
      otro zoom no vale, aunque sea la misma lente. */
-  if(c && c.zoom!==null && c.zoom!==undefined && S.zoomActual){
-    const dif = Math.abs(S.zoomActual - c.zoom) > 0.05;
-    add("zoom", "Zoom", !dif, dif ? "el zoom actual (×"+fmt(S.zoomActual,2)+") no es el guardado (×"+fmt(c.zoom,2)+")"
-                          : "zoom ×"+fmt(c.zoom,2)+", el mismo de la calibración");
+  /* El zoom se lee de la cámara abierta, así que fuera del directo no hay nada
+     que comparar. Importa porque cambia el campo de visión y con él la focal:
+     la misma lente con otro zoom es, para el modelo, otro objetivo. */
+  if(c && c.zoom!==null && c.zoom!==undefined){
+    if(vivo && S.zoomActual){
+      const dif = Math.abs(S.zoomActual - c.zoom) > 0.05;
+      add("zoom", "Zoom igual al de la calibración", !dif,
+        dif ? "el zoom actual (×"+fmt(S.zoomActual,2)+") no es el guardado (×"+fmt(c.zoom,2)+")"
+            : "×"+fmt(c.zoom,2)+", el mismo de la calibración");
+    } else add("zoom", "Zoom igual al de la calibración", null,
+      "no comprobable: el zoom solo se lee de la cámara abierta");
   }
 
   /* Misma relación de aspecto = mismo campo de visión. Un cambio de resolución
      que la conserve no rompe nada, porque la focal se guarda relativa. */
   if(p && S.src && p.w && p.h){
     const aC = p.w/p.h, aE = S.src.w/S.src.h, ok = Math.abs(aC-aE) < 0.01;
-    add("fotograma", "Fotograma", ok, ok
-      ? "fotograma "+S.src.w+"×"+S.src.h+" px, misma relación de aspecto que la calibración"
-      : "la relación de aspecto ("+S.src.w+"×"+S.src.h+") no es la de la calibración ("+p.w+"×"+p.h+"): "
+    /* Lo que importa no es la resolución sino la PROPORCIÓN del fotograma: si
+       cambia, el campo de visión es otro y la calibración no sirve. La misma
+       escena a 1080×1920 o a 720×1280 es la misma calibración. */
+    add("fotograma", "Mismo campo de visión", ok, ok
+      ? "fotograma "+S.src.w+"×"+S.src.h+" px, de la misma proporción que el de la calibración ("+p.w+"×"+p.h+")"
+      : "el fotograma ("+S.src.w+"×"+S.src.h+") no tiene la proporción del de la calibración ("+p.w+"×"+p.h+"): "
         +"el campo de visión ha cambiado y la calibración no vale");
   }
 
   if(p && p.datos && p.datos.fecha){
-    const f = new Date(p.datos.fecha), ms = Date.now()-f.getTime();
-    const meses = ms/(1000*60*60*24*30.44);
-    const ok = isFinite(meses) && meses <= VERIF_MESES;
-    add("antiguedad", "Antigüedad de la calibración", ok, isFinite(meses)
-      ? "calibración de hace "+fmt(meses,1)+" meses"+(ok?"":", por encima de los "+VERIF_MESES+" de referencia")
-      : "la calibración no registra fecha");
+    const f = new Date(p.datos.fecha);
+    const meses = (Date.now()-f.getTime())/(1000*60*60*24*30.44);
+    const per = +verifCfg().periodicidad;
+    const hay = isFinite(per) && per>0;
+    add("antiguedad", "Calibración vigente",
+      hay ? (isFinite(meses) && meses<=per) : null,
+      !isFinite(meses) ? "la calibración no registra fecha"
+        : "calibrada hace "+fmt(meses,1)+" meses"
+          +(hay ? (meses<=per ? ", dentro de los "+fmt(per,0)+" del plan"
+                              : ", por encima de los "+fmt(per,0)+" del plan")
+                : "; sin periodicidad en el plan de calibraciones, no se juzga"));
   } else if(p){
-    add("antiguedad", "Antigüedad de la calibración", false, "el perfil no guarda registro de calibración: no se puede fechar");
+    add("antiguedad", "Calibración vigente", false,
+      "el perfil no guarda registro de calibración: no se puede fechar");
   }
   return L;
 }
@@ -124,6 +174,7 @@ function verifEstado(){
 /* La verificación en sí. Devuelve null si no hay nada que verificar. */
 function verificacion(){
   const R = medidas(); if(!R) return null;
+  const C = verifCfg(), ema = verifEma(), guarda = C.regla!=="simple";
   const d = dHoriz();
   const pts = R.filter(x => x.y!==null && x.hReal!==null && x.hReal!==undefined
                             && isFinite(+x.hReal) && +x.hReal!==0);
@@ -139,16 +190,19 @@ function verificacion(){
     if(Math.abs(err) < 0.005) err = 0;
     const uRel = real!==0 ? x.U/Math.abs(real)*100 : null;   // U del punto, en % de la real
     return {lab:x.lab, real, med, err, uRel, tramo:verifTramoDe(real, d),
-            fuera: Math.abs(err) > VERIF_EMA,
-            /* Igual que el veredicto de conformidad: con U encima, un error
-               cerca del límite no decide por sí solo. */
-            dudoso: uRel!==null && Math.abs(err) <= VERIF_EMA && Math.abs(err)+uRel > VERIF_EMA};
+            fuera: Math.abs(err) > ema,
+            /* Con banda de guarda, un error cerca del límite no decide por sí
+               solo: hay que contar la incertidumbre de la propia medida. Con
+               aceptación simple se compara el error pelado contra el límite y
+               la U queda como información, que es lo que hace la mayoría de
+               los planes de calibración. La elige quien verifica. */
+            dudoso: guarda && uRel!==null && Math.abs(err) <= ema && Math.abs(err)+uRel > ema};
   });
 
   const tramos = verifTramos(d);
   const cubiertos = tramos ? tramos.filter(t=>filas.some(f=>f.tramo===t.id)).map(t=>t.id) : [];
   const estado = verifEstado();
-  const estadoMal = estado.filter(e=>!e.ok);
+  const estadoMal = estado.filter(e=>e.ok===false);
 
   const hayFuera = filas.some(f=>f.fuera);
   const hayDudoso = filas.some(f=>f.dudoso);
@@ -164,7 +218,8 @@ function verificacion(){
   else if(hayDudoso){ veredicto="NO CONCLUYENTE"; motivo="algún punto queda dentro del límite solo si se ignora su incertidumbre"; }
   else { veredicto="APTO"; motivo="todos los puntos dentro del error máximo admisible, con los cuatro tramos cubiertos"; }
 
-  return {filas, tramos, cubiertos, completa, estado, estadoMal, veredicto, motivo, d, ema:VERIF_EMA};
+  return {filas, tramos, cubiertos, completa, estado, estadoMal, veredicto, motivo, d, ema, cfg:C,
+          conU: guarda};   /* con aceptación simple la U no decide, y entonces no se imprime */
 }
 
 /* ---------------------------------------------------------------------------

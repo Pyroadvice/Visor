@@ -355,6 +355,32 @@ El markdown sigue existiendo (`informeEnsayo()`, `informeVerif()`,
 `certificadoCalib()`, `listadoEnsayos()`) para pegar en otro sistema, pero ya
 no es lo que se ofrece primero.
 
+**El criterio de verificación lo escribe quien verifica** (`verifCfg()`,
+`uiCriterioV()`). El 4 % sale de dividir entre cinco el ±20 % de categoría T,
+pero un cliente que solo hace F4 tiene ±30 % y su criterio es 30/5 = 6 %:
+exigirle un 4 % sería pedirle más de lo que su propio control necesita. Se
+escriben la tolerancia de referencia y el divisor, y los dos constan en el
+registro. La **regla de decisión** también se elige —banda de guarda o
+aceptación simple—, y con aceptación simple la columna de U **no se imprime**,
+porque no decide nada.
+
+**La periodicidad del plan se deja vacía a propósito.** Ninguna norma dice cada
+cuánto se verifica una cámara: lo fija el plan de calibraciones de cada
+empresa. Vacía, la antigüedad se informa y no se juzga, igual que el margen
+exigido del cronómetro. Los doce meses que había puestos eran un criterio
+inventado con aspecto de requisito.
+
+**«No comprobable» no es «correcto».** El zoom y la lente abierta solo se leen
+de la cámara en vivo: midiendo desde una foto no hay nada que comparar, y
+marcar la casilla ahí sería dar por comprobado lo que no se comprobó, que en un
+registro es peor que no decir nada. Esas comprobaciones devuelven `ok:null`,
+salen con un guion y no cuentan como fallo.
+
+**El patrón se identifica, y no es siempre un flexómetro.** Equipo,
+identificación y referencia de su calibración van en su propio apartado: sin
+eso el registro no es trazable. Puede ser cinta, medidor láser o lo que use
+cada uno.
+
 **No tomes `crono.css` ni `crono.js` para esto.** Lo que se comparte entre los
 dos mundos es la forma de entender un registro, no el archivo: aquí se imprimen
 alturas, con otras columnas y otro criterio.

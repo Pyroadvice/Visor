@@ -810,6 +810,9 @@ function pinta(){
     <details style="margin-top:8px"><summary style="cursor:pointer;color:var(--dim);font-size:13px">
       Datos de emisión: quién firma, logotipo, referencia del formato</summary>
       ${uiEmisionV()}</details>
+    <details><summary style="cursor:pointer;color:var(--dim);font-size:13px">
+      Criterio de verificación y patrón de longitud</summary>
+      ${uiCriterioV()}</details>
     <div class="bt" style="margin-top:8px"><button id="desc">Descargar en markdown</button></div>
     <textarea id="infTxt" readonly placeholder="El informe en markdown aparece aquí"></textarea>
     <div class="bt"><button id="inf">Ver en markdown</button></div>`;
@@ -882,7 +885,7 @@ function ata(){
     S.marks.puntos[+e.target.dataset.i].lab=e.target.value; }));
   [["eNum","nEns"],["eRef","ref"],["eLote","lote"]].forEach(([id,k])=>
     on(id,"change",e=>{ S.med[k]=e.target.value; guarda(); }));
-  ataEmisionV();
+  ataEmisionV(); ataCriterioV();
   on("impEns","click",()=>imprimeDoc(informeEnsayoHtml(),"Informe de verificación de altura"));
   on("impVer","click",()=>imprimeDoc(registroVerifHtml(),"Registro de verificación de equipo"));
   on("impCal","click",()=>imprimeDoc(certificadoCalibHtml(),"Certificado de calibración"));

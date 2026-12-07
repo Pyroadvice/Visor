@@ -78,8 +78,7 @@ function regEquipo(){
   return `<tr><th>Cámara</th><td>${regEsc(c?c.nombre:(S.camaraId?nombreCamara(S.camaraId):"—"))}</td>
       <th>Perfil óptico</th><td>${regEsc(p?p.name:"—")}</td></tr>
     <tr><th>Fotograma</th><td>${S.src?S.src.w+"×"+S.src.h+" px":"—"}</td>
-      <th>Calibrado el</th><td>${(f&&isFinite(f))?regEsc(f.toLocaleDateString("es-ES")):"sin fecha"}${
-        D&&isFinite(+D.rms)?" · ajuste "+fmt(+D.rms,2)+" px":""}</td></tr>`;
+      <th>Calibrado el</th><td>${(f&&isFinite(f))?regEsc(f.toLocaleDateString("es-ES")):"sin fecha"}</td></tr>`;
 }
 
 /* La nota de incertidumbre, opcional. Fuera de ella, en el cuerpo del registro
@@ -199,35 +198,49 @@ function registroVerifHtml(){
       V.veredicto==="APTO" ? regCaja(1,"APTO")+" &nbsp;&nbsp; "+regCaja(0,"NO APTO")
         : regCaja(0,"APTO")+" &nbsp;&nbsp; "+regCaja(1,V.veredicto)}</td></tr>
   </table>
-  <p class="meta">Patrón: equipo de medición de longitud con incertidumbre menor del 1 % de cualquier medida
-  tomada con él. ${regEsc(V.motivo.charAt(0).toUpperCase()+V.motivo.slice(1))}.</p>
-
-  <h4>2 · Registros y cálculos</h4>
-  <table class="reg">
-    <tr><th>Punto</th><th>Tramo</th><th>Altura real (m)</th><th>Altura medida (m)</th>
-      <th>Error (%)</th><th>U del punto (%)</th><th>Resultado</th></tr>
-    ${V.filas.map(f=>`<tr><td>${regEsc(f.lab||"—")}</td>
-      <td>${f.tramo||"fuera de tramo"}</td>
-      <td class="n">${fmt(f.real,2)}</td><td class="n">${fmt(f.med,2)}</td>
-      <td class="n">${(f.err>=0?"+":"")+fmt(f.err,2)}</td>
-      <td class="n">${f.uRel===null?"—":"± "+fmt(f.uRel,2)}</td>
-      <td class="v">${f.fuera?"NO APTO":(f.dudoso?"NO CONCL.":"APTO")}</td></tr>`).join("")}
+  <h4>2 · Patrón empleado</h4>
+  <table>
+    <tr><th>Equipo de medición de longitud</th><td>${regEsc(V.cfg.patTipo||"—")}</td>
+      <th>Identificación</th><td>${regEsc(V.cfg.patIdent||"—")}</td></tr>
+    <tr><th>Calibración o verificación del patrón</th><td colspan="3">${regEsc(V.cfg.patRef||"—")}</td></tr>
   </table>
-  <p class="meta">Tramos sobre la distancia de observación${V.tramos?": "+V.tramos.map(t=>
-    t.id+" "+fmt(t.pct[0],0)+"–"+fmt(t.pct[1],0)+" % ("+fmt(t.min,1)+"–"+fmt(t.max,1)+" m)"
-    +(V.cubiertos.includes(t.id)?"":" SIN CUBRIR")).join("; "):""}. El reparto por tramos es necesario: un error
-  de escala no se detecta si todos los puntos están a la misma altura.</p>
+  <p class="meta">Su incertidumbre debe ser menor del 1 % de cualquier medida tomada con él. La aplicación no lo
+  comprueba: lo garantiza quien verifica al elegir el equipo.</p>
 
-  <h4>3 · Criterio aplicado</h4>
-  <p>Error máximo admisible: ± ${fmt(V.ema,1)} % por punto, no en la media. Sale de dividir entre cinco la
-  tolerancia más estrecha en parámetros de funcionamiento (± 20 %, categoría T), para que el instrumento no
-  consuma una parte apreciable de la tolerancia que juzga. <b>Es buena práctica metrológica adoptada por quien
-  verifica, no exigencia reglamentaria.</b></p>
-  <p class="meta">Verificación interna. No es un certificado de calibración trazable al patrón nacional, que
-  solo puede emitir un laboratorio acreditado.</p>
+  <h4>3 · Registros y cálculos</h4>
+  <table class="reg">
+    <tr><th>Tramo de altura</th><th>Altura real<br>medida con el patrón (m)</th>
+      <th>Altura indicada<br>por el equipo (m)</th><th>Error (%)</th>
+      ${V.conU?"<th>U de la medida<br>k = 2 (%)</th>":""}<th>Resultado</th></tr>
+    ${V.filas.map(f=>{
+      const t = f.tramo ? V.tramos.find(x=>x.id===f.tramo) : null;
+      return `<tr><td>${t ? fmt(t.pct[0],0)+"–"+fmt(t.pct[1],0)+" % de la distancia ("
+          +fmt(t.min,1)+" a "+fmt(t.max,1)+" m)" : "fuera de los tramos previstos"}</td>
+        <td class="n">${fmt(f.real,2)}</td><td class="n">${fmt(f.med,2)}</td>
+        <td class="n">${(f.err>=0?"+":"")+fmt(f.err,2)}</td>
+        ${V.conU?`<td class="n">${f.uRel===null?"—":"± "+fmt(f.uRel,2)}</td>`:""}
+        <td class="v">${f.fuera?"NO APTO":(f.dudoso?"NO CONCL.":"APTO")}</td></tr>`;}).join("")}
+  </table>
+  ${V.tramos&&!V.completa?`<p class="meta">Tramos sin cubrir: ${V.tramos.filter(t=>
+    !V.cubiertos.includes(t.id)).map(t=>fmt(t.pct[0],0)+"–"+fmt(t.pct[1],0)+" %").join(", ")}. Un error de
+    escala no se detecta si todos los puntos están a la misma altura.</p>`:""}
 
-  <h4>4 · Verificación de estado</h4>
-  <table class="chk"><tr>${V.estado.map(e=>`<td>${regCaja(e.ok, e.titulo)}</td>`).join("")}</tr></table>
+  <h4>4 · Criterio aplicado</h4>
+  <table>
+    <tr><th>Error máximo admisible</th><td>± ${fmt(V.ema,1)} % por punto, no en la media</td>
+      <th>Procedencia</th><td>± ${fmt(+V.cfg.tolRef,0)} % de tolerancia del artículo ÷ ${fmt(+V.cfg.div,0)}</td></tr>
+    <tr><th>Regla de decisión</th><td colspan="3">${V.cfg.regla==="simple"
+      ? "aceptación simple: se compara el error con el límite y la incertidumbre de la medida no se descuenta"
+      : "banda de guarda: apto solo si |error| + U queda dentro del límite; no concluyente si lo cruza"}</td></tr>
+  </table>
+  <p class="meta">Criterio adoptado por quien verifica, no exigencia reglamentaria: divide la tolerancia del
+  artículo para que el instrumento no consuma una parte apreciable de lo que tiene que juzgar. Verificación
+  interna; no es un certificado de calibración trazable al patrón nacional.</p>
+
+  <h4>5 · Verificación de estado</h4>
+  <table class="chk"><tr>${V.estado.map(e=>`<td>${
+    e.ok===null ? "&#8211; "+regEsc(e.titulo)+" <span class='meta'>(no comprobable)</span>"
+                : regCaja(e.ok, e.titulo)}</td>`).join("")}</tr></table>
   ${V.estadoMal.length?`<p class="meta">${V.estadoMal.map(e=>regEsc(e.texto)).join("; ")}.</p>`:""}
   ${regObs()}
   ${regFirmas()}
@@ -329,6 +342,41 @@ function ataEmisionV(){
     r.onload=()=>{ const E=emiLee(); E.logo=String(r.result||""); emiGuarda(E); pinta(); };
     r.readAsDataURL(f);
   });
+}
+
+/* Editor del criterio de verificación y del patrón. Va aparte del de emisión
+   porque son cosas distintas: la emisión es quién firma, esto es con qué regla
+   se juzga y con qué equipo se midió. Lo segundo cambia de cliente a cliente y
+   tiene que constar en el registro. */
+function uiCriterioV(){
+  const C = verifCfg();
+  return `
+  <div class="row"><label>Tolerancia del artículo</label>
+    <input type="number" step="1" id="cvTol" value="${regEsc(C.tolRef)}"><span class="u">%</span></div>
+  <div class="row"><label>Dividida entre</label>
+    <input type="number" step="1" id="cvDiv" value="${regEsc(C.div)}"></div>
+  <div class="row"><label>Error máximo admisible</label>
+    <input value="± ${fmt(verifEma(),2)} %" readonly style="opacity:.75"></div>
+  <div class="row"><label>Regla de decisión</label><select id="cvRegla">
+    <option value="guarda"${C.regla!=="simple"?" selected":""}>banda de guarda (cuenta la incertidumbre)</option>
+    <option value="simple"${C.regla==="simple"?" selected":""}>aceptación simple (solo el error)</option>
+  </select></div>
+  <div class="row"><label>Periodicidad del plan</label>
+    <input type="number" step="1" id="cvPer" value="${regEsc(C.periodicidad)}"
+      placeholder="vacío = no se juzga"><span class="u">meses</span></div>
+  <div class="row"><label>Patrón: equipo</label><input id="cvPatT" value="${regEsc(C.patTipo)}"
+    placeholder="cinta métrica, medidor láser, flexómetro…"></div>
+  <div class="row"><label>Patrón: identificación</label><input id="cvPatI" value="${regEsc(C.patIdent)}"
+    placeholder="código o nº de serie del equipo"></div>
+  <div class="row"><label>Patrón: calibración</label><input id="cvPatR" value="${regEsc(C.patRef)}"
+    placeholder="referencia y fecha de su certificado"></div>`;
+}
+
+function ataCriterioV(){
+  const on=(id,ev,fn)=>{ const x=document.querySelector("#"+id); if(x) x.addEventListener(ev,fn); };
+  const campo=(id,k)=>on(id,"change",e=>{ const C=verifCfg(); C[k]=e.target.value; verifCfgGuarda(C); pinta(); });
+  campo("cvTol","tolRef"); campo("cvDiv","div"); campo("cvRegla","regla");
+  campo("cvPer","periodicidad"); campo("cvPatT","patTipo"); campo("cvPatI","patIdent"); campo("cvPatR","patRef");
 }
 
 /* Imprimir en ventana propia, no la página. Imprimir la página dependía de las

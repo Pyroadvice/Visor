@@ -1601,6 +1601,9 @@ function uiMedida(m){
   <details style="margin-top:8px"><summary style="cursor:pointer;color:var(--dim);font-size:13px">
     Datos de emisión: quién firma, logotipo, referencia del formato</summary>
     ${uiEmisionV()}</details>
+  <details><summary style="cursor:pointer;color:var(--dim);font-size:13px">
+    Criterio de verificación y patrón de longitud</summary>
+    ${uiCriterioV()}</details>
   <div class="note">Los tres salen en hoja, con logotipo y referencia del formato. El presupuesto de
   incertidumbre es opcional y va al final, separado del resultado. En markdown siguen disponibles abajo, para
   pegarlos en otro sistema.</div>
@@ -2642,7 +2645,7 @@ function enlaza(){
       +"\n\nLa distancia que vale en un informe es la que midas en campo.")) return;
     S.med.d=+sug.d.toFixed(2); S.med.dModo="horiz"; guarda(); pinta();
   });
-  ataEmisionV();
+  ataEmisionV(); ataCriterioV();
   on("impEns","click",()=>imprimeDoc(informeEnsayoHtml(),"Informe de verificación de altura"));
   on("impVer","click",()=>imprimeDoc(registroVerifHtml(),"Registro de verificación de equipo"));
   on("impCal","click",()=>imprimeDoc(certificadoCalibHtml(),"Certificado de calibración"));
