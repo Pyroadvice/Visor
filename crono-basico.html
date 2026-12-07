@@ -5,7 +5,19 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0d1117">
 <link rel="apple-touch-icon" href="icon/crono-192.png">
-<link rel="stylesheet" href="crono.css">
+<!-- El CSS y el motor se piden con la fecha del propio documento pegada a la
+     dirección. GitHub Pages sirve todo con max-age=600, así que sin esto el
+     navegador puede quedarse con el HTML nuevo y el CSS viejo: la página sale
+     descolocada y parece un fallo de diseño. Con la marca, los tres archivos
+     van en bloque — mientras el HTML venga de la caché, su fecha no cambia y
+     se usan los mismos CSS y JS que traía; en cuanto el HTML se renueva,
+     cambia la marca y arrastra a los otros dos. -->
+<script>
+  var CRON_V = (function(){ var t = Date.parse(document.lastModified);
+                            return isFinite(t) ? "?v=" + t : ""; })();
+  document.write('<link rel="stylesheet" href="crono.css' + CRON_V + '">');
+</script>
+<noscript><link rel="stylesheet" href="crono.css"></noscript>
 <style>
 .hdr h1{flex:1 1 auto}
 .hdr .tb{padding:6px 10px;font-size:12px;border-radius:6px;flex:0 0 auto}
@@ -54,7 +66,7 @@
   <div id="docBox" class="hide"><div id="doc"></div></div>
 </div>
 
-<script src="crono.js"></script>
+<script>document.write('<scr'+'ipt src="crono.js' + CRON_V + '"><\/scr'+'ipt>');</script>
 <script>
 "use strict";
 /* Versión reducida. Mide y emite el registro; no configura nada del cálculo.

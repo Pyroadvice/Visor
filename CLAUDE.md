@@ -347,6 +347,19 @@ la del aparato, y queda escrita en el registro. Por omisión se suma, que es
 como venía. Si uno de los dos términos vale 0 manda el otro: un criterio de 0 s
 no es un criterio, es un equipo que no puede pasar.
 
+**El CSS y el motor se piden con la fecha del documento pegada a la dirección**
+(`CRON_V` en la cabecera de las dos páginas del cronómetro). GitHub Pages sirve
+todo con `max-age=600`, y sin esto el navegador puede quedarse con el **HTML
+nuevo y el CSS viejo**: la página sale descolocada y parece un fallo de diseño
+recién introducido. Pasó con la rejilla del equipo, y cuesta una vuelta entera
+averiguar que no hay nada roto. Con la marca, los tres archivos van en bloque:
+mientras el HTML venga de la caché su fecha no cambia y se usan el CSS y el JS
+que traía; cuando el HTML se renueva, cambia la marca y arrastra a los otros
+dos. Va con `document.write` a propósito, que es lo único que conserva el orden
+síncrono sin reestructurar el arranque de las páginas. `banco.js` sustituye esa
+línea por el motor en crudo y **comprueba que la sustitución ocurre**: si
+cambias la forma de esa línea, el banco falla y te manda aquí.
+
 **Sin margen exigido no se da por bueno el margen.** `D.tur` vacío valía 0 al
 comparar, así que cualquier margen salía con ✓ en la completa y la reducida
 escribía «por encima de las — exigidas». Ahora, si no hay exigencia, se da la

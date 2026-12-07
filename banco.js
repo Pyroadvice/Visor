@@ -28,11 +28,14 @@ function ok(nombre, real, esperado, tol = 1e-9) {
    entregar el documento. Es el mismo codigo que sirve el navegador. */
 function carga(nombre) {
   const motor = fs.readFileSync(path.join(AQUI, "crono.js"), "utf8");
-  const html = fs.readFileSync(path.join(AQUI, nombre), "utf8")
-    .replace(/<script src="crono\.js"><\/script>/,
-             "<script>\n" + motor + "\n</script>");
-  if (!/crono\.js|const D =/.test(fs.readFileSync(path.join(AQUI, nombre), "utf8")) )
-    throw new Error(nombre + " no carga crono.js");
+  /* La pagina pide crono.js con document.write, para colgarle la marca de
+     version; aqui se sustituye esa linea por el motor en crudo, porque jsdom
+     no va a buscar el archivo. Si la linea cambia de forma, esto falla y hay
+     que venir a mirarlo: por eso se comprueba que la sustitucion ha ocurrido. */
+  const crudo = fs.readFileSync(path.join(AQUI, nombre), "utf8");
+  const PIDE = /<script>document\.write\('<scr'\+'ipt src="crono\.js'[^\n]*<\/script>/;
+  if (!PIDE.test(crudo)) throw new Error(nombre + " ya no pide crono.js como el banco espera");
+  const html = crudo.replace(PIDE, "<script>\n" + motor + "\n</script>");
   return new JSDOM(html, {
     runScripts: "dangerously",
     url: "https://pyroadvice.github.io/Visor/" + nombre,
