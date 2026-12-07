@@ -2407,6 +2407,10 @@ function uiAjustes(){
   <div class="row"><label>Perfil</label><select id="aSel">
     ${S.perfiles.map(q=>`<option value="${q.id}"${q.id===S.perfilId?" selected":""}>[${USOS[q.uso||"foto"]}] ${q.name}</option>`).join("")}
   </select></div>
+  <div class="btns"><button class="pVer" data-id="${S.perfilId}">Verificar este perfil</button></div>
+  <div class="note">Verificar comprueba que este perfil <b>sigue midiendo bien hoy</b>: lleva a la pantalla de
+  medir con el guion abierto —distancia, patrón, tramos y alturas reales— y de ahí sale el registro. Es lo que
+  va al plan de calibraciones; la calibración de arriba solo dice de dónde salen estas constantes.</div>
   <div class="res">
     <div class="kv"><span>f / altura de fotograma</span><b>${fmt(p.fRel,5)}</b></div>
     <div class="kv"><span>centro óptico relativo</span><b>${fmt(p.y0Rel,5)}</b></div>
@@ -2714,6 +2718,17 @@ function enlaza(){
   on("kPhi","click",()=>{S.calib.tipo="phi";S.calib.out=null;pinta();});
   $$(".aVer").forEach(el=>el.addEventListener("click",e=>{
     S.perfilId=e.target.dataset.id; guarda(); S.modo="ajustes"; sincTabs(); pinta(); }));
+  /* Verificar se lanza desde la fila del perfil, que es lo que se verifica:
+     lo aplica, vuelve a la pantalla de medir y deja el panel abierto. Antes
+     había que saber que eso se hacía rellenando alturas reales al medir. */
+  $$(".pVer").forEach(el=>el.addEventListener("click",e=>{
+    S.perfilId=e.target.dataset.id; S.verifAbre=true; guarda();
+    /* A la pestaña donde está la fuente: si ya hay una foto o un vídeo
+       cargados se mide sobre ellos; si no, al directo, que es de donde sale
+       una verificación hecha con el móvil en la mano. */
+    S.modo = S.src ? (S.src.kind==="live" ? "directo"
+                      : (S.src.kind==="vid" ? "video" : "foto")) : "directo";
+    sincTabs(); pinta(); }));
   on("cQuita","click",e=>{
     const idx=String(e.target.dataset.i).split(",").map(Number).filter(i=>i>=0);
     if(!idx.length) return;

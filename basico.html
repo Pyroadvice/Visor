@@ -1048,7 +1048,8 @@ function uiPerfiles(){
         q.datos?" · "+new Date(q.datos.fecha).toLocaleDateString("es-ES"):""}</span></td>
       <td>${USOS[q.uso||"foto"]}</td>
       <td class="u">${q.datos?fmt(q.datos.rms,2)+" px":"—"}</td>
-      <td><button class="mini pbor" data-id="${q.id}">borrar</button></td>
+      <td><button class="mini pVer" data-id="${q.id}">verificar</button>
+          <button class="mini pbor" data-id="${q.id}">borrar</button></td>
     </tr>`).join("")}</table>
   <div class="nota">Los perfiles <b>se comparten con la versión completa</b>: lo que borres aquí desaparece también
   allí, porque las dos leen el mismo almacén de este navegador. Si quieres conservarlos antes de tocar nada,
@@ -1226,6 +1227,12 @@ function ataAjustes(){
   }));
 
   /* perfiles */
+  /* Verificar se lanza desde la fila del perfil, que es lo que se verifica:
+     lo aplica, va a medir y deja el panel abierto. Antes había que saber que
+     eso se hacía en la pantalla de medir rellenando alturas reales. */
+  $$(".pVer").forEach(el=>el.addEventListener("click",e=>{
+    S.perfilId=e.target.dataset.id; S.verifAbre=true; guarda();
+    S.vista="medir"; pinta(); }));
   $$(".pbor").forEach(el=>el.addEventListener("click",e=>{
     const id=e.currentTarget.dataset.id, q=S.perfiles.find(z=>z.id===id); if(!q) return;
     if(!confirm("¿Borrar el perfil «"+q.name+"»?\n\n"

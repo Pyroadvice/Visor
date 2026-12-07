@@ -392,7 +392,21 @@ con el suyo propio daría en pantalla un veredicto distinto del que se firma.
 Emite los dos vocabularios de estilo (`VCL_*`) por lo de siempre, y evita
 `res`/`kv`, que solo existen en la completa.
 
-**El orden del panel es el orden del trabajo, y lo fijó el usuario.** Cinco
+**Se verifica un perfil, y desde su propia fila se lanza.** Lo preguntó el
+usuario y la respuesta es que sí y que no: lo que se somete a prueba es el
+conjunto que va a medir —un objetivo de un aparato con un perfil aplicado—,
+pero el perfil es la pieza que lleva las constantes. Así que la verificación se
+lanza desde donde se elige el perfil: en la reducida, la acción «verificar» de
+su fila en Ajustes·Perfiles; en la completa, el botón «Verificar este perfil»
+junto al selector de Ajustes. **En la completa no va en la lista de Calibrar**,
+aunque sea donde están los perfiles: esa pantalla hace `return` en cuanto hay
+cámara en vivo, y una verificación con el móvil en la mano es precisamente lo
+que no lo tendría a la vista. El botón aplica el perfil, lleva a la pantalla
+donde está la fuente y deja el panel abierto (`S.verifAbre`). Y el panel
+empieza con una línea de identificación —perfil · objetivo · aparato— que no es
+un apartado: el procedimiento sigue empezando por la distancia.
+
+**El orden del panel es el orden del trabajo, y lo fijó el usuario.** Cuatro
 apartados numerados, y no se reordenan sin hablarlo:
 
 1. **Distancia de observación**, lo primero: a qué distancia se ha puesto el
@@ -407,13 +421,26 @@ apartados numerados, y no se reordenan sin hablarlo:
 2. **Equipo patrón, opcional**: con qué se midieron las alturas reales. Está
    aquí y no en el editor de criterio porque es donde se usa; el criterio es
    otra cosa y se fija una vez por cliente.
-3. **Tramos aplicables**, que ya los da la aplicación a partir de la distancia.
-4. **Alturas reales y alturas medidas**, con una línea diciendo de dónde sale
-   la columna «medida»: las constantes del perfil de ese objetivo y las
-   inclinaciones de la toma, con la cadena `lectura → eje` a la vista. Si una
-   inclinación no se midió, ahí se lee «0,00° (supuesto, sin medir)», que es el
-   mismo criterio del informe de ensayo.
-5. **Estado del equipo y veredicto**, con el botón del registro.
+3. **Tramos, alturas y resultado, en una sola tabla.** El plan y los resultados
+   eran dos tablas y son una: la misma fila leída en dos momentos —antes de
+   marcar dice qué falta, después dice qué salió—. En dos tablas había que
+   emparejar a ojo la fila de un tramo con la de su marca, y es la misma fila.
+   Columnas: tramo (el porcentaje, y debajo el intervalo en metros), **real
+   (cm)**, **medida (cm)**, error, U y resultado. Así la tabla de la pantalla
+   es ya la del registro. La columna «marca» desapareció porque con una marca
+   por tramo sobra; la etiqueta solo se imprime cuando un tramo lleva más de
+   una, y las que caen fuera de los cuatro tramos van al final. Encabezando la
+   tabla, de dónde sale la columna «medida»: las constantes del perfil de ese
+   objetivo y las inclinaciones de la toma, con la cadena `lectura → eje` a la
+   vista. Si una inclinación no se midió, ahí se lee «0,00° (supuesto, sin
+   medir)», el mismo criterio del informe de ensayo.
+4. **Estado y resultado de la verificación**, con el botón del registro.
+
+**Real y medida van en centímetros en la pantalla, y en metros en el registro.**
+Lo pidió así el usuario. Con una verificación contra una vertical cercana el
+centímetro es la unidad del patrón y se lee natural; contra un edificio a 40 m
+salen cifras de cinco dígitos (5000,0 cm). Si alguna vez se unifican, que sea
+hablándolo: el registro ya se revisó en metros.
 
 **Va junto a las marcas, no en Ajustes**, porque es ahí donde se escriben las
 alturas reales y donde hace falta ver si queda un tramo sin cubrir. Plegado

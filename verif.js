@@ -328,8 +328,18 @@ function uiVerif(){
   const dM = S.med.dModo||"horiz", dEf = dEfectiva(), d = dHoriz();
   const V = verificacion(), tr = verifTramos(d);
   const cubre = id => (V ? V.filas.find(f=>f.tramo===id) : null);
-  /* Sin título general: lo pone el resumen del desplegable. */
-  let h = "";
+  /* QUÉ SE VERIFICA, en una línea y antes de todo. Lo preguntó el usuario —«¿se
+     verifica un perfil, no?»— y la respuesta es que sí y que no: lo que se
+     somete a prueba es el conjunto que va a medir, o sea un objetivo de un
+     aparato con un perfil aplicado. El perfil es la pieza que lleva las
+     constantes, y por eso la verificación se lanza desde su fila en la lista
+     de perfiles; pero si se cambia de objetivo o de zoom, ese mismo perfil ya
+     no describe lo que hay. No es un apartado, es la identificación: el
+     procedimiento sigue empezando por la distancia. */
+  const pV = perfil(), cV = S.camaraId ? camara(S.camaraId) : null;
+  const E = (typeof emiLee==="function") ? emiLee() : {aparato:""};
+  let h = `<div class="${VCL_NOTA}">Se verifica: <b>${pV?regEsc0(pV.name):"sin perfil aplicado"}</b>${
+    cV?" · "+regEsc0(cV.nombre):""}${E.aparato?" · "+regEsc0(E.aparato):""}.</div>`;
 
   /* --- 1 · a qué distancia se ha puesto el equipo ----------------------- */
   h += vTit("1 · Distancia de observación");
@@ -369,56 +379,71 @@ function uiVerif(){
     inferior al 1 % de la medida tomada con él; la aplicación no lo comprueba. Si se deja en blanco, el
     registro lo da sin identificar.</div>`;
 
-  /* --- 3 · los tramos que salen de esa distancia ------------------------ */
-  h += vTit("3 · Tramos aplicables");
+  /* --- 3 · tramos y medidas, en una sola tabla -------------------------
+     ERAN DOS Y SON UNA. El plan —qué tramos salen de la distancia— y los
+     resultados —qué se midió en cada uno— son la misma tabla leída en dos
+     momentos: antes de marcar dice qué falta, después dice qué salió. En dos
+     tablas separadas había que emparejar a ojo la fila de un tramo con la fila
+     de su marca, y es la misma fila. Lo pidió el usuario y tiene razón: así la
+     tabla de la pantalla es ya la del registro.
+
+     Una fila por tramo. Si un tramo tiene más de una marca sale una fila por
+     marca, con la etiqueta a la vista para distinguirlas; con una sola, la
+     etiqueta no hace falta y no se imprime, que es justo por lo que la columna
+     «marca» desapareció. Las marcas que caen fuera de los cuatro tramos van al
+     final: cuentan para el criterio pero no cubren nada. */
+  h += vTit("3 · Tramos, alturas y resultado");
   if(!tr) return h + `<div class="${VCL_NOTA}">Escribe la distancia de observación y aparecerán las alturas
     que hay que marcar.</div>`;
-  h += `<div class="${VCL_NOTA}">Cuatro referencias de altura conocida, una por tramo. El reparto importa:
-  con todos los puntos a la misma altura, un error de escala no se ve.</div>
-  <table><tr><th>Tramo</th><th>Alturas (m)</th><th>Marca que lo cubre</th></tr>
-  ${tr.map(t=>{ const f = cubre(t.id);
-    return `<tr><td>${fmt(t.pct[0],0)}–${fmt(t.pct[1],0)} %</td>
-      <td>${fmt(t.min,1)} a ${fmt(t.max,1)}</td>
-      <td style="color:${f?"var(--ok)":"var(--dim)"}">${f
-        ? regEsc0(f.lab||"sin etiqueta")+" ("+fmt(f.real,2)+" m)" : "sin cubrir"}</td></tr>`;}).join("")}
-  </table>`;
-
-  /* --- 4 · alturas reales contra alturas medidas ------------------------ */
-  h += vTit("4 · Alturas reales y alturas medidas");
-  /* De dónde sale la columna «Medida»: del perfil de este objetivo y de las
-     inclinaciones de la toma. Decirlo aquí evita la pregunta de siempre —si
-     la aplicación «sabe» la altura o la calcula— y deja a la vista que una
-     inclinación sin medir ha entrado como 0,00°. */
   const p = perfil(), tU = tiltUsado(), rU = rollUsado();
   const ang = (lec,apl) => apl===null ? "0,00° (supuesto, sin medir)"
     : (lec===null?"—":fmt(lec,2)+"°")+" → eje "+fmt(apl,2)+"°";
+  /* De dónde sale la columna «medida»: del perfil de este objetivo y de las
+     inclinaciones de la toma. Decirlo evita la pregunta de siempre —si la
+     aplicación «sabe» la altura o la calcula— y deja a la vista que una
+     inclinación sin medir ha entrado como 0,00°. */
   h += `<div class="${VCL_NOTA}">La columna «medida» la obtiene el equipo con las constantes del perfil
   <b>${p?regEsc0(p.name):"—"}</b> y las inclinaciones de la toma: frontal ${ang(tiltLeido(),tU)},
-  lateral ${ang(rollLeido(),rU)}.</div>`;
+  lateral ${ang(rollLeido(),rU)}. La columna «real» la escribes tú, medida con el patrón.
+  ${V?`Error máximo admisible <b>± ${fmt(ema,1)} %</b>${
+    C.tolRefNom?" (tolerancia máxima "+regEsc0(C.tolRefNom)+")":""}.`:""}</div>`;
+
+  const cm = v => isFinite(+v) ? fmt(+v*100,1) : "—";
+  const conU = V ? V.conU : true;
+  const celdaTramo = (t,lab) => `<td>${fmt(t.pct[0],0)}–${fmt(t.pct[1],0)} %<br>
+    <span style="color:var(--dim)">(${fmt(t.min,1)} a ${fmt(t.max,1)} m)</span>${
+    lab?`<br><span style="color:var(--dim)">${regEsc0(lab)}</span>`:""}</td>`;
+  const celdasFila = f => `<td>${cm(f.real)}</td><td>${cm(f.med)}</td>
+    <td style="color:${f.fuera?"var(--bad)":(f.dudoso?"var(--warn)":"var(--ok)")}">${
+      (f.err>=0?"+":"")+fmt(f.err,2)} %</td>
+    ${conU?`<td>${f.uRel===null?"—":"± "+fmt(f.uRel,2)+" %"}</td>`:""}
+    <td>${f.fuera?"NO APTO":(f.dudoso?"NO CONCL.":"APTO")}</td>`;
+
+  let cuerpo = "";
+  for(const t of tr){
+    const ms = V ? V.filas.filter(f=>f.tramo===t.id) : [];
+    if(!ms.length){
+      cuerpo += `<tr>${celdaTramo(t,null)}<td>—</td><td>—</td><td>—</td>${conU?"<td>—</td>":""}
+        <td style="color:var(--dim)">sin cubrir</td></tr>`;
+    } else ms.forEach(f=>{
+      cuerpo += `<tr>${celdaTramo(t, ms.length>1 ? (f.lab||"sin etiqueta") : null)}${celdasFila(f)}</tr>`;
+    });
+  }
+  (V ? V.filas.filter(f=>!f.tramo) : []).forEach(f=>{
+    cuerpo += `<tr><td>fuera de los tramos<br>
+      <span style="color:var(--dim)">${regEsc0(f.lab||"sin etiqueta")}</span></td>${celdasFila(f)}</tr>`;
+  });
+  h += `<table><tr><th>Tramo</th><th>Real (cm)</th><th>Medida (cm)</th><th>Error</th>${
+    conU?"<th>U</th>":""}<th>Resultado</th></tr>${cuerpo}</table>`;
+
   if(!V) return h + `<div class="${VCL_NOTA}">Marca cada referencia como un punto más y escribe su
     <b>altura real</b>, la medida con el patrón, en la casilla de la marca. En cuanto haya una, aquí aparecen
     el error y el veredicto. El criterio se escribe en «Criterio de verificación».</div>`;
 
-  const fuera = V.filas.filter(f=>!f.tramo);
-  h += `<div class="${VCL_NOTA}">Error máximo admisible <b>± ${fmt(ema,1)} %</b>${
-    C.tolRefNom?" (tolerancia máxima "+regEsc0(C.tolRefNom)+")":""}.</div>
-  <table><tr><th>Marca</th><th>Real</th><th>Medida</th><th>Error</th>${
-    V.conU?"<th>U</th>":""}<th></th></tr>
-  ${V.filas.map(f=>`<tr><td>${regEsc0(f.lab||"—")}</td>
-    <td>${fmt(f.real,2)}</td><td>${fmt(f.med,2)}</td>
-    <td style="color:${f.fuera?"var(--bad)":(f.dudoso?"var(--warn)":"var(--ok)")}">${
-      (f.err>=0?"+":"")+fmt(f.err,2)} %</td>
-    ${V.conU?`<td>± ${f.uRel===null?"—":fmt(f.uRel,2)} %</td>`:""}
-    <td>${f.fuera?"fuera":(f.dudoso?"en el límite":"dentro")}</td></tr>`).join("")}
-  </table>`;
-  if(fuera.length) h += `<div class="${VCL_NOTA}">Fuera de los tramos previstos:
-    ${fuera.map(f=>regEsc0(f.lab||"—")+" ("+fmt(f.real,2)+" m)").join(", ")}. Cuentan para el criterio, pero no
-    cubren ningún tramo.</div>`;
-
-  /* --- 5 · estado del equipo, veredicto y registro ---------------------- */
-  h += vTit("5 · Estado del equipo y veredicto");
+  /* --- 4 · estado del equipo y resultado de la verificación ------------- */
+  h += vTit("4 · Estado y resultado de la verificación");
   const vis = V.estado.filter(e=>e.ok!==null);
-  h += `<div class="${VCL_NOTA}">${vis.length-V.estadoMal.length} de ${vis.length} comprobaciones
+  h += `<div class="${VCL_NOTA}">${vis.length-V.estadoMal.length} de ${vis.length} comprobaciones de estado
     correctas.</div>`;
   if(V.estadoMal.length) h += `<div class="${VCL_NO}" style="text-align:left;font-weight:500">
     ${V.estadoMal.map(e=>"<b>"+regEsc0(e.titulo)+".</b> "+regEsc0(e.texto)).join("<br>")}</div>`;
@@ -435,9 +460,16 @@ function uiVerif(){
    cuanto hay un punto con altura conocida, que es cuando la verificación está
    en marcha; mientras no lo haya, no estorba al que viene a medir un ensayo. */
 function uiVerifPlegado(){
-  const V = verificacion();
-  return `<details${V?" open":""}><summary style="cursor:pointer;color:var(--dim);font-size:13px">
-    Verificación del equipo — ${V ? regEsc0(V.veredicto) : "sin puntos de altura conocida"}</summary>
+  const V = verificacion(), p = perfil();
+  /* Se abre solo cuando ya hay una altura conocida escrita, o cuando se ha
+     entrado expresamente desde la fila del perfil (`S.verifAbre`): entonces el
+     operador viene a verificar y encontrarse el panel cerrado sería mandarle a
+     buscar lo que acaba de pedir. */
+  const abre = V || S.verifAbre;
+  return `<details${abre?" open":""} id="vfDet">
+    <summary style="cursor:pointer;color:var(--dim);font-size:13px">
+    Verificación del equipo${p?" · "+regEsc0(p.name):""} — ${
+      V ? regEsc0(V.veredicto) : "sin puntos de altura conocida"}</summary>
     ${uiVerif()}</details>`;
 }
 
