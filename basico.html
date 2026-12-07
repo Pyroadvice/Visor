@@ -938,7 +938,7 @@ function pinta(){
       <button id="quitar" ${puesta(S.sel)?"":"disabled"}>Quitar</button>
       ${(S.marks.origen||S.marks.puntos.some(q=>q.y!==null))?'<button class="mini" id="limpiar">Quitar todas</button>':""}
 </div>
-    ${S.marks.origen?"":'<div class="nota">Pon la cruz sobre el punto de disparo y fija el origen. Las alturas se miden desde ahí.</div>'}
+    ${S.marks.origen?"":'<div class="nota">Pon la cruz sobre el punto de disparo y fija el origen. El Origen es el punto desde donde se miden las alturas y desde donde nacen las líneas de referencia de desviación de trayectoria.</div>'}
     <table><tr><th>Marca</th><th style="text-align:right">Altura</th><th style="text-align:right">±</th></tr>
     ${S.marks.puntos.map((q,i)=>{
       const x=R?R[i]:null;
