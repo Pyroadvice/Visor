@@ -356,11 +356,24 @@ async function abreCamara(camId){
       const ids=await idsVisibles();
       caduco = ids.length>0 && !ids.includes(devId);
     }
+    /* LA LENTE ABIERTA SE CIERRA ANTES DE PEDIR OTRA. Con el flujo anterior
+       todavía vivo, Android devuelve NotReadableError al pedir otra lente de
+       la misma cámara; la cascada caía al siguiente intento y acababa
+       abriendo la frontal. El usuario lo vio así: «selecciono el gran angular
+       y me abre la cámara de autorretrato».
+
+       Y LA CASCADA YA NO ACEPTA LA FRONTAL sin pelear. `facingMode:{ideal}` es
+       una preferencia, no una condición: con la trasera ocupada el navegador
+       entrega la de autorretrato y se queda tan ancho. El segundo intento la
+       exige con `exact`; los dos últimos, para aparatos que no declaran
+       facingMode —una webcam de portátil—, van después, y si acaban abriendo
+       una frontal se dice en pantalla. */
+    cierraCamara();
     const intentos=[];
     if(typeof devId==="string") intentos.push({deviceId:{exact:devId}, width:{ideal:1920}});
+    intentos.push({facingMode:{exact:"environment"}, width:{ideal:1920}});
     intentos.push({facingMode:{ideal:"environment"}, width:{ideal:1920}});
     intentos.push({width:{ideal:1920}});
-    intentos.push({});
     let st=null, ult=null;
     for(const v of intentos){
       try{ st=await navigator.mediaDevices.getUserMedia({video:v,audio:false}); break; }catch(e){ ult=e; }
@@ -374,6 +387,7 @@ async function abreCamara(camId){
     S.src={kind:"live", el:v, w:v.videoWidth, h:v.videoHeight};
     S.srcCamId = tr?.getSettings?.().deviceId || (typeof devId==="string"?devId:"");
     S.camDistinta = caduco || !!(typeof devId==="string" && S.srcCamId && S.srcCamId!==devId);
+    S.camFrontal = (tr?.getSettings?.().facingMode === "user");
     const acorde = perfilDeCamara(S.camaraId);
     if(acorde){ S.perfilId=acorde.id; guarda(); }
     limpiaMarcas(); encaja();
@@ -383,6 +397,11 @@ async function abreCamara(camId){
     cancelAnimationFrame(raf); bucle(); pinta();
   }catch(e){
     const n=e&&e.name;
+    /* Al cerrar antes de pedir, un fallo deja sin flujo: si lo que había era
+       la cámara, `S.src` apuntaría a un flujo parado y la vista se quedaría
+       congelada aparentando que mide. Una foto o un vídeo cargados no se
+       tocan. */
+    if(S.src && S.src.kind==="live") S.src=null;
     S.liveErr = n==="NotAllowedError" ? "permiso denegado: concédelo en el candado de la barra de direcciones"
       : n==="NotFoundError" ? "este aparato no ofrece ninguna cámara al navegador"
       : n==="NotReadableError" ? "la cámara está ocupada por otra aplicación"
@@ -727,6 +746,8 @@ function pinta(){
     if(!esVivo()) h += `<div class="bt"><button class="p" id="bAbr">Abrir cámara</button></div>`;
     if(S.liveErr) h += `<div class="ver v-no">${S.liveErr}</div>`;
     if(S.camDistinta) h += `<div class="ver v-no">El navegador ha abierto otra lente distinta de la guardada. No midas así.</div>`;
+    if(S.camFrontal) h += `<div class="ver v-no">Se ha abierto la cámara <b>frontal</b>, no la trasera: ciérrala,
+      comprueba que ninguna otra aplicación la está usando y vuelve a abrirla.</div>`;
     if(esVivo() && enfoqueAviso()) h += `<div class="nota">Enfoque: ${enfoqueAviso()}.</div>`;
     { const dp=despiertaEstado(); if(dp&&!dp.ok) h += `<div class="ver v-na">${dp.texto}</div>`; }
     if(esVivo() && pA && pA.w && (pA.w!==S.src.w || pA.h!==S.src.h))

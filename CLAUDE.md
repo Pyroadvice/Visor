@@ -170,6 +170,23 @@ primera por su cuenta y el botón intentaba abrir `""` o un identificador muerto
 sin zoom guardado y sin perfil. El síntoma era «el botón no responde a la
 primera, hay que seleccionar la cámara que ya estaba seleccionada».
 
+**La lente abierta se cierra antes de pedir otra**, y **la cascada ya no
+acepta la frontal sin pelear.** Con el flujo anterior todavía vivo, Android
+devuelve `NotReadableError` al pedir otra lente de la misma cámara; la cascada
+caía al siguiente intento y acababa abriendo la de autorretrato. El usuario lo
+vio así: «selecciono el gran angular y me abre la cámara de autorretrato». Dos
+cosas lo producían y las dos están arregladas: `abreCamara()`/`abreDirecto()`
+cierran el flujo antes de pedir, y el segundo intento exige
+`facingMode:{exact:"environment"}` —`{ideal:…}` es una preferencia, no una
+condición: con la trasera ocupada el navegador entrega la frontal y se queda
+tan ancho—. Los intentos sueltos, que son para aparatos que no declaran
+facingMode (una webcam de portátil), van después, y **si acaban abriendo una
+frontal se dice en pantalla** (`S.camFrontal`, leído de
+`track.getSettings().facingMode`). Al cerrar antes de pedir, un fallo deja sin
+flujo: por eso el `catch` anula `S.src` solo si era en vivo, para que no quede
+una vista congelada aparentando que mide. Una foto o un vídeo cargados no se
+tocan.
+
 **El permiso de cámara se pide antes de usar un `deviceId` guardado**
 (`asegurarPermiso()`). Mientras no está concedido, `enumerateDevices()` devuelve
 los `deviceId` vacíos y uno guardado en otra sesión puede haber caducado;

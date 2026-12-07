@@ -433,7 +433,10 @@ function uiVerif(){
         vivoYa&&mismaCam ? "Reabrir el objetivo" : "Abrir el objetivo de este perfil"}</button></div>`;
     if(vivoYa && !mismaCam) h += `<div class="${VCL_NO}" style="text-align:left;font-weight:500">
       La cámara abierta no es la de este perfil. Pulsa el botón de arriba antes de marcar nada.</div>`;
-    if(S.camDistinta) h += `<div class="${VCL_NO}" style="text-align:left;font-weight:500">
+    if(S.camFrontal) h += `<div class="${VCL_NO}" style="text-align:left;font-weight:500">
+      Se ha abierto la cámara <b>frontal</b>, no la trasera. Ciérrala, comprueba que ninguna otra aplicación
+      está usando la cámara y vuelve a abrirla con el botón de arriba.</div>`;
+    else if(S.camDistinta) h += `<div class="${VCL_NO}" style="text-align:left;font-weight:500">
       El navegador ha abierto una lente distinta de la guardada para este objetivo. Ciérrala y vuelve a
       abrirla; si insiste, el identificador guardado ha caducado y hay que recalibrar.</div>`;
     if(S.liveErr) h += `<div class="${VCL_NO}" style="text-align:left;font-weight:500">${regEsc0(S.liveErr)}</div>`;

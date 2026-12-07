@@ -1057,11 +1057,24 @@ async function abreDirecto(devId, zoom){
        identificador ya no existe, cosa que ocurre al revocar o reconceder el
        permiso de cámara. Se intenta en cascada y se avisa si hubo que caer a
        otra lente, porque calibrar la que no es sería peor que no calibrar. */
+    /* LA LENTE ABIERTA SE CIERRA ANTES DE PEDIR OTRA. Con el flujo anterior
+       todavía vivo, Android devuelve NotReadableError al pedir otra lente de
+       la misma cámara; la cascada caía al siguiente intento y acababa
+       abriendo la frontal. El usuario lo vio así: «selecciono el gran angular
+       y me abre la cámara de autorretrato».
+
+       Y LA CASCADA YA NO ACEPTA LA FRONTAL sin pelear. `facingMode:{ideal}` es
+       una preferencia, no una condición: con la trasera ocupada el navegador
+       entrega la de autorretrato y se queda tan ancho. El segundo intento la
+       exige con `exact`; los dos últimos, para aparatos que no declaran
+       facingMode —una webcam de portátil—, van después, y si acaban abriendo
+       una frontal se dice en pantalla. */
+    cerrarCamara();
     const intentos=[];
     if(devId) intentos.push({deviceId:{exact:devId}, width:{ideal:1920}});
+    intentos.push({facingMode:{exact:"environment"}, width:{ideal:1920}});
     intentos.push({facingMode:{ideal:"environment"}, width:{ideal:1920}});
     intentos.push({width:{ideal:1920}});
-    intentos.push({});
     let st=null, ultimo=null;
     for(const v of intentos){
       try{ st=await navigator.mediaDevices.getUserMedia({video:v, audio:false}); break; }
@@ -1077,6 +1090,7 @@ async function abreDirecto(devId, zoom){
     S.src={kind:"live", el:v, w:v.videoWidth, h:v.videoHeight};
     S.srcCamId = tr?.getSettings?.().deviceId || devId || "";
     S.camDistinta = !!(devId && S.srcCamId && S.srcCamId!==devId);
+    S.camFrontal = (tr?.getSettings?.().facingMode === "user");
     const acorde = perfilDeCamara(S.camaraId);
     if(acorde){ S.perfilId=acorde.id; guarda(); }     // perfil propio de esa configuración
     limpiaMarcas(); encaja(); $("#hint").classList.add("hide");
@@ -1084,6 +1098,11 @@ async function abreDirecto(devId, zoom){
     cancelAnimationFrame(vidRAF); bucle(); pinta();
   }catch(e){
     const n=e&&e.name;
+    /* Al cerrar antes de pedir, un fallo deja sin flujo: si lo que había era
+       la cámara, `S.src` apuntaría a un flujo parado y la vista se quedaría
+       congelada aparentando que mide. Una foto o un vídeo cargados no se
+       tocan. */
+    if(S.src && S.src.kind==="live") S.src=null;
     S.liveErr = n==="NotAllowedError" ? "permiso denegado: concédelo en el candado de la barra de direcciones"
       : n==="NotFoundError" ? "este aparato no ofrece ninguna cámara al navegador"
       : n==="NotReadableError" ? "la cámara está ocupada por otra aplicación: ciérrala y vuelve a intentarlo"
@@ -1259,7 +1278,7 @@ function uiMedida(m){
     const zoomOk = (!cz || cz.zoom===null || cz.zoom===undefined) ? true
       : (S.zoomActual!==null && S.zoomActual!==undefined
          && Math.abs(S.zoomActual-cz.zoom)<=0.02*Math.abs(cz.zoom||1));
-    const todoOk = !!pA && !S.camDistinta && mismoF!==false && zoomOk;
+    const todoOk = !!pA && !S.camDistinta && !S.camFrontal && mismoF!==false && zoomOk;
     if (todoOk && !S.tecnico){
       h += `<div class="verdict v-ok" style="text-align:left">
         <b>${nombreCamara(S.camaraId)}</b> · calibrada · ${S.src.w}×${S.src.h} px, igual que al calibrar</div>
@@ -1272,6 +1291,9 @@ function uiMedida(m){
       ${S.camDistinta?`<div class="verdict v-no" style="text-align:left;font-weight:500">El navegador no pudo abrir
         la lente guardada y ha abierto otra. <b>No midas ni calibres así</b>: vuelve a definir esta cámara en la
         pestaña Cámaras.</div>`:""}
+      ${S.camFrontal?`<div class="verdict v-no" style="text-align:left;font-weight:500">Se ha abierto la cámara
+        <b>frontal</b>, no la trasera. Ciérrala, comprueba que ninguna otra aplicación la está usando y vuelve a
+        abrirla.</div>`:""}
       <div class="kv"><span>perfil que le corresponde</span><b style="color:${pA?"var(--ok)":"var(--bad)"}">${
         pA? pA.name+(zoomDe(pA)!==null?" · ×"+fmt(zoomDe(pA),2):"") : "ninguno"}</b></div>
       ${pA?"":`<div class="verdict v-no" style="text-align:left;font-weight:500">Este objetivo no está calibrado,
