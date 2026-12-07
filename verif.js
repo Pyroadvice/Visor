@@ -1,0 +1,297 @@
+/* verif.js — Verificación de funcionamiento y certificado de calibración.
+
+   SON DOS DOCUMENTOS DISTINTOS Y NO SE PUEDEN MEZCLAR.
+
+   El **certificado de calibración** dice qué salió del ajuste: focal, centro
+   óptico, δ, δρ, error de ajuste, y en qué condiciones se tomó. Es la hoja de
+   nacimiento del perfil. No demuestra que la cámara mida bien: demuestra que
+   un ajuste convergió.
+
+   La **verificación de funcionamiento** sí lo demuestra, y por eso es la que
+   va al plan de calibraciones: con la cámara ya calibrada se miden puntos de
+   altura conocida y se compara contra cinta. Es lo que un auditor pide, porque
+   es lo único que contesta «¿esto mide bien hoy?».
+
+   MÉTODO. Cuatro puntos de referencia repartidos por tramos de la distancia de
+   observación — 20-50 %, 50-80 %, 80-100 % y 100-140 % —, cada uno medido con
+   cinta y con el instrumento, y el error relativo de cada uno. Repartirlos así
+   importa: un error de escala no se ve si todos los puntos están a la misma
+   altura, porque un factor de escala equivocado sigue dando una recta.
+
+   CRITERIO. Error ≤ 4 % en TODOS los puntos, no en la media. El 4 % no sale de
+   ninguna norma: sale de dividir entre cinco la tolerancia más estrecha que se
+   maneja en parámetros de funcionamiento, el ±20 % de los artículos de
+   categoría T, para que el instrumento no se coma una parte apreciable de la
+   tolerancia que tiene que juzgar. Es una **regla de buena práctica
+   metrológica**, no una exigencia reglamentaria, y por eso `VERIF_EMA` es un
+   número que quien verifica puede cambiar y que queda escrito en el registro.
+
+   ESTADO DEL EQUIPO. Un monitorizador de aluminio se abolla, se raya y se le
+   agarrotan los mandos; un móvil, no: funciona o no funciona. Así que aquí no
+   hay lista de inspección visual copiada de un equipo físico. Lo que sí puede
+   invalidar una calibración en silencio son cuatro cosas concretas, y las
+   cuatro se comprueban solas: que el objetivo abierto sea el calibrado, que el
+   zoom siga siendo el mismo, que el fotograma coincida con el de la
+   calibración y que la calibración no sea de otra época. Lo demás —que la
+   lente esté limpia, que la imagen tenga nitidez para marcar— no hace falta
+   preguntarlo: si no se cumple, los cuatro puntos salen mal y el equipo sale
+   NO APTO, que es como debe detectarse.
+
+   CONTRATO. La página pone `S`, `fmt()`, `perfil()`, `medidas()`, `dHoriz()`,
+   `tiltUsado()`, `rollUsado()`, `nombreCamara()`, `camara()`.               */
+
+const VERIF_RANGOS = [
+  {id:"h1", min:0.20, max:0.50},
+  {id:"h2", min:0.50, max:0.80},
+  {id:"h3", min:0.80, max:1.00},
+  {id:"h4", min:1.00, max:1.40}
+];
+const VERIF_EMA = 4.0;          /* % de error máximo admisible por punto */
+const VERIF_MESES = 12;         /* antigüedad a partir de la cual se avisa */
+
+/* Los cuatro tramos traducidos a metros para la distancia de observación
+   actual, que es lo que hay que replantear con la cinta antes de empezar. */
+function verifTramos(d){
+  if(!isFinite(d) || d<=0) return null;
+  return VERIF_RANGOS.map(r=>({id:r.id, min:r.min*d, max:r.max*d, pct:[r.min*100, r.max*100]}));
+}
+
+/* En qué tramo cae una altura real. null si no cae en ninguno: no invalida el
+   punto, pero el reparto deja de cubrir el rango y eso se dice. */
+function verifTramoDe(hReal, d){
+  const t = verifTramos(d); if(!t) return null;
+  for(const r of t) if(hReal>=r.min && hReal<=r.max) return r.id;
+  return null;
+}
+
+/* El estado del equipo, calculado, no preguntado. Cada entrada es
+   {clave, texto, ok}. `ok:false` no es un suspenso automático del equipo: es
+   una condición que invalida ESTA verificación, y se dice como tal. */
+function verifEstado(){
+  const p = perfil(), c = S.camaraId ? camara(S.camaraId) : null, L = [];
+  const add = (clave, ok, texto) => L.push({clave, ok, texto});
+
+  add("perfil", !!p, p ? "perfil óptico aplicado: "+p.name
+                       : "no hay perfil óptico aplicado: la medida no tiene escala");
+
+  if(p && c){
+    add("objetivo", p.camaraId===c.id,
+      p.camaraId===c.id ? "el perfil corresponde a la cámara en uso"
+        : "el perfil aplicado NO es el de la cámara en uso: la escala no es la de este objetivo");
+  }
+
+  /* La lente que el navegador abrió de verdad. Es la comprobación que faltaba
+     el día que una cascada a facingMode abrió otro objetivo y dio un 46 % de
+     error de escala. */
+  add("lente", S.camDistinta!==true,
+    S.camDistinta===true ? "el navegador ha abierto una lente distinta de la guardada"
+                         : "la lente abierta es la guardada para esta cámara");
+
+  /* El zoom cambia el campo de visión, y con él la focal: una calibración con
+     otro zoom no vale, aunque sea la misma lente. */
+  if(c && c.zoom!==null && c.zoom!==undefined && S.zoomActual){
+    const dif = Math.abs(S.zoomActual - c.zoom) > 0.05;
+    add("zoom", !dif, dif ? "el zoom actual (×"+fmt(S.zoomActual,2)+") no es el guardado (×"+fmt(c.zoom,2)+")"
+                          : "zoom ×"+fmt(c.zoom,2)+", el mismo de la calibración");
+  }
+
+  /* Misma relación de aspecto = mismo campo de visión. Un cambio de resolución
+     que la conserve no rompe nada, porque la focal se guarda relativa. */
+  if(p && S.src && p.w && p.h){
+    const aC = p.w/p.h, aE = S.src.w/S.src.h, ok = Math.abs(aC-aE) < 0.01;
+    add("fotograma", ok, ok
+      ? "fotograma "+S.src.w+"×"+S.src.h+" px, misma relación de aspecto que la calibración"
+      : "la relación de aspecto ("+S.src.w+"×"+S.src.h+") no es la de la calibración ("+p.w+"×"+p.h+"): "
+        +"el campo de visión ha cambiado y la calibración no vale");
+  }
+
+  if(p && p.datos && p.datos.fecha){
+    const f = new Date(p.datos.fecha), ms = Date.now()-f.getTime();
+    const meses = ms/(1000*60*60*24*30.44);
+    const ok = isFinite(meses) && meses <= VERIF_MESES;
+    add("antiguedad", ok, isFinite(meses)
+      ? "calibración de hace "+fmt(meses,1)+" meses"+(ok?"":", por encima de los "+VERIF_MESES+" de referencia")
+      : "la calibración no registra fecha");
+  } else if(p){
+    add("antiguedad", false, "el perfil no guarda registro de calibración: no se puede fechar");
+  }
+  return L;
+}
+
+/* La verificación en sí. Devuelve null si no hay nada que verificar. */
+function verificacion(){
+  const R = medidas(); if(!R) return null;
+  const d = dHoriz();
+  const pts = R.filter(x => x.y!==null && x.hReal!==null && x.hReal!==undefined
+                            && isFinite(+x.hReal) && +x.hReal!==0);
+  if(!pts.length) return null;
+
+  const filas = pts.map(x=>{
+    const real = +x.hReal, med = x.dH;
+    /* Error relativo a la altura real, en %, igual que el registro en papel:
+       (medida − real)/real × 100. Positivo = el instrumento mide de más. */
+    const err = (med - real)/real*100;
+    const uRel = real!==0 ? x.U/Math.abs(real)*100 : null;   // U del punto, en % de la real
+    return {lab:x.lab, real, med, err, uRel, tramo:verifTramoDe(real, d),
+            fuera: Math.abs(err) > VERIF_EMA,
+            /* Igual que el veredicto de conformidad: con U encima, un error
+               cerca del límite no decide por sí solo. */
+            dudoso: uRel!==null && Math.abs(err) <= VERIF_EMA && Math.abs(err)+uRel > VERIF_EMA};
+  });
+
+  const tramos = verifTramos(d);
+  const cubiertos = tramos ? tramos.filter(t=>filas.some(f=>f.tramo===t.id)).map(t=>t.id) : [];
+  const estado = verifEstado();
+  const estadoMal = estado.filter(e=>!e.ok);
+
+  const hayFuera = filas.some(f=>f.fuera);
+  const hayDudoso = filas.some(f=>f.dudoso);
+  const completa = tramos ? cubiertos.length===tramos.length : false;
+
+  /* El veredicto no se despacha con un «apto». Tres cosas lo pueden impedir:
+     que el estado invalide la verificación, que falten tramos por cubrir, o
+     que el error esté tan cerca del límite que U no permita decidir. */
+  let veredicto, motivo;
+  if(estadoMal.length){ veredicto="NO CONCLUYENTE"; motivo="hay condiciones del equipo que invalidan esta verificación"; }
+  else if(hayFuera){ veredicto="NO APTO"; motivo="al menos un punto supera el error máximo admisible"; }
+  else if(!completa){ veredicto="NO CONCLUYENTE"; motivo="no se han cubierto los cuatro tramos de altura"; }
+  else if(hayDudoso){ veredicto="NO CONCLUYENTE"; motivo="algún punto queda dentro del límite solo si se ignora su incertidumbre"; }
+  else { veredicto="APTO"; motivo="todos los puntos dentro del error máximo admisible, con los cuatro tramos cubiertos"; }
+
+  return {filas, tramos, cubiertos, completa, estado, estadoMal, veredicto, motivo, d, ema:VERIF_EMA};
+}
+
+/* ---------------------------------------------------------------------------
+   LOS DOS DOCUMENTOS. Markdown, igual que el informe de ensayo, para que se
+   puedan pegar en el sistema de calidad de quien los use sin depender de un
+   formato propietario. */
+
+const _vFila = (L,k,v)=>L.push("| "+k+" | "+v+" |");
+const _vCab  = (L,...c)=>{ L.push("| "+c.join(" | ")+" |"); L.push("|"+c.map(()=>"---").join("|")+"|"); };
+
+/* CERTIFICADO DE CALIBRACIÓN. Qué salió del ajuste y en qué condiciones. No
+   dice que la cámara mida bien: dice de dónde salen sus constantes. */
+function certificadoCalib(p){
+  p = p || perfil();
+  if(!p) return "No hay perfil óptico seleccionado.";
+  const D = p.datos, L = [];
+  L.push("# Certificado de calibración de objetivo","",
+    "Calibración interna. Establece las constantes ópticas del objetivo; **no acredita por sí sola que el "
+    +"equipo mida correctamente** — eso lo establece el registro de verificación de funcionamiento.","");
+  L.push("## 1. Objetivo calibrado",""); _vCab(L,"Campo","Valor");
+  _vFila(L,"Perfil", p.name);
+  _vFila(L,"Cámara", p.camaraId ? nombreCamara(p.camaraId) : "sin cámara asociada (perfil de archivo)");
+  _vFila(L,"Uso", p.uso||"—");
+  _vFila(L,"Fotograma de la calibración", (p.w&&p.h) ? p.w+"×"+p.h+" px" : "—");
+  if(!D){ L.push("","> Este perfil no conserva el registro del ajuste, así que no se puede certificar su "
+    +"procedencia. Recalíbralo antes de usarlo como instrumento de verificación."); return L.join("\n"); }
+  const f = D.fecha ? new Date(D.fecha) : null;
+  _vFila(L,"Fecha de la calibración", (f&&isFinite(f)) ? f.toLocaleString("es-ES") : "no registrada");
+  L.push("");
+  L.push("## 2. Patrón y condiciones",""); _vCab(L,"Campo","Valor");
+  _vFila(L,"Referencia empleada", "marcas de altura conocida sobre una vertical, medidas con cinta");
+  _vFila(L,"Distancia lente → superficie", isFinite(+D.d) ? fmt(+D.d,1)+" cm" : "—");
+  _vFila(L,"Altura de la lente sobre el origen de las marcas", isFinite(+D.hCam) ? fmt(+D.hCam,1)+" cm" : "—");
+  _vFila(L,"Marcas empleadas en el ajuste", D.puntos ? D.puntos.length : "—");
+  L.push("","> La incertidumbre del patrón debe ser menor del 1 % de cualquier medida tomada con él. Esta "
+    +"aplicación no la conoce: la garantiza quien calibra, eligiendo el instrumento.","");
+  L.push("## 3. Constantes obtenidas",""); _vCab(L,"Magnitud","Valor");
+  _vFila(L,"Focal relativa a la altura del fotograma (fRel)", isFinite(+p.fRel)?fmt(+p.fRel,5):"—");
+  _vFila(L,"Centro óptico relativo (y0Rel)", isFinite(+p.y0Rel)?fmt(+p.y0Rel,5):"—");
+  _vFila(L,"Desalineación frontal δ", isFinite(+p.delta)?fmt(+p.delta,3)+"°":"—");
+  _vFila(L,"Desalineación lateral δρ", isFinite(+p.deltaRoll)?fmt(+p.deltaRoll,3)+"°":"—");
+  _vFila(L,"Incertidumbre asignada a la focal", isFinite(+p.uF)?fmt(+p.uF,2)+" %":"—");
+  _vFila(L,"Error de ajuste (rms)", isFinite(+D.rms)?fmt(+D.rms,2)+" px":"—");
+  L.push("");
+  L.push("## 4. Validez","",
+    "1. La focal se guarda relativa a la altura del fotograma: un cambio de resolución que conserve la relación",
+    "   de aspecto no invalida esta calibración; un cambio de **campo de visión** —otro zoom, otra lente— sí.",
+    "2. El **f** obtenido es la distancia imagen, y depende de la distancia de enfoque de la captura. Calibrar",
+    "   cerca para medir lejos desplaza la escala en ≈f_lente/s: con una principal de 6 mm, 0,24 % calibrando",
+    "   a 2,5 m. Si la calibración se tomó a corta distancia, esa diferencia no está en la u(f) declarada.",
+    "3. Esta calibración no caduca por sí sola, pero deja de representar al equipo si cambia el objetivo, el",
+    "   zoom o el aparato. Su vigencia la establece el plan de calibraciones de quien la usa.");
+  return L.join("\n");
+}
+
+/* REGISTRO DE VERIFICACIÓN DE FUNCIONAMIENTO. El que contesta «¿mide bien
+   hoy?» y el que va al plan de calibraciones. */
+function informeVerif(){
+  const V = verificacion();
+  if(!V) return "No hay puntos verificables: marca los puntos de referencia y escribe la altura real de cada uno.";
+  const p = perfil(), L = [];
+  L.push("# Registro de verificación de funcionamiento","",
+    "Verificación interna de un equipo de medida de alturas por cámara calibrada. No sustituye a un organismo "
+    +"notificado ni a un laboratorio de ensayo acreditado.","");
+
+  L.push("## 1. Identificación",""); _vCab(L,"Campo","Valor");
+  _vFila(L,"Fecha y hora", new Date().toLocaleString("es-ES"));
+  _vFila(L,"Equipo verificado", S.camaraId ? nombreCamara(S.camaraId) : "—");
+  _vFila(L,"Perfil óptico aplicado", p ? p.name : "—");
+  _vFila(L,"Distancia de observación", fmt(V.d,3)+" m");
+  _vFila(L,"Patrón empleado", "equipo de medición de longitud (cinta o flexómetro)");
+  L.push("","> El patrón debe tener una incertidumbre menor del 1 % de cualquier medida obtenida con él. Esta "
+    +"aplicación no lo comprueba: lo garantiza quien verifica.","");
+
+  L.push("## 2. Estado del equipo","",
+    "Un equipo electrónico no se abolla ni se le agarrotan los mandos: funciona o no funciona. Lo que sí puede "
+    +"invalidar una calibración sin que se note son las condiciones de abajo, y se comprueban solas. La limpieza "
+    +"de la lente y la nitidez no se preguntan aquí porque, si fallan, los puntos del apartado 3 salen mal.","");
+  _vCab(L,"Comprobación","Resultado");
+  V.estado.forEach(e=>_vFila(L, e.clave, (e.ok?"✓ ":"✗ ")+e.texto));
+  L.push("");
+
+  L.push("## 3. Verificación de medidas","",
+    "Puntos de altura conocida repartidos por tramos de la distancia de observación. El reparto importa: un "
+    +"error de escala no se detecta si todos los puntos están a la misma altura.","");
+  _vCab(L,"Punto","Tramo","Altura real (m)","Altura medida (m)","Error (%)","U del punto (%)");
+  V.filas.forEach(f=>L.push("| "+[
+    f.lab||"—",
+    f.tramo || "fuera de tramo",
+    fmt(f.real,3), fmt(f.med,3),
+    (f.err>=0?"+":"")+fmt(f.err,2),
+    f.uRel===null?"—":"± "+fmt(f.uRel,2)
+  ].join(" | ")+" |"));
+  L.push("");
+  if(V.tramos){
+    _vCab(L,"Tramo","Alturas que lo cubren","Cubierto");
+    V.tramos.forEach(t=>_vFila(L, t.id+" ("+fmt(t.pct[0],0)+"–"+fmt(t.pct[1],0)+" % de la distancia)",
+      fmt(t.min,2)+" a "+fmt(t.max,2)+" m | "+(V.cubiertos.includes(t.id)?"sí":"**no**")));
+  }
+  L.push("");
+
+  L.push("## 4. Criterio de aceptación",""); _vCab(L,"Campo","Valor");
+  _vFila(L,"Error máximo admisible por punto", "± "+fmt(V.ema,1)+" %");
+  _vFila(L,"Origen del criterio", "tolerancia más estrecha en parámetros de funcionamiento (±20 %, categoría T) "
+    +"dividida entre 5, para que el instrumento no consuma una parte apreciable de la tolerancia que juzga");
+  _vFila(L,"Naturaleza del criterio", "buena práctica metrológica adoptada por quien verifica, **no exigencia reglamentaria**");
+  _vFila(L,"Aplicación", "a cada punto por separado, no a la media");
+  L.push("");
+
+  L.push("## 5. Resultado","");
+  const marca = V.veredicto==="APTO" ? "**APTO**" : (V.veredicto==="NO APTO" ? "**NO APTO**" : "**NO CONCLUYENTE**");
+  L.push(marca+" — "+V.motivo+".","");
+  if(V.estadoMal.length){
+    L.push("Condiciones que invalidan la verificación:","");
+    V.estadoMal.forEach(e=>L.push("- "+e.texto));
+    L.push("");
+  }
+  const dud = V.filas.filter(f=>f.dudoso);
+  if(dud.length){
+    L.push("Puntos cuyo error queda dentro del límite solo si se ignora su incertidumbre; en estos casos la "
+      +"decisión depende de la regla acordada, no del instrumento:","");
+    dud.forEach(f=>L.push("- "+(f.lab||"—")+": error "+(f.err>=0?"+":"")+fmt(f.err,2)+" % con U de ± "
+      +fmt(f.uRel,2)+" % sobre un límite de ± "+fmt(V.ema,1)+" %"));
+    L.push("");
+  }
+
+  L.push("## 6. Validación","",
+    "| Campo | Valor |","|---|---|",
+    "| Verificado por |  |",
+    "| Revisado y aprobado por (Resp. Calidad) |  |",
+    "| Fecha de próxima verificación |  |",
+    "| Estado asignado al equipo |  |","",
+    "> Esta aplicación calcula y registra; la validación del resultado y el plazo hasta la siguiente "
+    +"verificación los fija quien tiene la responsabilidad de calidad.");
+  return L.join("\n");
+}
