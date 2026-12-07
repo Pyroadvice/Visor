@@ -1180,6 +1180,11 @@ function uiMedida(m){
   const R = medidas(), g = geom(), T = S.tecnico;
   let h = "";
 
+  /* Si se ha entrado a verificar, el guion va ARRIBA y no detrás de las
+     marcas: quien pulsa «verificar» y aterriza aquí sin ver nada cree que el
+     botón no ha hecho nada. Fuera de la verificación sigue abajo, plegado. */
+  if (S.verifAbre) h += uiVerifPlegado();
+
   /* --- carga --- */
   if (m==="foto") h += `<div class="btns">
     <button class="p" id="bLoadImg">Galería / cámara</button>
@@ -1206,7 +1211,7 @@ function uiMedida(m){
   }
   if (m==="directo" && S.src && S.src.kind==="live"){
     h += S.camaras.length
-      ? `<div class="row"><label>Cámara</label><select id="iCam">
+      ? `<div class="row"><label>Perfil de cámara</label><select id="iCam">
           ${S.camaras.map(c=>`<option value="${c.id}"${c.id===camaraElegida()?" selected":""}>${c.nombre}${
             perfilDeCamara(c.id)?"":"  ·  sin calibrar"}</option>`).join("")}
         </select></div>
@@ -1520,7 +1525,7 @@ function uiMedida(m){
   /* La verificación del equipo va junto a las marcas, no en Ajustes: es ahí
      donde se escriben las alturas reales y donde hay que ver si falta un
      tramo. Plegada mientras no haya ninguna, para no estorbar al ensayo. */
-  if (S.src && S.marks.origen) h += uiVerifPlegado();
+  if (!S.verifAbre && S.src && S.marks.origen) h += uiVerifPlegado();
 
   h += navHTML();
 
@@ -1861,7 +1866,7 @@ function uiCalib(){
   const vivo = S.src && S.src.kind==="live";
   if (vivo){
     h += S.camaras.length
-      ? `<div class="row"><label>Cámara</label><select id="iCam">
+      ? `<div class="row"><label>Perfil de cámara</label><select id="iCam">
           ${S.camaras.map(c=>`<option value="${c.id}"${c.id===camaraElegida()?" selected":""}>${c.nombre}${
             perfilDeCamara(c.id)?"":"  ·  sin calibrar"}</option>`).join("")}</select></div>`
       : `<div class="verdict v-na" style="text-align:left;font-weight:500">No has definido ninguna cámara.

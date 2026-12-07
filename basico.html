@@ -668,6 +668,12 @@ function pinta(){
   let h="";
   const p=perfil(), pA=perfilDeCamara(camaraElegida());
 
+  /* Si se ha entrado a verificar, el guion va ARRIBA y no al pie: quien pulsa
+     «verificar» y aterriza en la pantalla de medir sin ver nada cree que el
+     botón no ha hecho nada. Fuera de la verificación sigue abajo, plegado,
+     junto a las marcas. */
+  if(S.verifAbre) h += uiVerifPlegado();
+
   /* --- fuente --- */
   h += `<h2>Imagen</h2>
   <div class="bt">
@@ -709,7 +715,12 @@ function pinta(){
     se captura una pared con marcas de altura conocida y se calibra. Aquí solo se elige y se mide.</div>
     <div class="bt"><button class="p" onclick="location.href='visor.html'">Abrir la versión completa</button></div>`;
   } else {
-    h += `<div class="row"><label>Cámara</label><select id="cam">
+    /* Se llama «perfil de cámara» y no «cámara» porque es lo que decide la
+       medida: una cámara sin calibrar no mide, y la opción enseña el perfil
+       que se le va a aplicar. Elegir sigue eligiendo el objetivo que se abre,
+       que es inseparable de su calibración. En las pantallas de gestionar o
+       calibrar cámaras sí se llama cámara: allí se elige el aparato. */
+    h += `<div class="row"><label>Perfil de cámara</label><select id="cam">
       ${S.camaras.map(c=>`<option value="${c.id}"${c.id===camaraElegida()?" selected":""}>${c.nombre}${
         perfilDeCamara(c.id)?"":" · sin calibrar"}</option>`).join("")}
     </select></div>`;
@@ -806,7 +817,7 @@ function pinta(){
       <button class="p" id="impEns">Imprimir el informe</button>
       <button id="impCal">Registro de calibración</button>
     </div>
-    ${uiVerifPlegado()}
+    ${S.verifAbre?"":uiVerifPlegado()}
     <details style="margin-top:8px"><summary style="cursor:pointer;color:var(--dim);font-size:13px">
       Datos de emisión: quién firma, logotipo, referencia del formato</summary>
       ${uiEmisionV()}</details>

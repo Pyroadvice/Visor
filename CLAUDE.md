@@ -406,6 +406,27 @@ donde está la fuente y deja el panel abierto (`S.verifAbre`). Y el panel
 empieza con una línea de identificación —perfil · objetivo · aparato— que no es
 un apartado: el procedimiento sigue empezando por la distancia.
 
+**Entrar a verificar lleva el guion arriba, no a la pantalla de medir a
+secas.** El usuario pulsó «verificar» y aterrizó en la pantalla de medir sin
+ver nada: el panel iba al pie, detrás de las marcas, y además **no se pintaba
+sin imagen y sin origen fijado**, que es justo el estado de quien acaba de
+entrar. Ahora, con `S.verifAbre` puesto, `uiVerifPlegado()` se emite **lo
+primero** del panel de medir y se pinta siempre; dentro, una línea de puerta de
+entrada dice lo que falta —abrir la cámara, fijar la marca de origen— y
+desaparece en cuanto está hecho. Fuera de la verificación el panel sigue abajo,
+plegado, junto a las marcas. Y hay botón de **salir de la verificación**, que
+no borra ninguna medida: solo deja de encabezar la pantalla.
+
+**Al medir se elige un perfil de cámara, no una cámara.** Lo dijo el usuario y
+es exacto: una cámara sin calibrar no mide, y lo que fija el resultado son las
+constantes del perfil. El selector de la pantalla de medir se llama **«Perfil
+de cámara»** en las dos páginas. Sigue listando cámaras, porque hay que elegir
+qué objetivo se abre y cada uno lleva el suyo, y marca «sin calibrar» el que no
+lo tenga. **En las pantallas de gestionar o calibrar cámaras se sigue llamando
+«Cámara»**: allí se elige el aparato, no su calibración. Y la opción no repite
+el nombre del perfil al lado del de la cámara: en la práctica se llaman igual,
+que es la misma razón por la que en el registro se fundieron en una fila.
+
 **El orden del panel es el orden del trabajo, y lo fijó el usuario.** Cuatro
 apartados numerados, y no se reordenan sin hablarlo:
 

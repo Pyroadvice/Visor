@@ -341,6 +341,18 @@ function uiVerif(){
   let h = `<div class="${VCL_NOTA}">Se verifica: <b>${pV?regEsc0(pV.name):"sin perfil aplicado"}</b>${
     cV?" · "+regEsc0(cV.nombre):""}${E.aparato?" · "+regEsc0(E.aparato):""}.</div>`;
 
+  /* LO QUE HACE FALTA ANTES DE EMPEZAR. Sin imagen o sin origen fijado no hay
+     nada que medir, y el panel se quedaba mudo: quien venía de pulsar
+     «verificar» aterrizaba en la pantalla de medir y no veía más que la
+     pantalla de medir. Esto no es un apartado del procedimiento, es la puerta
+     de entrada; se dice y desaparece en cuanto está hecho. */
+  const falta = [];
+  if(!S.src) falta.push("abre la cámara —o carga la foto o el vídeo— apuntando a la superficie de referencia");
+  else if(!S.marks.origen) falta.push("fija la <b>marca de origen</b> al pie de la superficie de referencia, "
+    +"de donde se cuentan las alturas");
+  if(falta.length) h += `<div class="${VCL_NA}" style="text-align:left;font-weight:500">
+    Para empezar: ${falta.join("; ")}.</div>`;
+
   /* --- 1 · a qué distancia se ha puesto el equipo ----------------------- */
   h += vTit("1 · Distancia de observación");
   h += `<div class="row"><label>Distancia medida</label><select id="vfDM">
@@ -438,7 +450,7 @@ function uiVerif(){
 
   if(!V) return h + `<div class="${VCL_NOTA}">Marca cada referencia como un punto más y escribe su
     <b>altura real</b>, la medida con el patrón, en la casilla de la marca. En cuanto haya una, aquí aparecen
-    el error y el veredicto. El criterio se escribe en «Criterio de verificación».</div>`;
+    el error y el veredicto. El criterio se escribe en «Criterio de verificación».</div>` + vSalir();
 
   /* --- 4 · estado del equipo y resultado de la verificación ------------- */
   h += vTit("4 · Estado y resultado de la verificación");
@@ -451,9 +463,17 @@ function uiVerif(){
   h += `<div class="${cl}">${V.veredicto}</div>
   <div class="${VCL_NOTA}" style="text-align:center">${regEsc0(V.motivo)}.</div>
   <div class="${VCL_BTS}" style="margin-top:8px">
-    <button class="p" id="vfImp">Registro de verificación</button></div>`;
+    <button class="p" id="vfImp">Registro de verificación</button></div>` + vSalir();
   return h;
 }
+
+/* Salir de la verificación. Mientras `S.verifAbre` está puesto, el guion va
+   arriba del todo y por delante del ensayo; hace falta una puerta de salida
+   que no sea recargar la página. No borra ninguna medida: solo deja de
+   encabezar la pantalla, y el panel vuelve a su sitio plegado. */
+const vSalir = () => S.verifAbre
+  ? `<div class="${VCL_BTS}" style="margin-top:6px">
+       <button id="vfSal">Salir de la verificación</button></div>` : "";
 
 /* El panel plegado, que es como va en las dos páginas. El resumen lleva el
    veredicto: cerrado dice dónde estás, abierto dice qué hacer. Se abre solo en
@@ -485,6 +505,7 @@ function ataVerif(){
   on("vfDM","change",e=>{ S.med.dModo=e.target.value; guarda(); pinta(); });
   on("vfD","change",e=>{ S.med.d=+e.target.value; guarda(); pinta(); });
   on("vfImp","click",()=>imprimeDoc(registroVerifHtml(),"Registro de verificación de equipo"));
+  on("vfSal","click",()=>{ S.verifAbre=false; pinta(); });
 }
 
 /* ---------------------------------------------------------------------------
