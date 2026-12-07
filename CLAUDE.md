@@ -489,6 +489,30 @@ documento que el navegador está usando de verdad, venga de la red o de la
 caché: al pie de Ajustes en la reducida y en el bloque técnico de la completa.
 **Antes de diagnosticar que un cambio no surte efecto, comprueba esa fecha.**
 
+**Y eso vale para el HTML, no para los `.js`: cada archivo es una entrada de
+caché independiente.** El navegador puede quedarse con el **HTML nuevo y un
+`.js` viejo**, y entonces la página enseña lo que pide el HTML nuevo con el
+comportamiento del archivo viejo. Pasó con el botón naranja de capturar: salía
+en su sitio —marcado en el HTML nuevo— y **gris**, porque la regla de color vive
+en `pantalla.js` y el navegador aún tenía el de antes. El servidor servía el
+naranja; el móvil, no. Se tarda una vuelta entera en descartar que el código
+esté mal.
+
+Por eso **las dos páginas piden sus nueve `.js` con la fecha del documento
+pegada a la dirección** (`VIS_V`, en la cabecera), igual que ya hacía el
+cronómetro con `CRON_V`. Van los diez archivos en bloque: mientras el HTML venga
+de la caché su fecha no cambia y se usan los `.js` que traía; cuando el HTML se
+renueva, cambia la marca y los arrastra a todos. Va con `document.write` a
+propósito, que es lo único que conserva el orden síncrono sin reestructurar el
+arranque. `registro.css` no lo necesita: ya se pide con `?v=Date.now()` desde
+`registro.js`.
+
+**Consecuencia para las pruebas en jsdom**: las páginas ya **no llevan
+`<script src>`**, así que un banco que sustituya esas etiquetas por el código en
+línea no encuentra nada, carga una página sin motor y pasa sin probar nada. Hay
+que sustituir **el bloque del cargador** —el `<script>` que define `VIS_V`— y
+**comprobar que la sustitución ocurre**, como hace `banco.js` con `CRON_V`.
+
 **Y la página se despega sola** (`compruebaVersion()`, en `version.js`). Al
 cargar hace una petición a su propia dirección saltándose la caché y compara el
 `last-modified` del servidor con `document.lastModified`; si el servidor es más

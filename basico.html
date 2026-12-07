@@ -114,15 +114,24 @@ textarea{width:100%;min-height:80px;background:#0d1117;color:var(--txt);border:1
 <input type="file" id="fImg" accept="image/*" style="display:none">
 <input type="file" id="fVid" accept="video/*" style="display:none">
 
-<script src="modelo.js"></script>
-<script src="ensayos.js"></script>
-<script src="calib.js"></script>
-<script src="datos.js"></script>
-<script src="version.js"></script>
-<script src="pantalla.js"></script>
-<script src="alta.js"></script>
-<script src="verif.js"></script>
-<script src="registro.js"></script>
+<!-- LOS .JS SE PIDEN CON LA FECHA DEL DOCUMENTO PEGADA A LA DIRECCIÓN, igual
+     que ya hacía el cronómetro. GitHub Pages sirve todo con max-age=600, y el
+     HTML y cada .js son entradas de caché independientes: sin esto el
+     navegador puede quedarse con el HTML NUEVO y un .js VIEJO. Pasó con el
+     botón naranja de capturar —el botón salía en su sitio, del HTML nuevo, y
+     gris, porque la regla de color vive en un `pantalla.js` que aún era el de
+     antes— y cuesta una vuelta entera averiguar que no hay nada roto. Con la
+     marca van los diez archivos en bloque: mientras el HTML venga de la caché
+     su fecha no cambia y se usan los .js que traía; cuando el HTML se renueva,
+     cambia la marca y los arrastra a todos. Va con `document.write` a
+     propósito, que es lo único que conserva el orden síncrono sin
+     reestructurar el arranque. -->
+<script>
+  var VIS_V = (function(){ var t = Date.parse(document.lastModified);
+                           return isFinite(t) ? "?v=" + t : ""; })();
+  ["modelo","ensayos","calib","datos","version","pantalla","alta","verif","registro"]
+    .forEach(function(f){ document.write('<scr'+'ipt src="'+f+'.js'+VIS_V+'"><\/scr'+'ipt>'); });
+</script>
 <script>
 "use strict";
 /* ====================================================================
