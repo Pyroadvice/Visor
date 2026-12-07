@@ -1638,8 +1638,8 @@ function uiEmision(){
   <div class="row" style="margin-top:10px"><label>Observaciones</label>
     <input id="eObs" value="${esc(pr.obs)}" placeholder="incidencias, condiciones del ensayo"></div>
 
-  ${cam?chk("eFotos",D.incFotos,"Incluir las fotografías del display en la tabla"):""}
-  ${chk("eU",D.incU,"Incluir la nota del cálculo de la incertidumbre")}`;
+  ${cam?chk("eFotos",D.incFotos,"Incluir fotografías del display en la tabla"):""}
+  ${chk("eU",D.incU,"Incluir nota sobre cálculo de incertidumbres")}`;
 }
 
 function ataEmision(){
