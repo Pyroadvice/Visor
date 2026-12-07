@@ -261,6 +261,16 @@ fuera, o cruzando el límite. En el tercero se dice que depende de la regla de
 decisión acordada, porque esa regla la fija el criterio acordado y no el
 instrumento.
 
+**Un ángulo que no se midió no se escribe como «—».** Sin lectura del
+inclinómetro ni valor escrito, `geom()` mide igualmente con φ = 0, así que el
+guion del informe ocultaba un supuesto que sí había entrado en el cálculo.
+Medido: con 0,80° reales a 125 m, declararlos da 103,6 m y callarlos da
+102,3 m — **1,1 m de sesgo invisible frente a una U de ±2,46 m**. Ahora el
+informe escribe «0,00° (supuesto…)» y añade una salvedad destacada diciendo que
+ese sesgo no está en el presupuesto. Decisión del usuario: **no se bloquea la
+emisión del informe**, porque hay material de archivo donde el dato no existe;
+lo que no se admite es callarlo.
+
 **El criterio del 4 % se refiere a la altura que se verifica**, no a la más
 pequeña que se haya marcado de paso: en alturas pequeñas la incertidumbre
 relativa se dispara sin que nada vaya mal.

@@ -2168,7 +2168,18 @@ function informeEnsayo(){
   const d=dHoriz(), L=[];
   const fila=(k,v)=>L.push("| "+k+" | "+v+" |");
   const cab=(...c)=>{ L.push("| "+c.join(" | ")+" |"); L.push("|"+c.map(()=>"---").join("|")+"|"); };
-  const ang=(lec,apl)=>(lec===null?"—":fmt(lec,2)+"°")+" (eje óptico "+(apl===null?"—":fmt(apl,2)+"°")+")";
+  /* UN ÁNGULO QUE NO SE MIDIÓ NO SE ESCRIBE COMO «—». Sin lectura del
+     inclinómetro, `geom()` mide igualmente con φ = 0, así que un guion en el
+     informe oculta un supuesto que SÍ ha entrado en el cálculo. Medido: con
+     0,80° reales a 125 m, declararlos da 103,6 m y callarlos da 102,3 m —
+     1,1 m de sesgo invisible frente a una U de ±2,46 m. El informe dice
+     siempre qué ángulo se usó, y si fue supuesto, que lo fue. */
+  const SUP = " (supuesto 0,00°: sin lectura del inclinómetro ni valor escrito)";
+  const ang=(lec,apl)=>{
+    if(lec===null && apl===null) return "0,00°"+SUP;
+    return (lec===null?"—":fmt(lec,2)+"°")+" (eje óptico "+(apl===null?"0,00°, supuesto":fmt(apl,2)+"°")+")";
+  };
+  const faltaAng = () => tiltUsado()===null || rollUsado()===null;
 
   L.push("# Informe de verificación de altura","",
     "Registro interno de medida. No sustituye a un organismo notificado ni a un laboratorio de ensayo acreditado.","",
@@ -2297,6 +2308,9 @@ function informeEnsayo(){
 
   if(M.obs) L.push("","### Observaciones","",M.obs);
 
+  if(faltaAng()) L.push("","> **La inclinación de la cámara no se midió ni se escribió: el cálculo ha supuesto 0,00°.** "
+    +"Una inclinación real no declarada se traslada íntegra al resultado — a 125 m, 0,8° sin declarar desplazan la "
+    +"altura 1,1 m — y ese sesgo NO está recogido en el presupuesto de incertidumbre de este informe.");
   L.push("","## "+(cmp.length>=2?"8":"7")+". Limitaciones y salvedades","",
     "1. La altura se obtiene como fracción de la distancia de observación: todo error en esa distancia se traslada",
     "   proporcionalmente al resultado. La distancia debe medirse, no estimarse.",
