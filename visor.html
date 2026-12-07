@@ -936,6 +936,7 @@ async function usaCaptura(id){
   encaja(); $("#hint").classList.add("hide"); pinta();
 }
 function cerrarCamara(){
+  despiertaSuelta();
   cancelAnimationFrame(vidRAF);
   ($("#vid").srcObject?.getTracks()||[]).forEach(t=>t.stop());
   $("#vid").srcObject=null;
@@ -1069,6 +1070,7 @@ async function abreDirecto(devId, zoom){
     const tr = st.getVideoTracks()[0];
     S.zoomActual = await aplicaZoom(tr, zoom);
     S.enfoque = leeEnfoque(tr);
+    despiertaPide();   /* observación directa: la pantalla no se apaga mientras mide */
     const v=$("#vid"); v.src=""; v.srcObject=st; await v.play();
     S.src={kind:"live", el:v, w:v.videoWidth, h:v.videoHeight};
     S.srcCamId = tr?.getSettings?.().deviceId || devId || "";
@@ -1198,6 +1200,7 @@ function uiMedida(m){
       : `<div class="btns"><button class="p" id="bLive">Abrir cámara</button></div>`;
     if (S.liveErr) h += `<div class="err">Cámara: ${S.liveErr}</div>`;
     if (S.src&&S.src.kind==="live"&&enfoqueAviso()) h += `<div class="note">Enfoque: <b>${enfoqueAviso()}</b>.</div>`;
+    { const dp=despiertaEstado(); if(dp&&!dp.ok) h += `<div class="verdict v-na" style="text-align:left;font-weight:500">${dp.texto}</div>`; }
   }
   if (m==="directo" && S.src && S.src.kind==="live"){
     h += S.camaras.length

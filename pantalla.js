@@ -73,3 +73,77 @@ function fsAlterna(el){ fsActivo() ? fsSale() : fsEntra(el); }
   `;
   document.head.appendChild(css);
 })();
+
+/* ------------------------------------------------ mantener la pantalla viva
+
+   PARA QUÉ. Midiendo en vivo se mira por la pantalla sin tocarla, a veces un
+   minuto largo esperando el disparo. Con el apagado automático del móvil en 15
+   o 30 segundos, la pantalla se apaga justo mientras se observa, y en una
+   observación directa eso no es una molestia: es perder el ensayo.
+
+   CÓMO. Screen Wake Lock. Pide al sistema que no apague ni atenúe la pantalla
+   mientras la página está visible. Exige HTTPS, que es como se sirve esto.
+
+   CUÁNDO. Solo con una fuente en vivo abierta. Mantenerlo siempre gastaría
+   batería mientras alguien lee el bloque técnico, que no es lo que hace falta.
+
+   LO QUE HAY QUE SABER PARA NO ROMPERLO:
+   - El navegador SUELTA el bloqueo solo al ocultarse la página, así que hay que
+     volver a pedirlo al regresar. De ahí el `visibilitychange`.
+   - El navegador puede negarlo, por ejemplo con poca batería. No es un error
+     del que haya que quejarse: se anota y la pantalla se comporta como siempre.
+   - En iOS, de la 16.4 a la 18.3, no surte efecto dentro de una aplicación
+     instalada en la pantalla de inicio (fallo de WebKit 254545); desde la 18.4
+     sí. Por eso `despiertaEstado()` distingue «no se pudo» de «no existe»: lo
+     que se le puede decir al operador es que suba el tiempo de apagado del
+     móvil, y eso solo tiene sentido si sabemos que aquí no vamos a poder. */
+let _despLock = null, _despQuiere = false, _despFallo = "";
+
+const despiertaHay = () => typeof navigator!=="undefined" && "wakeLock" in navigator;
+
+async function _despPide(){
+  if(!_despQuiere || _despLock || !despiertaHay()) return;
+  if(document.visibilityState !== "visible") return;
+  try{
+    _despLock = await navigator.wakeLock.request("screen");
+    _despFallo = "";
+    _despLock.addEventListener("release", ()=>{ _despLock = null; });
+  }catch(e){
+    _despLock = null;
+    _despFallo = (e && e.name==="NotAllowedError")
+      ? "el navegador no lo permite ahora mismo (suele ser por batería baja)"
+      : ((e && e.message) || "no se ha podido");
+  }
+}
+
+/* Pedir que la pantalla no se apague. Idempotente: llamarlo dos veces no
+   duplica nada. */
+function despiertaPide(){ _despQuiere = true; _despPide(); }
+
+/* Devolverla a su comportamiento normal. */
+function despiertaSuelta(){
+  _despQuiere = false;
+  if(_despLock){ try{ _despLock.release(); }catch(e){} _despLock = null; }
+  _despFallo = "";
+}
+
+/* Para que la página pueda decirlo cuando NO se ha conseguido, que es lo único
+   que el operador puede remediar: subir el tiempo de apagado del móvil. */
+function despiertaEstado(){
+  if(!_despQuiere) return null;
+  /* Con la página oculta el navegador suelta el bloqueo por diseño, y se vuelve
+     a pedir al regresar. Decir ahí que «no se ha podido» sería declarar una
+     avería donde solo hay un mecanismo funcionando. */
+  if(typeof document!=="undefined" && document.visibilityState!=="visible") return null;
+  if(_despLock) return {ok:true, texto:"la pantalla no se apagará mientras midas"};
+  if(!despiertaHay()) return {ok:false, texto:"este navegador no sabe mantener la pantalla encendida: "
+    +"sube el tiempo de apagado del móvil antes de observar"};
+  return {ok:false, texto:"no se ha podido mantener la pantalla encendida"
+    +(_despFallo?" — "+_despFallo:"")+": sube el tiempo de apagado del móvil antes de observar"};
+}
+
+if (typeof document !== "undefined") {
+  document.addEventListener("visibilitychange", ()=>{
+    if(document.visibilityState==="visible") _despPide();
+  });
+}

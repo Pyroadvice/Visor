@@ -376,6 +376,7 @@ async function abreCamara(camId){
     if(acorde){ S.perfilId=acorde.id; guarda(); }
     limpiaMarcas(); encaja();
     if(!SENS.on) activaSensores();
+    despiertaPide();   /* observación directa: la pantalla no se apaga mientras mide */
     const bucle=()=>{ if(esVivo()){ dibuja(); raf=requestAnimationFrame(bucle); } };
     cancelAnimationFrame(raf); bucle(); pinta();
   }catch(e){
@@ -390,6 +391,7 @@ async function abreCamara(camId){
 }
 let raf=0;
 function cierraCamara(){
+  despiertaSuelta();
   const v=$("#vid");
   if(v.srcObject){ v.srcObject.getTracks().forEach(t=>t.stop()); v.srcObject=null; }
   cancelAnimationFrame(raf);
@@ -439,6 +441,7 @@ function cargaVideo(file, aCalibrar){
     cierraCamara();
     S.src={kind:"video", el:v, w:v.videoWidth, h:v.videoHeight, origen:"archivo"};
     v.currentTime=0;
+    despiertaPide();
     const bucle=()=>{ if(esVideo()){ dibuja(); rafV=requestAnimationFrame(bucle); } };
     cancelAnimationFrame(rafV); bucle();
     tras(aCalibrar, "video");
@@ -449,6 +452,7 @@ function cargaVideo(file, aCalibrar){
 }
 let rafV=0;
 function cierraVideo(){
+  despiertaSuelta();
   cancelAnimationFrame(rafV);
   const v=$("#vfile"); if(v && v.src){ try{ URL.revokeObjectURL(v.src); }catch(e){} v.removeAttribute("src"); v.load(); }
 }
@@ -715,6 +719,7 @@ function pinta(){
     if(S.liveErr) h += `<div class="ver v-no">${S.liveErr}</div>`;
     if(S.camDistinta) h += `<div class="ver v-no">El navegador ha abierto otra lente distinta de la guardada. No midas así.</div>`;
     if(esVivo() && enfoqueAviso()) h += `<div class="nota">Enfoque: ${enfoqueAviso()}.</div>`;
+    { const dp=despiertaEstado(); if(dp&&!dp.ok) h += `<div class="ver v-na">${dp.texto}</div>`; }
     if(esVivo() && pA && pA.w && (pA.w!==S.src.w || pA.h!==S.src.h))
       h += `<div class="ver v-na">La cámara abre a ${S.src.w}×${S.src.h} y se calibró a ${pA.w}×${pA.h}.</div>`;
   }

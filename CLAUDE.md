@@ -23,7 +23,7 @@ Habla en **español**, tono técnico y directo.
 | `calib.js` | **El ajuste de calibración**: `ajusta()`, `ajustaRoll()`, `sospechosa()`, `escalas()`, `registroCalib()` |
 | `ensayos.js` | Configuraciones de ensayo guardadas y distancia sugerida |
 | `datos.js` | Exportar e importar perfiles, cámaras y configuraciones |
-| `pantalla.js` | Pantalla completa y su superposición |
+| `pantalla.js` | Pantalla completa, su superposición, y mantener la pantalla encendida mientras se mide |
 | `alta.js` | **El asistente de alta de cámara**, compartido: conduce el recorrido, no calcula nada |
 | `version.js` | `selloVersion()` y la autodetección de versión vieja en caché |
 
@@ -269,6 +269,23 @@ relativa se dispara sin que nada vaya mal.
 antes. Dos perfiles del mismo uso y la misma cámara no se eligen: el modelo
 toma el primero que encuentra, que es el viejo, y una recalibración podía no
 surtir efecto sin que nada lo dijera.
+
+**La pantalla no se apaga mientras hay una fuente en vivo** (`despiertaPide()`
+y `despiertaSuelta()`, en `pantalla.js`). Midiendo se mira por la pantalla sin
+tocarla, a veces un minuto esperando el disparo, y con el apagado automático en
+15 o 30 segundos se apaga justo durante la observación: eso no es una molestia,
+es perder el ensayo. Se pide solo con cámara o vídeo abiertos — mantenerlo
+siempre gastaría batería mientras alguien lee el bloque técnico — y se suelta al
+cerrar.
+
+Tres cosas del Screen Wake Lock que no conviene olvidar: el navegador **suelta
+el bloqueo solo** al ocultarse la página, así que hay que volver a pedirlo en
+`visibilitychange`; **puede negarlo**, típicamente con poca batería, y eso no es
+una avería; y en iOS de la 16.4 a la 18.3 **no surte efecto dentro de una
+aplicación instalada en la pantalla de inicio** (fallo de WebKit 254545), con la
+18.4 como primera versión completa. Por eso solo se dice algo en pantalla
+cuando **no** se ha conseguido, que es lo único que el operador puede remediar
+subiendo el tiempo de apagado del móvil; conseguido, se calla.
 
 **Un id en el HTML sale una sola vez.** Congelar y Cerrar se pintaban dos
 veces en la reducida, en Imagen y otra vez en Cámara, con los mismos `bFre` y
