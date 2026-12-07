@@ -404,7 +404,22 @@ las mayúsculas iniciales de «Distancia Observación», «Perfil Ensayo» o
 resto: no es un descuido, es su redacción, y no se «corrige» sin hablarlo. Lo
 mismo con «Capturar Instantánea» en lugar de «Congelar», y con la nota de
 distancia, que define los dos modos —horizontal e inclinada— en vez de explicar
-solo el que esté puesto.
+solo el que esté puesto. Esa nota cierra con **«si hay desnivel o pendiente, usa
+el modo Inclinada»**, que es lo único que dice *cuándo* cambiar de modo; estuvo
+fuera una versión y el usuario la pidió de vuelta.
+
+**El modo oblicuo se llama «Inclinada» en la pantalla de la reducida**, pero
+`S.med.dModo` sigue valiendo `"obl"` y **el informe sigue diciendo «oblicua»**.
+Pantalla y registro llaman distinto a lo mismo: está sin igualar a propósito,
+pendiente de decidirlo con el usuario, no es un descuido que haya que arreglar
+por iniciativa propia.
+
+**Una etiqueta que no cabe se pone encima del campo, a lo ancho** (`.row.ancha`,
+`flex-wrap` y `label` al 100 %). La columna de etiquetas son 112 px fijos, a
+propósito: alineadas, el ojo baja por los campos sin saltar. Pero «Seleccionar
+Perfil Cámara Calibrada» partía en tres líneas y era lo más apretado de la
+pantalla. La clase está suelta para poder ponérsela a cualquier fila que se
+quede corta, en vez de ensanchar la columna para todas.
 
 **Un id en el HTML sale una sola vez.** Congelar y Cerrar se pintaban dos
 veces en la reducida, en Imagen y otra vez en Cámara, con los mismos `bFre` y

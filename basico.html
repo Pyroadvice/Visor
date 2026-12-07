@@ -40,6 +40,10 @@ h2{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--dim)
 h2:first-child{margin-top:0}
 .row{display:flex;align-items:center;gap:8px;margin:7px 0}
 .row label{flex:0 0 112px;color:var(--dim);font-size:13.5px}
+/* Etiqueta larga: se pone encima y a lo ancho. En la columna de 112 px parte
+   en tres líneas y es lo más apretado de la pantalla. */
+.row.ancha{flex-wrap:wrap}
+.row.ancha label{flex:0 0 100%}
 input,select{flex:1;min-width:0;background:#0d1117;color:var(--txt);border:1px solid var(--line);
   border-radius:7px;padding:9px 10px;font:15px ui-monospace,monospace}
 .u{color:var(--dim);font-size:13px;flex:0 0 auto}
@@ -844,7 +848,7 @@ function pinta(){
        calibrar cámaras sí se llama cámara: allí se elige el aparato. */
     /* Verificando, el objetivo lo elige el perfil (paso 1 del guion), así que
        este selector sobraría y serían dos controles para una decisión. */
-    if(!S.verifAbre) h += `<div class="row"><label>Seleccionar Perfil Cámara Calibrada</label>
+    if(!S.verifAbre) h += `<div class="row ancha"><label>Seleccionar Perfil Cámara Calibrada</label>
       <select id="cam">
       ${S.camaras.map(c=>`<option value="${c.id}"${c.id===camaraElegida()?" selected":""}>${c.nombre}${
         perfilDeCamara(c.id)?"":" · sin calibrar"}</option>`).join("")}
@@ -906,7 +910,8 @@ function pinta(){
         : `<div class="ver v-na">Marca el origen de alturas para deducir la horizontal.</div>`)
     : ""}
   <div class="nota"><b>Horizontal:</b> Distancia desde la lente, medida en paralelo al suelo, hasta punto
-    verticalmente encima del origen. <b>Inclinada:</b> Desde la lente hasta la base de origen de alturas.</div>
+    verticalmente encima del origen. <b>Inclinada:</b> Desde la lente hasta la base de origen de alturas.
+    Si hay desnivel o pendiente, usa el modo <b>Inclinada</b>.</div>
   ${sug?`<div class="bt"><button class="mini" id="usaD">Usar ${fmtEtiq(sug.d)} m${
     sug.origen==="calculada"?" (sugerida)":""}</button></div>`:""}
   ${(Hn&&dAct)?`<div class="nota">Altura declarada ${fmtEtiq(Hn)} m ± ${fmt(+S.med.tol,0)} % ·
