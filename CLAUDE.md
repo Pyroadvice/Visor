@@ -375,6 +375,52 @@ comparar, así que cualquier margen salía con ✓ en la completa y la reducida
 escribía «por encima de las — exigidas». Ahora, si no hay exigencia, se da la
 cifra y se calla el juicio.
 
+**El registro sigue el formato que el cliente ya usa**, no el que salía de la
+aplicación. Partido del PR03.IV02.F01 de Alborán, revisado con el usuario en
+seis vueltas sobre un Word antes de tocar código. Una hoja por verificación,
+en vertical: identificación, registros y cálculos, criterio, verificación de
+estado, observaciones y firmas. Lo que antes eran secciones fijas —referencia
+horaria, presupuesto de incertidumbre, alcance y limitaciones— se ha integrado
+o es opcional: **se incluye mucha información que no suele requerirse** era la
+queja, y la respuesta no fue esconderla sino ponerla donde se entiende.
+
+Decisiones del registro que no conviene deshacer:
+- **La lectura se escribe como la enseña el display**, con los segundos debajo
+  entre paréntesis. Los segundos no sobran: la desviación y el error máximo
+  están en segundos, así que sin ellos la fila no se puede comprobar a mano.
+- **Las horas van sin fecha.** La fecha va una vez, en la cabecera, y es
+  editable: por omisión la del tiempo inicial, que es la del ensayo y no la
+  del día en que alguien abra el registro.
+- **La fotografía del display va dentro de la tabla**, en la celda de la
+  lectura, no en un anexo. Un anexo obliga a ir y volver para comprobar una
+  cifra.
+- **La procedencia de la lectura es una línea, no una columna**: solo aparece
+  cuando alguna la propuso el lector automático, y nombra cuáles. La decisión
+  de que eso conste sigue en pie; lo que cambió es el sitio.
+- **La justificación del método va en la nota de incertidumbre**, no en el
+  cuerpo: en el cuerpo ocupaba tres líneas y es donde explica de dónde salen
+  las contribuciones. En el cuerpo queda `metodoCorto()`, el nombre.
+- **No se imprime «Página 1 de 1».** El registro cabe en una hoja sin la nota
+  de incertidumbre, pero con ella o con muchos puntos no, y un recuento falso
+  es peor que ninguno.
+- **Los servidores que no responden no se nombran.** Al pie de la tabla 1 van
+  los que respondieron, con cómo se leyeron y su incertidumbre.
+
+**El registro se imprime en ventana propia** (`imprimeRegistro()`). Imprimir la
+página entera dependía de `@media print` y, en Chrome para Android, de dónde
+estuviera el desplazamiento: salía la parte visible en vez del registro. La
+ventana se arma con la misma estructura que espera `crono.css` —wrap › docBox ›
+doc— y con las mismas hojas de estilo de la página, marca de versión incluida.
+Si el navegador la bloquea, se imprime la página como antes.
+
+**Lo que solo hace falta para emitir va en «Emisión informe»**, plegado, al pie
+de la pantalla de verificar: localización, fecha, quién realiza y quién revisa
+con sus fechas, referencia del formato, logotipo, observaciones y las dos
+casillas de inclusión. Editor compartido (`uiEmision()`/`ataEmision()`) por el
+mismo motivo que el del criterio: con dos editores distintos se emitirían
+registros distintos del mismo ensayo. El orden de la pantalla sigue al del
+trabajo: primero se mide, después se emite.
+
 **La lectura del display se propone, no se adopta** (`leeDisplay()`, al final
 de `crono.js`). Tras la foto la aplicación lee los siete segmentos del recorte
 encuadrado y escribe la cifra en la casilla, pero el punto sigue sin lectura

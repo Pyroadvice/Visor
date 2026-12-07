@@ -240,14 +240,14 @@ setTimeout(async () => {
 
   console.log("\n== el registro declara la regla aplicada ==");
   const mdS = ev(`registroMd()`);
-  ok("simple · nombrada en el registro", /Regla de decisión aplicada:\*\* aceptación simple/.test(mdS), true);
-  ok("simple · dice que U se declara igualmente", /se declara igualmente/.test(mdS), true);
-  ok("simple · declara el margen conseguido", /Margen conseguido en el intervalo más largo/.test(mdS), true);
-  ok("simple · la tabla sigue trayendo U", /\| U \(k=2\) \|/.test(mdS), true);
+  ok("simple · nombrada en el registro", /Regla de decisión: aceptación simple/.test(mdS), true);
+  ok("simple · dice que la U no se descuenta", /no se descuenta al decidir/.test(mdS), true);
+  /* U ya no va por fila: va una vez, con el margen, en el criterio aplicado. */
+  ok("simple · declara U y el margen", /Incertidumbre expandida de la medida: ± [\d,]+ s \(k = 2\), que cabe/.test(mdS), true);
   ev(`D.regla="guarda";`);
   const mdG = ev(`registroMd()`);
   ok("guarda · nombrada en el registro", /banda de guarda/.test(mdG), true);
-  ok("guarda · explica la reduccion del intervalo", /se reduce en U/.test(mdG), true);
+  ok("guarda · explica el criterio", /\|error\| \+ U queda dentro/.test(mdG), true);
   ev(`D.regla="simple";`);
 
   console.log("\n== los intervalos definidos son de cada equipo ==");
@@ -307,12 +307,15 @@ setTimeout(async () => {
 
   console.log("\n== el registro recoge los tramos ==");
   const mdT = ev(`registroMd()`);
-  ok("tabla de tramos en el registro", /\| Tramo \| Rango de T \| Error máximo admisible \|/.test(mdT), true);
-  ok("los tres tramos listados", (mdT.match(/^\| [123] \| /gm) || []).length, 3);
-  ok("columna Tramo en resultados", /\| U \(k=2\) \| EMA \(s\) \| Tramo \| Veredicto \|/.test(mdT), true);
+  /* Los tramos van en una línea, con sus rangos, y el límite que se aplicó a
+     cada punto va en su propia columna: con eso el veredicto se rehace. */
+  ok("los tres tramos en el criterio del registro",
+     (mdT.match(/por debajo de |de 5 s a 30 s|desde /g) || []).length >= 3, true);
+  ok("el registro trae el error máximo de cada punto",
+     /\| Error máximo admisible \(s\) \| Resultado \|/.test(mdT), true);
   ok("sin placeholders rotos", /undefined|NaN/.test(mdT), false);
   const htmlT = ev(`registroHtml()`);
-  ok("html del registro con tabla de tramos", /Rango de T/.test(htmlT), true);
+  ok("html del registro con los tramos", /Error máximo admisible:/.test(htmlT), true);
   ok("html sin placeholders rotos", /undefined|NaN/.test(htmlT), false);
   ev(`D.emaModo="unico";`);
 
@@ -360,18 +363,28 @@ setTimeout(async () => {
 
   console.log("\n== el registro ==");
   ev(escena);
-  ev(`D.operador="N. Magán"; D.proc.ext.obs="Prueba sintetica";`);
+  ev(`D.operador="N. Magán"; D.proc.ext.obs="Prueba sintetica"; D.incU=true;`);
   const md = ev(`registroMd()`);
   const docHtml = ev(`registroHtml()`);
+  /* La nota de incertidumbre es opcional: sin marcarla, no sale. */
+  ev(`D.incU=false;`);
+  ok("sin marcar la casilla, el registro no trae la nota",
+     /Cálculo de la incertidumbre/.test(ev(`registroMd()`)), false);
+  ev(`D.incU=true;`);
   ok("declara el intervalo del presupuesto", /intervalo más largo comprobado, 300 s/.test(md), true);
   ok("explica que la referencia se cancela", /se cancela al/.test(md), true);
-  ok("trae la columna de ambito", /\| Ámbito \|/.test(md), true);
+  ok("nombra el ámbito de cada contribución", /\(por punto\)/.test(md), true);
   ok("incluye la marcha del oscilador", /Marcha del oscilador/.test(md), true);
   ok("no declara ya contribuciones «no sumadas»", /\*\*no\*\*/.test(md), false);
-  const uPres = /U del intervalo \(k = 2\) \| ([\d,]+)/.exec(md);
-  const uTabla = /\| 5 min \|[^\n]*?\| ± ([\d,]+) \|/.exec(md);
-  ok("la U del presupuesto cuadra con la del punto mas largo",
-     uPres ? uPres[1] : "?", uTabla ? uTabla[1] : "??");
+  /* La U que se declara en el criterio tiene que ser la de la nota: son la
+     misma cifra y un registro que las dé distintas no se sostiene. */
+  const num = t => parseFloat(String(t).replace(",", "."));
+  const filaU = /\n\| ([\d,]+(?: \| [\d,]+)+) \|\n/.exec(md);
+  const uNota = filaU ? num(filaU[1].split(" | ").pop()) : NaN;
+  const mCrit = /Incertidumbre expandida de la medida: ± ([\d,]+) s/.exec(md);
+  const uCrit = mCrit ? num(mCrit[1]) : NaN;
+  ok("la U del criterio y la de la nota son la misma cifra",
+     isFinite(uNota) && isFinite(uCrit) && Math.abs(uNota - uCrit) < 0.0006, true);
   ok("html del registro sin placeholders rotos", /undefined|NaN/.test(docHtml), false);
   ok("markdown sin placeholders rotos", /undefined|NaN/.test(md), false);
 
@@ -418,6 +431,13 @@ setTimeout(async () => {
         uRef:0.028,uFrame:0.005,viaFrame:"captureTime",fuente:"cloudflare.com"}));
     SYNC.off=0; SYNC.u=28; SYNC.fuente="cloudflare.com"; SYNC.via="segundo";
     SYNC.fuentes=[{n:"cloudflare.com",via:"segundo",ok:true,u:28,off:0,rtt:56,sondeos:23,err:null}];
+    /* También los datos de emisión: si una página emitiera con otros, los dos
+       registros del mismo ensayo saldrían distintos y nadie se enteraría. */
+    D.incU=true; D.incFotos=true; D.formatoRef="PR03.IV02.F01"; D.logo="";
+    D.operador="N. Magán";
+    D.proc.ext.local="CASETA 32B"; D.proc.ext.revisor="Responsable de Calidad";
+    D.proc.ext.fechaVer="2026-12-07"; D.proc.ext.fechaRev="2026-12-09";
+    D.proc.ext.bandas=["","< 0:20 min","5-6 min","10-11 min","15-16 min","20-21 min"];
   `;
   const wBas = carga("crono-basico.html");
   ok("la version basica carga y pinta sin excepcion", typeof wBas.eval("typeof pinta"), "string");
@@ -458,7 +478,7 @@ setTimeout(async () => {
   console.log("\n== que ofrece cada pantalla de la version basica ==");
   const hay = (v, id) => !!v.document.getElementById(id);
   wBas.eval(`vista="verificar"; D.tab="ext"; pinta();`);
-  for (const campo of ["fEq", "fMod", "fSer", "fRes", "fOp", "fObs", "bReg", "bPdf", "bNuevo"])
+  for (const campo of ["fEq", "fMod", "fSer", "fRes", "eOp", "eObs", "bReg", "bPdf", "bNuevo"])
     ok("verificar ofrece " + campo, hay(wBas, campo), true);
   for (const campo of ["fA", "fB", "fTur", "fPpm", "fInt", "mUni", "mTra", "tAdd",
                        "rSim", "rGua", "mCam", "mFoto", "mLap", "pAdd", "bServ", "bModo"])
@@ -601,8 +621,11 @@ setTimeout(async () => {
   w.eval(`D.proc.ext.puntos[1].cron=180.5; D.proc.ext.puntos[1].lectura="corregida";`);
   ok("corregir a mano queda marcado distinto", pt().lectura, "corregida");
   const mdL = w.eval(`registroMd()`);
-  ok("el registro trae la columna de lectura", /\| Lectura \|/.test(mdL), true);
-  ok("y dice que fue corregida", /propuesta, corregida/.test(mdL), true);
+  /* La procedencia de cada lectura ya no es una columna: va en una línea, y
+     solo cuando alguna la propuso la aplicación. Lo que no puede faltar es
+     que el registro diga cuáles no las escribió una persona de cero. */
+  ok("el registro dice de dónde salió la lectura", /Lectura asistida/.test(mdL), true);
+  ok("y nombra la que se corrigió", /corregida a mano/.test(mdL), true);
   ok("y advierte de que la lectura asistida esta en pruebas",
      /Lectura asistida, en pruebas/.test(w.eval(`registroHtml()`)), true);
   ok("la basica usa el mismo flujo", /uiLectura\(p\)/.test(
@@ -809,6 +832,112 @@ setTimeout(async () => {
   wBas.eval(`D.tab="ext"; vista="verificar"; pinta();`);
   ok("en el externo siguen las dos, que ahi se teclea entre medias",
      /<h2>Resultado<\/h2>/.test(wBas.document.getElementById("app").innerHTML), true);
+
+
+  console.log("\n== el registro nuevo ==");
+  w.eval(`
+    D.tab="ext"; D.metodoExt="camara"; SYNC.off=0; SYNC.u=28;
+    SYNC.fuente="time.akamai.com";
+    SYNC.fuentes=[{n:"time.akamai.com",via:"segundo",ok:true,u:28,sondeos:4,err:null},
+                  {n:"cloudflare.com",via:"segundo",ok:true,u:41,sondeos:4,err:null},
+                  {n:"timeapi.io",via:"directa",ok:false,u:null,err:"sin respuesta"}];
+    D.operador="Fernando"; D.formatoRef="PR03.IV02.F01"; D.incU=false; D.incFotos=true;
+    const pr=D.proc.ext;
+    pr.local="CASETA 32B"; pr.equipo="CRON-03"; pr.modelo="Casio HS-70W"; pr.serie="A1234";
+    pr.resol=0.01; pr.revisor="Responsable de Calidad";
+    pr.fechaVer="2026-12-07"; pr.fechaRev="2026-12-09"; pr.obs="Sin incidencias";
+    pr.bandas=["","< 0:20 min","5-6 min"];
+    pr.puntos=nuevosPuntos([10,300]);
+    const t0=Date.UTC(2026,11,7,8,29,52,362);
+    pr.puntos[0].utc=t0;        pr.puntos[0].cron=0;      pr.puntos[0].cronTxt="00:00:00,00";
+    pr.puntos[1].utc=t0+10000;  pr.puntos[1].cron=10.01;  pr.puntos[1].cronTxt="00:00:10,01";
+    pr.puntos[2].utc=t0+300000; pr.puntos[2].cron=300.02; pr.puntos[2].cronTxt="00:05:00,02";
+    IMGS[claveImg(pr.puntos[1])]="data:image/png;base64,FOTO1";
+    IMGS[claveImg(pr.puntos[2])]="data:image/png;base64,FOTO2";
+  `);
+  const reg = () => w.eval(`registroHtml()`);
+  let R1 = reg();
+  ok("la cabecera lleva la referencia del formato", /Referencia del formato: PR03\.IV02\.F01/.test(R1), true);
+  ok("la identificación trae la localización", /<th>Localización<\/th><td>CASETA 32B/.test(R1), true);
+  ok("y la fecha de verificación en castellano", /07\/12\/2026/.test(R1), true);
+  ok("el servidor adoptado, con su u", /time\.akamai\.com · u = ± 0,028 s/.test(R1), true);
+  /* El que no responde no se nombra: no aporta nada a quien audita. */
+  ok("los demás servidores consultados, al pie", /cloudflare\.com, por cambio de segundo/.test(R1), true);
+  ok("el que no respondió no aparece", /timeapi\.io/.test(R1), false);
+  /* Sin desfases anotados no hay dispersión que declarar, y desde luego no un
+     NaN con pinta de medida. */
+  ok("sin desfases anotados no se declara dispersión", /dispersión entre ellos/.test(R1), false);
+  ok("y no se cuela ningún NaN", /NaN/.test(R1), false);
+  w.eval(`SYNC.fuentes[0].off=-12; SYNC.fuentes[1].off=16;`);
+  ok("con desfases, la dispersión sale y es la mitad del recorrido",
+     /dispersión entre ellos fue de ± 0,014 s/.test(reg()), true);
+
+  console.log("\n== la lectura, como la enseña el display ==");
+  ok("la lectura va tal cual", /<div class="l1">00:05:00,02<\/div>/.test(R1), true);
+  ok("con los segundos debajo", /<div class="l2">\(300,020 s\)<\/div>/.test(R1), true);
+  ok("las horas van sin fecha", /2026-12-07T/.test(R1), false);
+  ok("y con milésimas", /08:29:52,362/.test(R1), true);
+  ok("los rótulos son los escritos", /<td>&lt; 0:20 min<\/td>|<td>< 0:20 min<\/td>/.test(R1), true);
+  ok("el porcentaje de desviación sale", /\+0,100 %/.test(R1), true);
+  ok("la fotografía va dentro de la tabla", /<td class="lec"><img src="data:image\/png;base64,FOTO2"/.test(R1), true);
+  w.eval(`D.incFotos=false;`);
+  ok("sin marcar la casilla, no hay fotografías", /base64,FOTO2/.test(reg()), false);
+  w.eval(`D.incFotos=true;`);
+
+  console.log("\n== firmas y nota de incertidumbre ==");
+  R1 = reg();
+  ok("quien realiza, con su fecha", /Realizado por<\/div><div class="qui">Fernando<\/div>\s*<div class="fec">Fecha: 07\/12\/2026/.test(R1), true);
+  ok("quien revisa, con la suya", /Responsable de Calidad<\/div>\s*<div class="fec">Fecha: 09\/12\/2026/.test(R1), true);
+  w.eval(`D.proc.ext.revisor="";`);
+  ok("sin revisor, la casilla sale en blanco para firmar",
+     /Revisado y aprobado por<\/div><div class="qui"><\/div>\s*<div class="fec">Fecha:<\/div>/.test(reg()), true);
+  w.eval(`D.proc.ext.revisor="Responsable de Calidad";`);
+  ok("sin marcar la casilla no hay nota de incertidumbre", /Nota · Cálculo de la incertidumbre/.test(reg()), false);
+  w.eval(`D.incU=true;`);
+  const RU = reg();
+  ok("marcada, la nota aparece", /Nota · Cálculo de la incertidumbre/.test(RU), true);
+  ok("en una sola fila de valores", (RU.match(/<table class="inc">/g)||[]).length, 1);
+  ok("y explica por qué la referencia se cancela en el externo", /se cancela al restar/.test(RU), true);
+  w.eval(`D.incU=false;`);
+
+  console.log("\n== la fecha de verificación sale del propio ensayo ==");
+  ok("por omisión, la del tiempo inicial",
+     w.eval(`D.proc.ext.fechaVer=""; fechaVerDe(D.proc.ext)`), "2026-12-07");
+  w.eval(`D.proc.ext.fechaVer="2026-11-30";`);
+  ok("y si se escribe, manda la escrita", /30\/11\/2026/.test(reg()), true);
+  w.eval(`D.proc.ext.fechaVer="2026-12-07";`);
+
+  console.log("\n== «Emisión informe», plegado y en las dos páginas ==");
+  for (const [nom, v] of [["completa", w], ["básica", wBas]]) {
+    v.eval(`D.tab="ext"; ${v===wBas?'vista="verificar";':""} pinta();`);
+    const det = v.document.getElementById("dEmi");
+    ok(nom + " · tiene el bloque", !!det, true);
+    ok(nom + " · cerrado de salida", det && det.hasAttribute("open"), false);
+    for (const id of ["eLoc","eFec","eOp","eRev","eFecR","eRef","eLogo","eObs","eU"])
+      ok(nom + " · ofrece " + id, !!v.document.getElementById(id), true);
+    ok(nom + " · y la casilla de fotos en el externo", !!v.document.getElementById("eFotos"), true);
+  }
+  wBas.eval(`D.tab="disp"; pinta();`);
+  ok("en «este móvil» no se ofrece la casilla de fotos",
+     !!wBas.document.getElementById("eFotos"), false);
+  wBas.eval(`D.tab="ext"; pinta();`);
+
+  console.log("\n== imprimir en ventana propia ==");
+  /* En jsdom window.open no abre nada: se comprueba que no estalla y que cae
+     al camino de respaldo, que es el que había antes. */
+  w.eval(`window.open=()=>null;`);
+  ok("sin ventana, se imprime la página y no se rompe", w.eval(`imprimeRegistro()`), false);
+  ok("y deja el registro pintado en la página",
+     /REGISTRO DE VERIFICACIÓN/.test(w.document.getElementById("doc").innerHTML), true);
+  w.eval(`
+    window.__doc="";
+    window.open=()=>({document:{write:t=>{window.__doc+=t;},close:()=>{}},focus:()=>{},print:()=>{}});
+  `);
+  ok("con ventana, devuelve que la ha abierto", w.eval(`imprimeRegistro()`), true);
+  const vent = w.eval(`window.__doc`);
+  ok("la ventana lleva solo el documento", /<div class="wrap"><div id="docBox"><div id="doc">/.test(vent), true);
+  ok("con las mismas hojas de estilo de la página", /<link rel="stylesheet"/.test(vent), true);
+  ok("y el registro dentro", /REGISTRO DE VERIFICACIÓN DE CRONÓMETRO/.test(vent), true);
 
   console.log(`\n${"=".repeat(58)}`);
   console.log(`${pruebas - fallos} de ${pruebas} comprobaciones correctas` + (fallos ? `  ·  ${fallos} FALLOS` : "  ·  sin fallos"));

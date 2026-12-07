@@ -100,15 +100,39 @@ a{color:var(--acc)}
 @media screen{#doc{overflow-x:auto}}
 #doc h3{font-size:15px;margin:0 0 2px}
 #doc h4{font-size:11px;letter-spacing:.07em;text-transform:uppercase;color:#555;
-  margin:15px 0 5px;border-bottom:1px solid #ccc;padding-bottom:3px}
+  margin:9px 0 4px;border-bottom:1px solid #ccc;padding-bottom:2px}
 #doc table{width:100%;border-collapse:collapse;font-size:11px;margin:5px 0}
-#doc th,#doc td{border:1px solid #bbb;padding:4px 5px;text-align:left;color:#111}
+#doc th,#doc td{border:1px solid #bbb;padding:3px 5px;text-align:left;color:#111}
 #doc th{background:#eee;font-weight:600;font-size:10px}
 #doc td.n,#doc th.n{text-align:right;font-family:ui-monospace,monospace}
 #doc .meta{color:#555;font-size:10.5px}
 #doc .vg{border:1.5px solid #111;padding:7px 9px;margin:9px 0;font-weight:700;font-size:12.5px;text-align:center}
 #doc ol{margin:5px 0;padding-left:19px}
 #doc li{margin:3px 0}
+#doc p{margin:3px 0}
+#doc .cab{display:flex;align-items:center;gap:12px;margin-bottom:3px}
+#doc .cab .logo{flex:0 0 auto}
+#doc .cab .logo img{max-width:92px;max-height:40px;display:block}
+#doc .cab h3{flex:1 1 auto;font-size:13.5px;margin:0}
+#doc .cab .ref{flex:0 0 auto;text-align:right;color:#555;font-size:10px;line-height:1.35}
+#doc td.res{font-weight:700;font-size:12px}
+#doc table.reg td.lec{text-align:center}
+#doc table.reg td.lec img{display:block;margin:0 auto 1px;max-width:100%;max-height:21px}
+#doc table.reg td.lec .l1{font-family:ui-monospace,monospace}
+#doc table.reg td.lec .l2{font-family:ui-monospace,monospace;font-size:9px;color:#666}
+#doc table.reg td.v{text-align:center;font-weight:700}
+#doc table.chk td{font-size:10.5px}
+#doc table.fir{margin-top:11px}
+#doc table.fir td{width:50%;vertical-align:top;padding:6px 7px 4px}
+#doc table.fir .rot{color:#666;font-size:9.5px}
+#doc table.fir .qui{font-weight:700;font-size:11.5px;margin-top:1px;min-height:13px}
+#doc table.fir .fec{font-size:10.5px;margin-top:2px}
+#doc table.fir .fir2{color:#666;font-size:9.5px;margin-top:26px}
+#doc .nota{border-top:1px solid #888;margin-top:14px;padding-top:6px}
+#doc .nota h5{font-size:11px;margin:0 0 3px}
+#doc table.inc th{font-size:9px;text-align:center;line-height:1.25}
+#doc table.inc th span{display:block;font-weight:400;color:#666;font-size:8.5px}
+#doc table.inc td{text-align:center;font-family:ui-monospace,monospace}
 #doc .firma{margin-top:22px;display:flex;gap:26px}
 #doc .firma div{flex:1;border-top:1px solid #777;padding-top:4px;font-size:10px;color:#555}
 @media print{

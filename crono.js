@@ -39,7 +39,9 @@ const nuevosPuntos=lista=>[0].concat(lista&&lista.length?lista:NOM_DEF)
   .map(n=>({id:uid(),nom:n,utc:null,cron:null}));
 const nuevoProc=(resol,lista)=>({equipo:"",modelo:"",serie:"",resol:resol,
   nomDef:(lista&&lista.length?lista:NOM_DEF).slice(),
-  puntos:nuevosPuntos(lista), func:{bateria:false,display:false,pulsadores:false,cero:false}, obs:""});
+  puntos:nuevosPuntos(lista), func:{bateria:false,display:false,pulsadores:false,cero:false}, obs:"",
+  /* Datos que solo hacen falta para emitir el registro, no para medir. */
+  local:"", fechaVer:"", revisor:"", fechaRev:"", bandas:[]});
 /* «10 s», «3 min», «1 h» o un número suelto, que se entiende en segundos. */
 function segDe(txt){
   const m=/^\s*([\d]+(?:[.,][\d]+)?)\s*(s|seg|segs|segundos?|m|min|mins|minutos?|h|hora|horas)?\s*$/i
@@ -61,6 +63,7 @@ const D = Object.assign({
   metodoExt:"camara", uUtcFoto:0.005, uDesfase:0.040,
   oscPpm:20, nomDef:NOM_DEF.slice(), regla:"simple",
   operador:"",
+  formatoRef:"", logo:"", incFotos:true, incU:false,
   proc:{disp:nuevoProc(0.001,NOM_DEF), ext:nuevoProc(0.01,NOM_DEF)}
 }, guardado);
 uidN = D.uidN || uidN;
@@ -78,7 +81,15 @@ for(const k of ["disp","ext"]){
      rango de uso. Si vienen de la versión anterior, se heredan los globales. */
   if(!Array.isArray(D.proc[k].nomDef)||!D.proc[k].nomDef.length)
     D.proc[k].nomDef=(Array.isArray(D.nomDef)&&D.nomDef.length?D.nomDef:NOM_DEF).slice();
+  /* Datos de emisión que no traían las versiones anteriores. */
+  for(const [c,v] of [["local",""],["fechaVer",""],["revisor",""],["fechaRev",""]])
+    if(typeof D.proc[k][c]!=="string") D.proc[k][c]=v;
+  if(!Array.isArray(D.proc[k].bandas)) D.proc[k].bandas=[];
 }
+if(typeof D.formatoRef!=="string") D.formatoRef="";
+if(typeof D.logo!=="string") D.logo="";
+D.incFotos = D.incFotos!==false;
+D.incU = D.incU===true;
 const P = () => D.proc[D.tab];
 const guarda=()=>{ try{ D.uidN=uidN; localStorage.setItem("cron.d",JSON.stringify(D)); }catch(e){} };
 
@@ -215,7 +226,9 @@ async function sincroniza(){
   pinta();
 }
 const dispersion=()=>{
-  const o=(SYNC.fuentes||[]).filter(d=>d.ok&&d.off!==null).map(d=>d.off);
+  /* Finito, no «distinto de null»: una fuente sin desfase anotado daba NaN,
+     y ese NaN acababa impreso en el registro como si fuera una cifra. */
+  const o=(SYNC.fuentes||[]).filter(d=>d.ok&&isFinite(d.off)).map(d=>+d.off);
   return o.length>1 ? (Math.max(...o)-Math.min(...o))/2 : null;
 };
 
@@ -541,8 +554,19 @@ function ataCriterio(){
     ordenaTramos(); guarda(); pinta();}));
 }
 const uiIntervalos = () => `<div class="row"><label>Intervalos definidos</label>
-  <input type="text" id="fInt" value="${esc(txtIntervalos())}" placeholder="10 s, 3 min, 5 min"></div>`;
+  <input type="text" id="fInt" value="${esc(txtIntervalos())}" placeholder="10 s, 3 min, 5 min"></div>
+  <div class="row"><label>Rótulos del registro</label>
+  <input type="text" id="fBan" value="${esc(txtBandas(P()))}"
+    placeholder="opcional: &lt; 0:20 min, 5-6 min, 10-11 min"></div>
+  <div class="note" style="margin:2px 0 0">Los rótulos son lo que se imprime en la columna del intervalo: sirven
+  para escribir bandas, como se planifican sobre el papel. Vacío, sale el intervalo nominal.</div>`;
 function ataIntervalos(){
+  const fb=$("#fBan");
+  if(fb) fb.addEventListener("change",()=>{
+    const pr=P(), lista=String(fb.value||"").split(/[,;]+/).map(t=>t.trim());
+    /* El índice 0 es el tiempo inicial, que no se rotula. */
+    pr.bandas=[""].concat(pr.puntos.slice(1).map((q,i)=>lista[i]||""));
+    guarda(); pinta();});
   const b=$("#bInt"); if(!b) return;
   b.addEventListener("click",()=>{
     const pr=P();
@@ -702,6 +726,15 @@ function lupa(id){
 }
 
 /* -------------------------------------------------------------- el registro */
+/* El nombre de la sistemática, para el cuerpo del registro. La justificación
+   entera —metodoTxt()— va en la nota de incertidumbre, que es donde explica
+   de dónde salen las contribuciones; en el cuerpo ocupaba tres líneas. */
+function metodoCorto(){
+  if(D.tab==="disp") return "base de tiempos del propio dispositivo";
+  if(D.metodoExt==="camara") return "fotografía del display tomada por la aplicación";
+  if(D.metodoExt==="foto") return "fotografía externa con el reloj UTC en la misma imagen";
+  return "doble pulsación";
+}
 function metodoTxt(){
   if(D.tab==="disp") return "Verificación de la base de tiempos del propio dispositivo. El cronómetro integrado de "+
     "la aplicación corre sobre el oscilador del aparato, el mismo del que cuelga su reloj de sistema. Cada muestra "+
@@ -734,221 +767,241 @@ function datosRegistro(){
           fecha:isoUtc(utcAhora()??Date.now()), ptRef, dTref,
           comps:pres.filas, uPt:pres.uPt, uInt:pres.uInt};
 }
-function registroHtml(){
-  const {pr,R,hechos,o,g,fecha,comps,uPt,uInt,dTref}=datosRegistro();
-  const si=b=>b?"sí":"NO";
-  const F=(SYNC.fuentes||[]);
-  const disp=dispersion();
-  const vias=[...new Set(hechos.map(x=>x.viaFrame).filter(Boolean))];
-  return `
-  <h3>Registro de verificación de cronómetro</h3>
-  <div class="meta">Pyroadvice T.S — verificación interna de equipo de medida · generado ${esc(fecha)}</div>
-
-  <h4>Equipo verificado</h4>
-  <table>
-    <tr><th>Código / identificación</th><td>${esc(pr.equipo||"—")}</td>
-        <th>Marca y modelo</th><td>${esc(pr.modelo||"—")}</td></tr>
-    <tr><th>Número de serie</th><td>${esc(pr.serie||"—")}</td>
-        <th>Resolución del display</th><td class="n">${fmt(pr.resol,3)} s</td></tr>
-    <tr><th>Operador</th><td>${esc(D.operador||"—")}</td>
-        <th>Fecha y hora UTC</th><td class="n">${esc(fecha)}</td></tr>
-  </table>
-
-  <h4>Método</h4>
-  <p style="margin:4px 0">${esc(metodoTxt())}</p>
-  ${vias.length?`<p class="meta" style="margin:4px 0">Marca temporal del fotograma empleada:
-    ${vias.map(v=>esc(v+" ("+VIA_TXT[v]+")")).join("; ")}.
-    ${vias.some(v=>v!=="captureTime")?"<b>Alguna muestra no usó captureTime: en ese caso el instante anotado está "+
-      "posterior a la captura real por el retardo de la tubería de vídeo, que es un sesgo no acotado por la "+
-      "incertidumbre declarada.</b>":""}</p>`:""}
-  ${hechos.some(x=>x.lectura==="aceptada"||x.lectura==="corregida")?`<p class="meta" style="margin:4px 0">
-    <b>Lectura asistida, en pruebas.</b> La aplicación propone la lectura del display leyendo los segmentos del
-    recorte encuadrado en la foto. La propuesta no se adopta: cada punto indica en la tabla de resultados si el
-    operador la aceptó tras compararla con la imagen o si escribió la suya. La función no se ha contrastado todavía
-    contra fotografías de cronómetros reales.</p>`:""}
-  <p style="margin:4px 0">Todos los puntos se comparan contra un tiempo inicial común.
-  ${D.tab==="disp"
-    ? "Cada muestra lleva su propia sincronización, con desfases medidos independientes, por lo que la "+
-      "incertidumbre de la referencia entra dos veces en el intervalo y constituye la contribución dominante."
-    : "Las capturas se fechan todas con el mismo desfase medido, de modo que éste se cancela al restar y no "+
-      "contribuye a la incertidumbre del intervalo: a la referencia solo se le exige estabilidad durante el "+
-      "ensayo, no exactitud. Lo que sí contribuye, y figura en el presupuesto, es la marcha del oscilador del "+
-      "propio dispositivo durante el ensayo, que actúa aquí como patrón de trabajo."}</p>
-
-  <h4>Referencia horaria</h4>
-  <table>
-    <tr><th>Servidor</th><th>Método de lectura</th><th>Estado</th><th class="n">u</th><th>Adoptado</th></tr>
-    ${F.length?F.map(d=>`<tr><td>${esc(d.n)}</td>
-      <td>${d.via==="segundo"?"cambio de segundo":"lectura directa"}</td>
-      <td>${d.ok?d.sondeos+" sondeos":"sin respuesta: "+esc(d.err||"—")}</td>
-      <td class="n">${d.u===null?"—":"± "+fmt(d.u,0)+" ms"}</td>
-      <td>${d.n===SYNC.fuente?"sí":"no"}</td></tr>`).join("")
-      :`<tr><td colspan="5">Sin sincronización registrada.</td></tr>`}
-  </table>
-  <p class="meta" style="margin:4px 0">Se consultan todas y se adopta la de menor incertidumbre.
-  ${disp!==null?"Dispersión entre servidores: ± "+fmt(disp,0)+" ms, que acota el acuerdo entre fuentes independientes.":""}
-  La hora legal española es la escala UTC(ROA) del Real Instituto y Observatorio de la Armada, difundida por NTP y
-  NTS; un navegador no puede emplear esos protocolos, por lo que esta verificación no se apoya en ella.</p>
-
-  <h4>Criterio de aceptación</h4>
-  ${D.emaModo==="tramos"
-    ? `<p style="margin:4px 0">Error máximo admisible (EMA) definido por tramos del intervalo comprobado T:</p>
-       <table><tr><th>Tramo</th><th>Rango de T</th><th>Error máximo admisible</th></tr>
-       ${tramos().map((t,i)=>`<tr><td>${i+1}</td><td>${esc(rangoTxt(i))}</td>
-         <td>${esc(tramoTxt(t))}</td></tr>`).join("")}</table>`
-    : `<p style="margin:4px 0">Error máximo admisible (EMA) = ${esc(emaTxt())}, con T el intervalo comprobado.</p>`}
-  <p style="margin:4px 0">Margen mínimo exigido entre tolerancia e incertidumbre (TUR): ${fmt(D.tur,0)}:1.
-  <b>Criterio interno, no requisito normativo.</b></p>
-  <p style="margin:4px 0"><b>Regla de decisión aplicada:</b> ${D.regla==="simple"
-    ? "aceptación simple. El límite de aceptación coincide con el de tolerancia y la incertidumbre de medida no se "+
-      "descuenta al decidir. La incertidumbre expandida U se declara igualmente en la tabla de resultados, junto con "+
-      "el margen frente a la tolerancia, porque es lo que justifica que la regla sea aplicable."
-    : "binaria con banda de guarda. El intervalo de aceptación se reduce en U: un punto se declara apto solo si "+
-      "|error| + U queda dentro del error máximo admisible, y no concluyente si el intervalo ±U cruza el límite."}
-  Margen conseguido en el intervalo más largo comprobado: ${fmt(mpeDe(dTref)/(2*uInt),1)}:1.</p>
-
-  <h4>Presupuesto de incertidumbre</h4>
-  <p class="meta" style="margin:4px 0">Declarado en el intervalo más largo comprobado, ${fmt(dTref,0)} s, que es el
-  caso más desfavorable. Las contribuciones por punto entran dos veces, una por el tiempo inicial y otra por el
-  punto comparado.</p>
-  <table>
-    <tr><th>Contribución</th><th class="n">u (s)</th><th>Ámbito</th></tr>
-    ${comps.map(c=>`<tr><td>${esc(c.t)}</td><td class="n">${fmt(c.u,4)}</td>
-      <td>${c.amb==="punto"?"por punto":"del intervalo"}</td></tr>`).join("")}
-    <tr><th>u por punto</th><td class="n">${fmt(uPt,4)}</td><td></td></tr>
-    <tr><th>u del intervalo</th><td class="n">${fmt(uInt,4)}</td><td></td></tr>
-    <tr><th>U del intervalo (k = 2)</th><td class="n">${fmt(2*uInt,4)}</td><td></td></tr>
-  </table>
-
-  <h4>Resultados</h4>
-  ${R?`<p style="margin:4px 0">Tiempo inicial: UTC ${esc(isoUtc(o.utc))}, cronómetro ${fmt(o.cron,3)} s.</p>
-  <table>
-    <tr><th>Intervalo</th><th class="n">Referencia ΔT (s)</th><th class="n">Cronómetro ΔS (s)</th>
-        <th class="n">Error (s)</th><th class="n">U (k=2)</th><th class="n">EMA (s)</th>
-        ${D.emaModo==="tramos"?"<th>Tramo</th>":""}<th>Veredicto</th><th>Lectura</th><th>Muestra</th></tr>
-    ${hechos.map(x=>`<tr>
-      <td>${esc(nomTxt(x.nom))}</td><td class="n">${fmt(x.dT,3)}</td><td class="n">${fmt(x.dS,3)}</td>
-      <td class="n">${x.e>=0?"+":""}${fmt(x.e,3)}</td><td class="n">± ${fmt(x.U,4)}</td>
-      <td class="n">± ${fmt(x.mpe,3)}</td>
-      ${D.emaModo==="tramos"?`<td>${x.iT+1}</td>`:""}
-      <td>${x.dudoso?"NO CONCLUYENTE":(x.apto?"APTO":"NO APTO")}</td>
-      <td>${x.lectura==="aceptada"?"propuesta, aceptada":x.lectura==="corregida"?"propuesta, corregida":"tecleada"}</td>
-      <td>${x.foto?"muestra-"+esc(x.id)+".jpg":"—"}</td></tr>`).join("")}
-  </table>
-  ${g?`<div class="vg">Veredicto global: ${g.v} — ${g.nAp} de ${g.n} puntos dentro del criterio${
-      g.nNo?", "+g.nNo+" fuera":""}${g.nDu?", "+g.nDu+" no concluyentes":""}</div>`:""}`
-  :`<p style="margin:4px 0">Sin datos suficientes.</p>`}
-
-  <h4>Comprobación funcional</h4>
-  <table>
-    <tr><th>Comprobación</th><th>Resultado</th></tr>
-    <tr><td>Batería con carga suficiente</td><td>${si(pr.func.bateria)}</td></tr>
-    <tr><td>Segmentos del display legibles</td><td>${si(pr.func.display)}</td></tr>
-    <tr><td>Arranque, parada, vuelta y puesta a cero responden</td><td>${si(pr.func.pulsadores)}</td></tr>
-    <tr><td>Puesta a cero correcta y conteo continuo</td><td>${si(pr.func.cero)}</td></tr>
-  </table>
-
-  <h4>Observaciones</h4>
-  <p style="margin:4px 0">${esc(pr.obs||"—")}</p>
-
-  <h4>Alcance y limitaciones</h4>
-  <ol>
-    <li>Verificación interna. <b>No es un certificado de calibración trazable al patrón nacional</b>, que solo puede
-    emitir un laboratorio acreditado.</li>
-    <li>Los puntos comprobados cubren el rango habitual de uso. <b>El resultado no se extrapola fuera de ese
-    rango</b>: no acredita la marcha del oscilador en periodos largos, que exigiría un ensayo de varias horas.</li>
-    <li>En intervalos de segundos o minutos la deriva del oscilador es despreciable frente a la resolución del
-    display: lo que se acredita es el comportamiento del instrumento tal como se usa.</li>
-    <li>En medidas con arranque y parada manuales la contribución dominante es el tiempo de reacción del operador,
-    del orden de 0,2 s, muy superior al error aquí verificado. Esa contribución pertenece al presupuesto de la
-    medida, no al del instrumento.</li>
-    ${D.tab==="ext"?`<li>Las imágenes citadas en la tabla de resultados acompañan a este registro como muestra de
-    cada lectura.</li>`:""}
-  </ol>
-
-  <div class="firma">
-    <div>Realizado por — ${esc(D.operador||"")}</div>
-    <div>Fecha y firma</div>
-  </div>`;
+/* La lectura tal como la enseña el display: la que escribió el operador si la
+   escribió, y si la tomó la página, compuesta con la resolución del equipo. */
+function hmsCron(seg,resol){
+  const s=Math.max(0,+seg||0), r=+resol||0.001;
+  const dec = r>=1?0 : r>=0.1?1 : r>=0.01?2 : 3;
+  const h=Math.floor(s/3600), m=Math.floor((s%3600)/60), q=s-h*3600-m*60;
+  return String(h).padStart(2,"0")+":"+String(m).padStart(2,"0")+":"+(q<10?"0":"")+fmt(q,dec);
 }
+const lecturaTxt=(p,resol)=> (p.cronTxt&&String(p.cronTxt).trim()) ? String(p.cronTxt).trim()
+  : (p.cron===null||p.cron===undefined) ? "—" : hmsCron(p.cron,resol);
+/* Solo la hora, sin fecha: la fecha va una vez en la cabecera. */
+const horaUtc = ms => ms===null||ms===undefined ? "—" : hms(ms,",").h;
+const pctDe = x => (x.dT>0) ? (x.e>=0?"+":"")+fmt(x.e/x.dT*100,3)+" %" : "—";
+
+/* Los servidores que respondieron, con cómo se leyeron y su incertidumbre. El
+   que no responde no aparece: no aporta nada a quien audita el registro. */
+function servidoresTxt(){
+  const F=(SYNC.fuentes||[]).filter(d=>d.ok&&d.u!==null&&d.u!==undefined);
+  if(!F.length) return "sin sincronización registrada";
+  return F.map(d=>d.n+", por "+(d.via==="segundo"?"cambio de segundo":"lectura directa")+
+    ", u = ± "+fmt(d.u/1000,3)+" s"+(d.n===SYNC.fuente?" (adoptado)":"")).join("; ");
+}
+
+function registroHtml(){
+  const {pr,R,hechos,o,g,comps,uPt,uInt,dTref}=datosRegistro();
+  const conFoto = D.tab==="ext" && D.incFotos;
+  const fv=fechaVerDe(pr), fr=pr.fechaRev||fv;
+  const porId={}; (R||[]).forEach(x=>{porId[x.id]=x;});
+  const disp=dispersion();
+  const adoptado = SYNC.fuente ? SYNC.fuente+" · u = ± "+fmt((SYNC.u??0)/1000,3)+" s" : "—";
+  const FUNC=[["bateria","Batería con carga suficiente"],["display","Display legible"],
+              ["pulsadores","Pulsadores responden"],["cero","Puesta a cero y conteo continuo"]];
+  const cel = p => {
+    const im = conFoto ? IMGS[claveImg(p)] : null;
+    const t  = lecturaTxt(p,pr.resol);
+    const sg = (p.cron===null||p.cron===undefined) ? null : fmt(p.cron,3);
+    return `<td class="lec">${im?`<img src="${im}" alt="muestra">`:""}
+      <div class="l1">${esc(t)}</div>${sg?`<div class="l2">(${sg} s)</div>`:""}</td>`;
+  };
+  const filas = pr.puntos.map((p,i)=>{
+    const x=porId[p.id];
+    const vac = !x || x.vacio || x.origen;
+    return `<tr>
+      <td>${esc(bandaDe(pr,i))}</td>
+      <td class="n">${esc(horaUtc(p.utc))}</td>
+      <td class="n">${x&&!x.origen&&!x.vacio?fmt(x.dT,3):"—"}</td>
+      ${cel(p)}
+      <td class="n">${vac?"—":(x.e>=0?"+":"")+fmt(x.e,3)}</td>
+      <td class="n">${vac?"—":esc(pctDe(x))}</td>
+      <td class="n">${vac?"—":"± "+fmt(x.mpe,3)}</td>
+      <td class="v">${vac?(x&&x.origen?"—":"—"):(x.dudoso?"NO CONCL.":(x.apto?"APTO":"NO APTO"))}</td></tr>`;
+  }).join("");
+
+  return `
+  <div class="cab">
+    <div class="logo">${D.logo?`<img src="${D.logo}" alt="logotipo">`:""}</div>
+    <h3>REGISTRO DE VERIFICACIÓN DE CRONÓMETRO</h3>
+    <div class="ref">${D.formatoRef?"Referencia del formato: "+esc(D.formatoRef):""}</div>
+  </div>
+
+  <h4>1 · Identificación</h4>
+  <table>
+    <tr><th>Localización</th><td>${esc(pr.local||"—")}</td>
+        <th>Código del equipo</th><td>${esc(pr.equipo||"—")}</td></tr>
+    <tr><th>Marca y modelo</th><td>${esc(pr.modelo||"—")}</td>
+        <th>Número de serie</th><td>${esc(pr.serie||"—")}</td></tr>
+    <tr><th>Resolución del display</th><td>${fmt(pr.resol,3)} s</td>
+        <th>Fecha de verificación</th><td>${esc(fechaEs(fv))}</td></tr>
+    <tr><th>Operario</th><td>${esc(D.operador||"—")}</td>
+        <th>Servidor de tiempo</th><td>${esc(adoptado)}</td></tr>
+    <tr><th>RESULTADO DE LA VERIFICACIÓN</th><td colspan="3" class="res">${
+      g ? (g.v==="APTO"?"&#9746; APTO &nbsp;&nbsp;&nbsp; &#9744; NO APTO"
+                       :"&#9744; APTO &nbsp;&nbsp;&nbsp; &#9746; "+esc(g.v))
+        : "&#9744; APTO &nbsp;&nbsp;&nbsp; &#9744; NO APTO &nbsp;&nbsp; <span class='meta'>sin datos suficientes</span>"
+      }</td></tr>
+  </table>
+  <p class="meta">Servidores consultados: ${esc(servidoresTxt())}. Se consultan todos y se adopta el de menor
+  incertidumbre${disp!==null?"; la dispersión entre ellos fue de ± "+fmt(disp/1000,3)+" s":""}.</p>
+
+  <h4>2 · Registros y cálculos de la verificación</h4>
+  <p class="meta">Las horas se expresan en UTC. El intervalo del cronómetro es la lectura menos la lectura
+  inicial. Sistemática: ${esc(metodoCorto())}.${conFoto?" Cada lectura va acompañada de la fotografía del display de la que se tomó.":""}</p>
+  <table class="reg">
+    <tr><th>Rango del intervalo</th><th>Hora UTC</th><th>Intervalo de referencia (s)</th>
+        <th>Lectura del cronómetro</th><th>Desviación medida (s)</th><th>% de desviación</th>
+        <th>Error máximo admisible (s)</th><th>Resultado</th></tr>
+    ${filas}
+  </table>
+  ${(()=>{const a=hechos.filter(x=>x.lectura==="aceptada"||x.lectura==="corregida");
+    return a.length?`<p class="meta"><b>Lectura asistida, en pruebas.</b> La aplicación propone la lectura
+    leyendo el display en la foto; la propuesta no se adopta hasta que el operario la confirma. En este registro:
+    ${esc(a.map(x=>nomTxt(x.nom)+" ("+(x.lectura==="aceptada"?"aceptada":"corregida a mano")+")").join(", "))}.
+    El resto se tecleó. La función no se ha contrastado todavía contra fotografías de cronómetros reales.</p>`:"";})()}
+
+  <h4>3 · Criterio aplicado</h4>
+  <p>Error máximo admisible: ${esc(emaTxt())}, con T el intervalo comprobado.</p>
+  <p>Regla de decisión: ${D.regla==="simple"
+    ? "aceptación simple. El límite de aceptación coincide con el de tolerancia y la incertidumbre de medida no "+
+      "se descuenta al decidir."
+    : "binaria con banda de guarda. Un punto se declara apto solo si |error| + U queda dentro del error máximo "+
+      "admisible, y no concluyente si el intervalo ±U cruza el límite."}
+  Incertidumbre expandida de la medida: ± ${fmt(2*uInt,3)} s (k = 2), que cabe ${fmt(mpeDe(dTref)/(2*uInt),1)}
+  veces dentro del error máximo admisible del intervalo más largo comprobado.</p>
+  <p><b>Verificación interna. No es un certificado de calibración trazable al patrón nacional, que solo puede
+  emitir un laboratorio acreditado.</b></p>
+
+  <h4>4 · Verificación de estado</h4>
+  <table class="chk"><tr>${FUNC.map(([k,t])=>
+    `<td>${pr.func[k]?"&#9746;":"&#9744;"} ${t}</td>`).join("")}</tr></table>
+
+  <h4>5 · Observaciones</h4>
+  <table><tr><td>${esc(pr.obs||"—")}</td></tr></table>
+
+  <table class="fir"><tr>
+    <td><div class="rot">Realizado por</div><div class="qui">${esc(D.operador||"")}</div>
+        <div class="fec">Fecha: ${esc(fechaEs(fv))}</div><div class="fir2">Firma:</div></td>
+    <td><div class="rot">Revisado y aprobado por</div><div class="qui">${esc(pr.revisor||"")}</div>
+        <div class="fec">${pr.revisor?"Fecha: "+esc(fechaEs(fr)):"Fecha:"}</div><div class="fir2">Firma:</div></td>
+  </tr></table>
+
+  ${D.incU?`
+  <div class="nota">
+    <h5>Nota · Cálculo de la incertidumbre</h5>
+    <p class="meta">Lo que en metrología se denomina presupuesto de incertidumbre. Se declara en el intervalo más
+    largo comprobado, ${fmt(dTref,0)} s, que es el caso más desfavorable. Las contribuciones por punto entran dos
+    veces: una por el tiempo inicial y otra por el punto comparado. Valores en segundos.</p>
+    <p class="meta">${esc(metodoTxt())}</p>
+    <p class="meta">${D.tab==="disp"
+      ? "Cada muestra lleva su propia sincronización, con desfases medidos independientes, por lo que la "+
+        "incertidumbre de la referencia entra dos veces en el intervalo y constituye la contribución dominante."
+      : "Las capturas se fechan todas con el mismo desfase medido, de modo que éste se cancela al restar y no "+
+        "contribuye a la incertidumbre del intervalo: a la referencia solo se le exige estabilidad durante el "+
+        "ensayo, no exactitud. Lo que sí contribuye es la marcha del oscilador del propio dispositivo durante "+
+        "el ensayo, que actúa aquí como patrón de trabajo."}</p>
+    <table class="inc">
+      <tr>${comps.map(c=>`<th>${esc(c.t)}<span>${c.amb==="punto"?"por punto":"del intervalo"}</span></th>`).join("")}
+        <th>u por punto<span></span></th><th>u del intervalo<span></span></th>
+        <th>U del intervalo<span>k = 2</span></th></tr>
+      <tr>${comps.map(c=>`<td class="n">${fmt(c.u,4)}</td>`).join("")}
+        <td class="n"><b>${fmt(uPt,4)}</b></td><td class="n"><b>${fmt(uInt,4)}</b></td>
+        <td class="n"><b>${fmt(2*uInt,4)}</b></td></tr>
+    </table>
+    <p class="meta">En intervalos de segundos o minutos la deriva del oscilador es despreciable frente a la
+    resolución del display: lo que se acredita es el comportamiento del instrumento tal como se usa.</p>
+    <p class="meta">Cuando el cronómetro se arranca y se para a mano, la contribución mayor es el tiempo de
+    reacción de quien pulsa, del orden de 0,2 s, muy superior al error aquí verificado. Esa contribución
+    corresponde a la incertidumbre del ensayo en que se emplee el cronómetro, no a la del propio instrumento.</p>
+  </div>`:""}`;
+}
+
 function registroMd(){
-  const {pr,R,hechos,o,g,fecha,comps,uPt,uInt,dTref}=datosRegistro();
-  const si=b=>b?"sí":"NO", L=[];
-  L.push("# Registro de verificación de cronómetro","",
-    "Pyroadvice T.S — verificación interna de equipo de medida. Generado "+fecha,"",
-    "| | |","|---|---|",
-    "| Código / identificación | "+(pr.equipo||"—")+" |",
-    "| Marca y modelo | "+(pr.modelo||"—")+" |",
-    "| Número de serie | "+(pr.serie||"—")+" |",
-    "| Resolución del display | "+fmt(pr.resol,3)+" s |",
-    "| Operador | "+(D.operador||"—")+" |",
-    "| Fecha y hora UTC | "+fecha+" |","",
-    "## Método","",metodoTxt(),"",
-    "Todos los puntos se comparan contra un tiempo inicial común. "+(D.tab==="disp"
-      ? "Cada muestra lleva su propia sincronización, con desfases medidos independientes, por lo que la\nincertidumbre de la referencia entra dos veces en el intervalo y constituye la contribución dominante."
-      : "Las capturas se fechan todas con el mismo desfase medido, de modo que éste se cancela al\nrestar y no contribuye a la incertidumbre del intervalo: a la referencia solo se le exige estabilidad\ndurante el ensayo, no exactitud. Lo que sí contribuye es la marcha del oscilador del propio dispositivo,\nque actúa aquí como patrón de trabajo."),"",
-    "### Referencia horaria","",
-    "| Servidor | Método | Estado | u | Adoptado |","|---|---|---|---|---|",
-    ...((SYNC.fuentes||[]).map(d=>"| "+d.n+" | "+(d.via==="segundo"?"cambio de segundo":"lectura directa")+" | "+
-      (d.ok?d.sondeos+" sondeos":"sin respuesta: "+(d.err||"—"))+" | "+
-      (d.u===null?"—":"± "+fmt(d.u,0)+" ms")+" | "+(d.n===SYNC.fuente?"sí":"no")+" |")),
-    "","Se consultan todas y se adopta la de menor incertidumbre."+
-      (dispersion()!==null?" Dispersión entre servidores: ± "+fmt(dispersion(),0)+" ms.":""),
-    "La hora legal española es la escala UTC(ROA) del Real Instituto y Observatorio de la Armada, difundida por NTP",
-    "y NTS; un navegador no puede emplear esos protocolos, por lo que esta verificación no se apoya en ella.","",
-    "## Criterio de aceptación","");
-  if(D.emaModo==="tramos")
-    L.push("Error máximo admisible (EMA) definido por tramos del intervalo comprobado T:","",
-      "| Tramo | Rango de T | Error máximo admisible |","|---|---|---|",
-      ...tramos().map((t,i)=>"| "+(i+1)+" | "+rangoTxt(i)+" | "+tramoTxt(t)+" |"),"");
-  else
-    L.push("EMA = "+emaTxt()+", con T el intervalo comprobado.","");
-  L.push("Margen mínimo exigido entre tolerancia e incertidumbre (TUR): "+fmt(D.tur,0)+":1.",
-    "Criterio interno, no requisito normativo.","",
-    "**Regla de decisión aplicada:** "+(D.regla==="simple"
-      ? "aceptación simple. El límite de aceptación coincide con el de tolerancia y la incertidumbre de medida\nno se descuenta al decidir. La incertidumbre expandida U se declara igualmente en la tabla de resultados,\njunto con el margen frente a la tolerancia, porque es lo que justifica que la regla sea aplicable."
-      : "binaria con banda de guarda. El intervalo de aceptación se reduce en U: un punto se declara apto\nsolo si |error| + U queda dentro del error máximo admisible, y no concluyente si el intervalo ±U cruza el\nlímite.")+
-      " Margen conseguido en el intervalo más largo comprobado: "+fmt(mpeDe(dTref)/(2*uInt),1)+":1.","",
-    "## Presupuesto de incertidumbre","",
-    "Declarado en el intervalo más largo comprobado, "+fmt(dTref,0)+" s, que es el caso más desfavorable. Las",
-    "contribuciones por punto entran dos veces, una por el tiempo inicial y otra por el punto comparado.","",
-    "| Contribución | u (s) | Ámbito |","|---|---|---|",
-    ...comps.map(c=>"| "+c.t+" | "+fmt(c.u,4)+" | "+(c.amb==="punto"?"por punto":"del intervalo")+" |"),
-    "| u por punto | "+fmt(uPt,4)+" | |",
-    "| u del intervalo | "+fmt(uInt,4)+" | |",
-    "| U del intervalo (k = 2) | "+fmt(2*uInt,4)+" | |","",
-    "## Resultados","");
-  if(R){
-    L.push("Tiempo inicial: UTC "+isoUtc(o.utc)+", cronómetro "+fmt(o.cron,3)+" s.","",
-      "| Intervalo | Referencia ΔT (s) | Cronómetro ΔS (s) | Error (s) | U (k=2) | EMA (s) |"+
-        (D.emaModo==="tramos"?" Tramo |":"")+" Veredicto | Lectura | Muestra |",
-      "|---|---|---|---|---|---|"+(D.emaModo==="tramos"?"---|":"")+"---|---|---|");
-    hechos.forEach(x=>L.push("| "+nomTxt(x.nom)+" | "+fmt(x.dT,3)+" | "+fmt(x.dS,3)+" | "+
-      (x.e>=0?"+":"")+fmt(x.e,3)+" | ± "+fmt(x.U,4)+" | ± "+fmt(x.mpe,3)+" | "+
-      (D.emaModo==="tramos"?(x.iT+1)+" | ":"")+
-      (x.dudoso?"NO CONCLUYENTE":(x.apto?"APTO":"NO APTO"))+" | "+
-      (x.lectura==="aceptada"?"propuesta, aceptada":x.lectura==="corregida"?"propuesta, corregida":"tecleada")+" | "+
-      (x.foto?"muestra-"+x.id+".jpg":"—")+" |"));
-    if(g) L.push("","**Veredicto global: "+g.v+"** ("+g.nAp+" de "+g.n+" puntos dentro del criterio"+
-      (g.nNo?", "+g.nNo+" fuera":"")+(g.nDu?", "+g.nDu+" no concluyentes":"")+").","");
-  } else L.push("Sin datos suficientes.","");
-  L.push("## Comprobación funcional","","| Comprobación | Resultado |","|---|---|",
-    "| Batería con carga suficiente | "+si(pr.func.bateria)+" |",
-    "| Segmentos del display legibles | "+si(pr.func.display)+" |",
-    "| Arranque, parada, vuelta y puesta a cero responden | "+si(pr.func.pulsadores)+" |",
-    "| Puesta a cero correcta y conteo continuo | "+si(pr.func.cero)+" |","",
-    "## Observaciones","",(pr.obs||"—"),"",
-    "## Alcance y limitaciones","",
-    "1. Verificación interna. **No es un certificado de calibración trazable al patrón nacional**, que solo puede",
-    "   emitir un laboratorio acreditado.",
-    "2. Los puntos comprobados cubren el rango habitual de uso. **El resultado no se extrapola fuera de ese rango**:",
-    "   no acredita la marcha del oscilador en periodos largos, que exigiría un ensayo de varias horas.",
-    "3. En intervalos de segundos o minutos la deriva del oscilador es despreciable frente a la resolución del",
-    "   display: lo que se acredita es el comportamiento del instrumento tal como se usa.",
-    "4. En medidas con arranque y parada manuales la contribución dominante es el tiempo de reacción del operador,",
-    "   del orden de 0,2 s, muy superior al error aquí verificado. Esa contribución pertenece al presupuesto de la",
-    "   medida, no al del instrumento.","");
-  if(D.tab==="ext") L.push("5. Las imágenes citadas en la tabla acompañan a este registro como muestra de cada lectura.","");
+  const {pr,R,hechos,o,g,comps,uPt,uInt,dTref}=datosRegistro();
+  const conFoto = D.tab==="ext" && D.incFotos;
+  const fv=fechaVerDe(pr), fr=pr.fechaRev||fv;
+  const porId={}; (R||[]).forEach(x=>{porId[x.id]=x;});
+  const disp=dispersion();
+  const mk=b=>b?"[x]":"[ ]";
+  const L=[];
+  L.push("# Registro de verificación de cronómetro","");
+  if(D.formatoRef) L.push("Referencia del formato: "+D.formatoRef,"");
+  L.push("## 1 · Identificación","",
+    "| | | | |","|---|---|---|---|",
+    "| **Localización** | "+(pr.local||"—")+" | **Código del equipo** | "+(pr.equipo||"—")+" |",
+    "| **Marca y modelo** | "+(pr.modelo||"—")+" | **Número de serie** | "+(pr.serie||"—")+" |",
+    "| **Resolución del display** | "+fmt(pr.resol,3)+" s | **Fecha de verificación** | "+fechaEs(fv)+" |",
+    "| **Operario** | "+(D.operador||"—")+" | **Servidor de tiempo** | "+
+      (SYNC.fuente?SYNC.fuente+" · u = ± "+fmt((SYNC.u??0)/1000,3)+" s":"—")+" |",
+    "| **RESULTADO DE LA VERIFICACIÓN** | "+(g?g.v:"sin datos suficientes")+" | | |","",
+    "Servidores consultados: "+servidoresTxt()+". Se consultan todos y se adopta el de menor incertidumbre"+
+      (disp!==null?"; la dispersión entre ellos fue de ± "+fmt(disp/1000,3)+" s":"")+".","",
+    "## 2 · Registros y cálculos de la verificación","",
+    "Las horas se expresan en UTC. El intervalo del cronómetro es la lectura menos la lectura inicial. "+
+      "Sistemática: "+metodoCorto()+".","",
+    "| Rango del intervalo | Hora UTC | Intervalo de referencia (s) | Lectura del cronómetro | "+
+      "Desviación medida (s) | % de desviación | Error máximo admisible (s) | Resultado |",
+    "|---|---|---|---|---|---|---|---|");
+  pr.puntos.forEach((p,i)=>{
+    const x=porId[p.id], vac=!x||x.vacio||x.origen;
+    const sg=(p.cron===null||p.cron===undefined)?"":" ("+fmt(p.cron,3)+" s)";
+    L.push("| "+bandaDe(pr,i)+" | "+horaUtc(p.utc)+" | "+
+      (x&&!x.origen&&!x.vacio?fmt(x.dT,3):"—")+" | "+lecturaTxt(p,pr.resol)+sg+" | "+
+      (vac?"—":(x.e>=0?"+":"")+fmt(x.e,3))+" | "+(vac?"—":pctDe(x))+" | "+
+      (vac?"—":"± "+fmt(x.mpe,3))+" | "+
+      (vac?"—":(x.dudoso?"NO CONCLUYENTE":(x.apto?"APTO":"NO APTO")))+" |");
+  });
+  if(conFoto) L.push("","Las muestras fotográficas acompañan a este registro: muestra-<punto>.jpg.");
+  {
+    const a=hechos.filter(x=>x.lectura==="aceptada"||x.lectura==="corregida");
+    if(a.length) L.push("","**Lectura asistida, en pruebas.** La aplicación propone la lectura leyendo el "+
+      "display en la foto; la propuesta no se adopta hasta que el operario la confirma. En este registro: "+
+      a.map(x=>nomTxt(x.nom)+" ("+(x.lectura==="aceptada"?"aceptada":"corregida a mano")+")").join(", ")+
+      ". El resto se tecleó. La función no se ha contrastado todavía contra fotografías de cronómetros reales.");
+  }
+  L.push("","## 3 · Criterio aplicado","",
+    "Error máximo admisible: "+emaTxt()+", con T el intervalo comprobado.","",
+    "Regla de decisión: "+(D.regla==="simple"
+      ? "aceptación simple. El límite de aceptación coincide con el de tolerancia y la incertidumbre de medida "+
+        "no se descuenta al decidir."
+      : "binaria con banda de guarda. Un punto se declara apto solo si |error| + U queda dentro del error "+
+        "máximo admisible, y no concluyente si el intervalo ±U cruza el límite.")+
+    " Incertidumbre expandida de la medida: ± "+fmt(2*uInt,3)+" s (k = 2), que cabe "+
+      fmt(mpeDe(dTref)/(2*uInt),1)+" veces dentro del error máximo admisible del intervalo más largo comprobado.","",
+    "**Verificación interna. No es un certificado de calibración trazable al patrón nacional, que solo puede "+
+      "emitir un laboratorio acreditado.**","",
+    "## 4 · Verificación de estado","",
+    mk(pr.func.bateria)+" Batería con carga suficiente · "+mk(pr.func.display)+" Display legible · "+
+    mk(pr.func.pulsadores)+" Pulsadores responden · "+mk(pr.func.cero)+" Puesta a cero y conteo continuo","",
+    "## 5 · Observaciones","", (pr.obs||"—"),"",
+    "| Realizado por | Revisado y aprobado por |","|---|---|",
+    "| "+(D.operador||"")+" | "+(pr.revisor||"")+" |",
+    "| Fecha: "+fechaEs(fv)+" | "+(pr.revisor?"Fecha: "+fechaEs(fr):"Fecha:")+" |",
+    "| Firma: | Firma: |","");
+  if(D.incU){
+    L.push("## Nota · Cálculo de la incertidumbre","",
+      "Lo que en metrología se denomina presupuesto de incertidumbre. Se declara en el intervalo más largo "+
+        "comprobado, "+fmt(dTref,0)+" s, que es el caso más desfavorable. Las contribuciones por punto entran "+
+        "dos veces: una por el tiempo inicial y otra por el punto comparado. Valores en segundos.","",
+      metodoTxt(),"",
+      (D.tab==="disp"
+        ? "Cada muestra lleva su propia sincronización, con desfases medidos independientes, por lo que la "+
+          "incertidumbre de la referencia entra dos veces en el intervalo y constituye la contribución dominante."
+        : "Las capturas se fechan todas con el mismo desfase medido, de modo que éste se cancela al restar y no "+
+          "contribuye a la incertidumbre del intervalo: a la referencia solo se le exige estabilidad durante el "+
+          "ensayo, no exactitud. Lo que sí contribuye es la marcha del oscilador del propio dispositivo durante "+
+          "el ensayo, que actúa aquí como patrón de trabajo."),"",
+      "| "+comps.map(c=>c.t+" ("+(c.amb==="punto"?"por punto":"del intervalo")+")").join(" | ")+
+        " | u por punto | u del intervalo | U del intervalo (k = 2) |",
+      "|"+"---|".repeat(comps.length+3),
+      "| "+comps.map(c=>fmt(c.u,4)).join(" | ")+" | "+fmt(uPt,4)+" | "+fmt(uInt,4)+" | "+fmt(2*uInt,4)+" |","",
+      "En intervalos de segundos o minutos la deriva del oscilador es despreciable frente a la resolución del "+
+        "display: lo que se acredita es el comportamiento del instrumento tal como se usa.","",
+      "Cuando el cronómetro se arranca y se para a mano, la contribución mayor es el tiempo de reacción de quien "+
+        "pulsa, del orden de 0,2 s, muy superior al error aquí verificado. Esa contribución corresponde a la "+
+        "incertidumbre del ensayo en que se emplee el cronómetro, no a la del propio instrumento.","");
+  }
   return L.join("\n");
 }
 
@@ -1508,4 +1561,135 @@ function leeTexto(gris,W,H,plant){
     }
     return {texto:out, conf};
   }catch(e){ return {texto:null,conf:0}; }
+}
+
+/* =========================================================================
+   EMISIÓN DEL REGISTRO
+
+   Lo que solo hace falta para emitir: quién, dónde, cuándo, con qué
+   referencia documental y qué se incluye. Va aparte de la pantalla de medir
+   porque se rellena una vez, al firmar, y no mientras se toman los puntos.
+   Editor compartido por las dos páginas, por el mismo motivo que el del
+   criterio: con dos editores distintos acabarían emitiéndose registros
+   distintos del mismo ensayo.
+   ========================================================================= */
+const fechaISO = ms => { const d=new Date(ms);
+  return isFinite(d.getTime())
+    ? d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0") : ""; };
+const fechaEs = iso => { const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(String(iso||""));
+  return m ? m[3]+"/"+m[2]+"/"+m[1] : "—"; };
+/* Por omisión, el día en que se tomó el tiempo inicial: es la fecha del
+   ensayo, no la del día en que alguien abra el registro. */
+function fechaVerDe(pr){
+  if(pr.fechaVer) return pr.fechaVer;
+  const o=pr.puntos[0];
+  return fechaISO(o && o.utc!==null ? o.utc : (utcAhora()??Date.now()));
+}
+/* El rótulo del intervalo en el registro. Por omisión el nominal; se puede
+   escribir una banda («5-6 min»), que es como se planifica sobre el papel. */
+const bandaDe = (pr,i) => (pr.bandas&&pr.bandas[i]&&String(pr.bandas[i]).trim())
+  || (i===0 ? "Tiempo inicial" : nomTxt(pr.puntos[i].nom));
+const txtBandas = pr => pr.puntos.map((q,i)=>bandaDe(pr,i)).slice(1).join(", ");
+
+function reduceLogo(img){
+  const anchoMax=320, w=img.naturalWidth||img.width||anchoMax, hh=img.naturalHeight||img.height||100;
+  const e=Math.min(1,anchoMax/w);
+  const c=document.createElement("canvas");
+  c.width=Math.max(1,Math.round(w*e)); c.height=Math.max(1,Math.round(hh*e));
+  const x=c.getContext("2d");
+  /* Sobre blanco: un logotipo con transparencia impreso sobre papel es eso. */
+  x.fillStyle="#fff"; x.fillRect(0,0,c.width,c.height);
+  x.drawImage(img,0,0,c.width,c.height);
+  return c.toDataURL("image/png");
+}
+
+function uiEmision(){
+  const pr=P(), cam=D.tab==="ext";
+  const chk=(id,marcado,texto)=>`<div class="pt-r" style="align-items:flex-start;margin:7px 0 0">
+    <input type="checkbox" id="${id}"${marcado?" checked":""}
+      style="flex:0 0 auto;width:19px;height:19px;margin-top:2px">
+    <label for="${id}" style="flex:1 1 auto;color:var(--txt);font-size:13px">${texto}</label></div>`;
+  return `
+  <div class="row"><label>Localización</label><input id="eLoc" value="${esc(pr.local||"")}"
+    placeholder="p. ej. CASETA 32B"></div>
+  <div class="row"><label>Fecha de verificación</label>
+    <input type="date" id="eFec" value="${esc(fechaVerDe(pr))}"></div>
+  <div class="row"><label>Realizado por</label><input id="eOp" value="${esc(D.operador)}"
+    placeholder="nombre del operario"></div>
+  <div class="row"><label>Revisado y aprobado por</label><input id="eRev" value="${esc(pr.revisor||"")}"
+    placeholder="nombre o puesto; opcional"></div>
+  <div class="row"><label>Fecha de revisión</label>
+    <input type="date" id="eFecR" value="${esc(pr.fechaRev||fechaVerDe(pr))}"></div>
+  <div class="note" style="margin:2px 0 0">Si no hay revisor, esa casilla del registro sale en blanco para
+  firmarla a mano. La fecha de revisión se propone igual a la de verificación.</div>
+
+  <div class="row" style="margin-top:10px"><label>Referencia del formato</label>
+    <input id="eRef" value="${esc(D.formatoRef||"")}" placeholder="p. ej. PR03.IV02.F01"></div>
+  <div class="row"><label>Logotipo</label>
+    <label class="mini" style="flex:0 0 auto;background:#21262d;border:1px solid var(--line);
+      border-radius:5px;padding:7px 10px;color:var(--txt);text-align:center">${D.logo?"Cambiar":"Cargar"}
+      <input type="file" accept="image/*" id="eLogo" style="display:none"></label>
+    ${D.logo?`<button class="mini" id="eLogoNo" style="flex:0 0 auto">quitar</button>`:""}
+    ${D.logo?`<img src="${D.logo}" alt="logotipo" style="flex:0 0 auto;max-height:34px;max-width:110px;
+      background:#fff;padding:3px;border-radius:4px">`:`<span class="u" style="width:auto">sin logotipo</span>`}</div>
+  <div class="note" style="margin:2px 0 0">La referencia y el logotipo quedan guardados para los siguientes
+  registros.</div>
+
+  <div class="row" style="margin-top:10px"><label>Observaciones</label>
+    <input id="eObs" value="${esc(pr.obs)}" placeholder="incidencias, condiciones del ensayo"></div>
+
+  ${cam?chk("eFotos",D.incFotos,"Incluir las fotografías del display en la tabla"):""}
+  ${chk("eU",D.incU,"Incluir la nota del cálculo de la incertidumbre")}`;
+}
+
+function ataEmision(){
+  const pr=P(), on=(id,ev,fn)=>{const x=$("#"+id); if(x) x.addEventListener(ev,fn);};
+  const campo=(id,k,obj)=>on(id,"change",e=>{obj[k]=e.target.value; guarda(); pinta();});
+  campo("eLoc","local",pr);   campo("eFec","fechaVer",pr); campo("eOp","operador",D);
+  campo("eRev","revisor",pr); campo("eFecR","fechaRev",pr);
+  campo("eRef","formatoRef",D); campo("eObs","obs",pr);
+  on("eFotos","change",e=>{D.incFotos=e.target.checked; guarda();});
+  on("eU","change",e=>{D.incU=e.target.checked; guarda();});
+  on("eLogoNo","click",()=>{ D.logo=""; guarda(); pinta(); });
+  on("eLogo","change",e=>{
+    const f=e.target.files&&e.target.files[0]; if(!f) return;
+    const r=new FileReader();
+    r.onload=()=>{ const im=new Image();
+      im.onload=()=>{ try{ D.logo=reduceLogo(im); guarda(); }catch(x){} pinta(); };
+      im.onerror=()=>alert("No he podido leer esa imagen.");
+      im.src=r.result; };
+    r.onerror=()=>alert("No he podido leer ese archivo.");
+    r.readAsDataURL(f);
+  });
+}
+
+/* El registro se imprime en una ventana propia que contiene solo el documento.
+   Imprimir la página entera dependía de @media print y, en Chrome para Android,
+   también de dónde estuviera el desplazamiento: salía la parte visible y no el
+   registro completo. La ventana se arma con la misma estructura que espera
+   crono.css —wrap › docBox › doc— y con las mismas hojas de estilo que lleva
+   la página, marca de versión incluida, para que lo impreso sea idéntico. */
+function imprimeRegistro(){
+  const hojas=[...document.querySelectorAll('link[rel=stylesheet]')]
+    .map(l=>l.href).filter(Boolean);
+  const v=window.open("","_blank");
+  if(!v){
+    /* Bloqueada por el navegador: se imprime la página, como antes. */
+    const d=$("#doc"); if(d) d.innerHTML=registroHtml();
+    const c=$("#docBox"); if(c) c.className="";
+    setTimeout(()=>window.print(),120);
+    return false;
+  }
+  v.document.write('<!DOCTYPE html><html lang="es"><head><meta charset="utf-8">'+
+    '<meta name="viewport" content="width=device-width,initial-scale=1">'+
+    '<title>Registro de verificación de cronómetro</title>'+
+    hojas.map(u=>'<link rel="stylesheet" href="'+esc(u)+'">').join("")+
+    '<style>body{background:#fff;padding:0}#doc{border-radius:0;margin:0}</style>'+
+    '</head><body><div class="wrap"><div id="docBox"><div id="doc">'+
+    registroHtml()+'</div></div></div></body></html>');
+  v.document.close();
+  /* Se espera a que entren las hojas de estilo: imprimir antes saca el
+     documento sin formato. */
+  setTimeout(()=>{ try{ v.focus(); v.print(); }catch(e){} }, 500);
+  return true;
 }

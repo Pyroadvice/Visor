@@ -346,10 +346,8 @@ function pinta(){
        style="flex:0 0 auto;width:19px;height:19px;margin-top:2px">
      <label style="flex:1 1 auto;color:var(--txt);font-size:13px">${t}</label></div>`).join("")}
 
-  <h2>Registro de verificación</h2>
-  <div class="row"><label>Operador</label><input id="fOp" value="${esc(D.operador)}"></div>
-  <div class="row"><label>Observaciones</label><input id="fObs" value="${esc(pr.obs)}"></div>
-  <div class="btns">
+  <details class="plega" id="dEmi"><summary>Emisión informe</summary><div>${uiEmision()}</div></details>
+  <div class="btns" style="margin-top:10px">
     <button class="g" id="bReg">Generar registro</button>
     <button id="bPdf">Imprimir / PDF</button>
     <button id="bMd">Descargar .md</button>
@@ -386,7 +384,7 @@ function enlaza(){
   const num=(id,k,o)=>on(id,"change",e=>{o[k]=e.target.value===""?null:+e.target.value; guarda(); pinta();});
   const pr=P();
   txt("fEq","equipo",pr); txt("fMod","modelo",pr); txt("fSer","serie",pr);
-  txt("fObs","obs",pr); txt("fOp","operador",D);
+  ataEmision();
   num("fRes","resol",pr); num("fTur","tur",D);
   num("fUF","uUtcFoto",D); num("fUD","uDesfase",D); num("fPpm","oscPpm",D);
   ataCriterio();
@@ -438,8 +436,7 @@ function enlaza(){
 
   on("bReg","click",()=>{ $("#doc").innerHTML=registroHtml(); $("#docBox").className="";
     $("#docBox").scrollIntoView({behavior:"smooth",block:"start"}); });
-  on("bPdf","click",()=>{ $("#doc").innerHTML=registroHtml(); $("#docBox").className="";
-    setTimeout(()=>window.print(),120); });
+  on("bPdf","click",imprimeRegistro);
   on("bMd","click",()=>{
     const a=document.createElement("a");
     a.href=URL.createObjectURL(new Blob([registroMd()],{type:"text/markdown;charset=utf-8"}));
