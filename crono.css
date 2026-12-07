@@ -36,6 +36,15 @@ input,select,textarea{flex:1 1 auto;min-width:0;background:#0d1117;color:var(--t
 select{font-family:inherit;font-size:13px}
 textarea{font-size:12.5px;line-height:1.45;width:100%;min-height:150px}
 .u{flex:0 0 auto;color:var(--dim);font-size:12px;width:52px}
+/* Rejilla compacta para los datos del equipo: etiqueta encima y dos por fila.
+   Ahorra la mitad de alto frente a .row, que reserva 150 px fijos de etiqueta
+   a la izquierda y deja el campo corto. */
+.eqg{display:grid;grid-template-columns:1fr 1fr;gap:8px 10px;margin:6px 0 0}
+.eqg>.c{display:flex;flex-direction:column;gap:3px;min-width:0}
+.eqg>.c>label{color:var(--dim);font-size:10.5px;letter-spacing:.05em;text-transform:uppercase}
+.eqg input{font-size:13px;padding:7px 8px;width:100%}
+.eqg .conu{display:flex;align-items:center;gap:6px}
+.eqg .conu>span{flex:0 0 auto;color:var(--dim);font-size:11.5px}
 button{background:#21262d;color:var(--txt);border:1px solid var(--line);border-radius:7px;
   padding:10px 13px;font-size:13.5px;font-weight:500}
 button:active{background:#30363d}

@@ -649,8 +649,11 @@ async function detecta(){
   }
   let marca="";
   for(const [re,mk] of MARCAS) if(re.test(model)){ marca=mk; break; }
-  return {model, marca, plat, pv,
-          txt:[marca,model].filter(Boolean).join(" ")+(plat?" · "+plat+(pv?" "+pv.split(".")[0]:""):"")};
+  /* Se unen solo las partes que existen: sin modelo salía «· Linux», con un
+     punto medio colgando de nada. */
+  const nombre=[marca,model].filter(Boolean).join(" ").trim();
+  const sis = plat ? plat+(pv?" "+pv.split(".")[0]:"") : "";
+  return {model, marca, plat, pv, txt:[nombre,sis].filter(Boolean).join(" · ")};
 }
 let DISP=null;
 async function rellenaDispositivo(forzar){
