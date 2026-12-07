@@ -1,0 +1,67 @@
+/* registro.css — Los registros impresos de los visores.
+
+   Sigue el mismo criterio que el registro del cronómetro, que se acordó con el
+   usuario partiendo de un formato que su cliente ya usaba: una hoja, vertical,
+   todo en tablas, el texto corrido reducido a lo que no cabe en una celda, y
+   logotipo y referencia del formato arriba porque estos papeles se archivan.
+
+   Es un archivo aparte del cronómetro a propósito. Los dos mundos no comparten
+   código, y lo que aquí se imprime son alturas: otras columnas, otras tablas y
+   otro criterio. Lo que se comparte es la forma de entender un registro, no el
+   archivo. */
+
+.doc{ background:#fff; color:#111; font:12px/1.45 "Segoe UI", system-ui, sans-serif;
+      padding:14mm 12mm; max-width:210mm; margin:0 auto; }
+.doc *{ box-sizing:border-box; }
+
+.doc .cab{ display:flex; align-items:center; gap:12px; border-bottom:2px solid #111;
+           padding-bottom:7px; margin-bottom:12px; }
+.doc .cab .logo{ flex:0 0 auto; }
+.doc .cab .logo img{ max-height:17mm; max-width:45mm; display:block; }
+.doc .cab h3{ flex:1 1 auto; margin:0; font-size:14px; letter-spacing:.3px; text-align:center; }
+.doc .cab .ref{ flex:0 0 auto; font-size:10px; color:#444; text-align:right; max-width:42mm; }
+
+.doc h4{ margin:13px 0 5px; font-size:11.5px; text-transform:uppercase; letter-spacing:.6px;
+         border-bottom:1px solid #999; padding-bottom:2px; }
+.doc h5{ margin:10px 0 4px; font-size:11px; }
+.doc p{ margin:4px 0; }
+.doc .meta{ font-size:10px; color:#444; }
+
+.doc table{ width:100%; border-collapse:collapse; margin:3px 0 6px; }
+.doc th, .doc td{ border:1px solid #999; padding:3px 5px; font-size:10.5px;
+                  vertical-align:top; text-align:left; }
+.doc th{ background:#eceff1; font-weight:600; width:1%; white-space:nowrap; }
+.doc table.reg th{ width:auto; white-space:normal; text-align:center; }
+.doc td.n{ text-align:right; font-variant-numeric:tabular-nums; white-space:nowrap; }
+.doc td.v{ text-align:center; font-weight:600; white-space:nowrap; }
+.doc td.res{ font-weight:700; letter-spacing:.5px; }
+
+/* Fila de comprobaciones de estado: casillas en una sola línea, como el parte
+   de un equipo. Sin la lista de inspección de un aparato físico, que un móvil
+   no la necesita. */
+.doc table.chk td{ text-align:left; font-size:10px; }
+
+.doc table.fir{ margin-top:10px; }
+.doc table.fir td{ width:50%; height:26mm; vertical-align:top; }
+.doc .rot{ font-size:9.5px; text-transform:uppercase; letter-spacing:.5px; color:#444; }
+.doc .qui{ font-weight:600; margin-top:3px; }
+.doc .fec{ font-size:10px; color:#444; margin-top:2px; }
+.doc .fir2{ font-size:10px; color:#444; margin-top:12mm; }
+
+/* La nota de incertidumbre es opcional y va al final, separada: quien no la
+   necesita no quiere media hoja de presupuesto metrológico delante del
+   resultado. */
+.doc .nota{ margin-top:12px; border-top:1px solid #999; padding-top:7px; }
+.doc table.inc th{ text-align:center; font-size:9.5px; white-space:normal; width:auto; }
+.doc table.inc th span{ display:block; font-weight:400; color:#555; font-size:9px; }
+.doc table.inc td{ text-align:right; font-variant-numeric:tabular-nums; }
+
+@media print{
+  @page{ size:A4 portrait; margin:0; }
+  html,body{ background:#fff; margin:0; padding:0; }
+  .doc{ padding:12mm 11mm; max-width:none; }
+  .doc h4{ break-after:avoid; }
+  .doc table{ break-inside:auto; }
+  .doc tr{ break-inside:avoid; }
+  .doc .nota{ break-before:auto; }
+}

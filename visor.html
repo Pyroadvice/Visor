@@ -141,6 +141,7 @@ a{color:var(--acc)}
 <script src="pantalla.js"></script>
 <script src="alta.js"></script>
 <script src="verif.js"></script>
+<script src="registro.js"></script>
 <script>
 "use strict";
 const $ = s => document.querySelector(s);
@@ -1593,12 +1594,20 @@ function uiMedida(m){
     style="width:100%;min-height:54px;background:#0d1117;color:var(--txt);border:1px solid var(--line);
     border-radius:6px;padding:8px;font:12.5px inherit">${(S.med.obs||"")}</textarea>
   <div class="btns">
-    <button class="p" id="eInf">Informe del ensayo</button>
-    <button id="eDesc">Descargar</button>
+    <button class="p" id="impEns">Imprimir el informe</button>
+    <button id="impVer">Registro de verificación</button>
+    <button id="impCal">Certificado de calibración</button>
   </div>
-  <div class="note">El informe recoge la identificación, la trazabilidad hasta la calibración del objetivo, las
-  alturas con su incertidumbre, el presupuesto completo y, si has declarado altura nominal, el resultado frente al
-  intervalo admisible indicando con qué regla de decisión. Se copia al portapapeles al generarlo.</div>
+  <details style="margin-top:8px"><summary style="cursor:pointer;color:var(--dim);font-size:13px">
+    Datos de emisión: quién firma, logotipo, referencia del formato</summary>
+    ${uiEmisionV()}</details>
+  <div class="note">Los tres salen en hoja, con logotipo y referencia del formato. El presupuesto de
+  incertidumbre es opcional y va al final, separado del resultado. En markdown siguen disponibles abajo, para
+  pegarlos en otro sistema.</div>
+  <div class="btns" style="margin-top:8px">
+    <button id="eInf">Ver en markdown</button>
+    <button id="eDesc">Descargar en markdown</button>
+  </div>
   <textarea id="eInfTxt" readonly placeholder="El informe aparece aquí"
     style="width:100%;min-height:110px;background:#0d1117;color:var(--txt);border:1px solid var(--line);
     border-radius:6px;padding:8px;font:11.5px ui-monospace,monospace"></textarea>`;
@@ -2633,6 +2642,10 @@ function enlaza(){
       +"\n\nLa distancia que vale en un informe es la que midas en campo.")) return;
     S.med.d=+sug.d.toFixed(2); S.med.dModo="horiz"; guarda(); pinta();
   });
+  ataEmisionV();
+  on("impEns","click",()=>imprimeDoc(informeEnsayoHtml(),"Informe de verificación de altura"));
+  on("impVer","click",()=>imprimeDoc(registroVerifHtml(),"Registro de verificación de equipo"));
+  on("impCal","click",()=>imprimeDoc(certificadoCalibHtml(),"Certificado de calibración"));
   on("eInf","click",()=>{ const t=$("#eInfTxt"); if(!t) return;
     t.value=informeEnsayo(); t.select(); navigator.clipboard?.writeText(t.value); });
   on("eDesc","click",()=>{

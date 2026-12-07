@@ -26,6 +26,9 @@ Habla en **español**, tono técnico y directo.
 | `pantalla.js` | Pantalla completa, su superposición, y mantener la pantalla encendida mientras se mide |
 | `alta.js` | **El asistente de alta de cámara**, compartido: conduce el recorrido, no calcula nada |
 | `version.js` | `selloVersion()` y la autodetección de versión vieja en caché |
+| `verif.js` | Verificación de funcionamiento: tramos, criterio, estado del equipo y veredicto |
+| `registro.js` | **Los tres registros en hoja**: ensayo, verificación y certificado, más los datos de emisión |
+| `registro.css` | Estilos de los registros impresos de los visores |
 
 El cronómetro se desarrolla en su propia conversación y no comparte código
 con los visores: si trabajas en los visores, no lo toques, y al revés. Son
@@ -325,6 +328,36 @@ por sesión como máximo (`sessionStorage`), margen de 2 s para el redondeo, y s
 no hay red o algo lanza, se calla. **No lo conviertas en un service worker**
 sin hablarlo: sería lo canónico, pero añade un almacén más que mantener y, mal
 hecho, deja la aplicación clavada de verdad y sin salida.
+
+**Los registros van en hoja, no en markdown corrido** (`registro.js`,
+`registro.css`). El formato sigue el criterio que ya se acordó para el
+cronómetro: una hoja, vertical, **todo en tablas**, el texto corrido reducido a
+lo que no cabe en una celda, logotipo y referencia del formato arriba, y firmas
+abajo. La queja era la de siempre — «se incluye mucha información que no suele
+requerirse» — y la respuesta no fue esconderla sino ponerla donde se entiende.
+
+**El presupuesto de incertidumbre es opcional y va al final**, separado por una
+línea, con una casilla en los datos de emisión. En el cuerpo solo va la U del
+resultado: el presupuesto interesa a quien audita el método, no a quien archiva
+el parte.
+
+**Los datos de emisión se editan una vez y se guardan** (`uiEmisionV()`,
+`ataEmisionV()`, clave `vpd.emision`): localización, fecha, quién realiza,
+quién revisa, referencia del formato, logotipo y observaciones. Nadie quiere
+teclear su propio nombre en cada ensayo. Es editor compartido por el mismo
+motivo que el del cronómetro.
+
+**Se imprime en ventana propia** (`imprimeDoc()`), no la página: imprimir la
+página dependía de `@media print` y, en Chrome para Android, de dónde estuviera
+el desplazamiento. Si el navegador bloquea la ventana, se avisa.
+
+El markdown sigue existiendo (`informeEnsayo()`, `informeVerif()`,
+`certificadoCalib()`, `listadoEnsayos()`) para pegar en otro sistema, pero ya
+no es lo que se ofrece primero.
+
+**No tomes `crono.css` ni `crono.js` para esto.** Lo que se comparte entre los
+dos mundos es la forma de entender un registro, no el archivo: aquí se imprimen
+alturas, con otras columnas y otro criterio.
 
 ## Cómo se trabaja aquí
 

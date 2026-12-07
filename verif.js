@@ -133,7 +133,10 @@ function verificacion(){
     const real = +x.hReal, med = x.dH;
     /* Error relativo a la altura real, en %, igual que el registro en papel:
        (medida − real)/real × 100. Positivo = el instrumento mide de más. */
-    const err = (med - real)/real*100;
+    let err = (med - real)/real*100;
+    /* Un error de 1e-15 no es un error: redondeado da «−0,00», que en un
+       registro parece una cifra con signo y no lo es. */
+    if(Math.abs(err) < 0.005) err = 0;
     const uRel = real!==0 ? x.U/Math.abs(real)*100 : null;   // U del punto, en % de la real
     return {lab:x.lab, real, med, err, uRel, tramo:verifTramoDe(real, d),
             fuera: Math.abs(err) > VERIF_EMA,
