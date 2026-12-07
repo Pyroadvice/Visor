@@ -656,6 +656,9 @@ function pinta(){
   $("#tbAju").className = "tb"+(S.vista==="ajustes"?" on":"");
   $("#tit").textContent = S.vista==="medir" ? "Medida de alturas" : "Ajustes";
   if(S.vista!=="medir"){ $("#pan").innerHTML=uiAjustes(); ataAjustes(); dibuja(); pintaFS(); return; }
+  if(altaEnMarcha() && S.alta.paso===2){
+    $("#pan").innerHTML = altaUI(); altaAta(); dibuja(); pintaFS(); return;
+  }
   let h="";
   const p=perfil(), pA=perfilDeCamara(camaraElegida());
 
@@ -971,7 +974,11 @@ function uiAjustes(){
 
 /* Ganchos que pide alta.js: la navegación es propia de cada página. */
 function altaIr(destino){
-  if(destino==="medir") S.vista="medir";
+  /* El paso 2 es «apunta a la pared»: tiene que verse el directo, y el lienzo
+     en vivo es el de la pantalla de medir. Dejarlo en Ajustes era pedirle al
+     operador que apuntara a ciegas. Es lo mismo que ya hacía el botón de abrir
+     la cámara desde Calibrar, que cambia a medir antes de abrir. */
+  if(destino==="medir" || (destino==="paso" && altaEstado().paso===2)) S.vista="medir";
   else { S.vista="ajustes"; S.sub = destino==="calib" ? "calib" : "camaras"; }
   pinta();
 }

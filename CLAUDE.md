@@ -129,6 +129,24 @@ pueden discrepar. La página pone los ganchos, porque las dos navegan distinto
 `altaCierraCam()` y `capturaParaCalib()`, que es **la misma función que usa el
 botón de capturar de esa página**, no una copia.
 
+**El paso 2 se pinta donde está el visor en vivo**, no en la pestaña del
+asistente: en la reducida, la vista de medir; en la completa, la pestaña En
+vivo. El lienzo con el directo es el de esa pantalla, así que dejar el paso 2 en
+Ajustes era pedirle al operador que apuntara a la pared a ciegas. Es lo mismo
+que ya hacía el botón de abrir la cámara desde Calibrar.
+
+**Y el paso 2 cuenta los fallos de apertura** (`S.liveErr`, `S.camDistinta`). El
+aviso de error vive en la pantalla de medir, que durante el asistente no se está
+pintando: sin esto, un permiso denegado o una lente ocupada se vivían como «le
+doy y no pasa nada».
+
+**Las dos páginas tienen vocabularios de estilo disjuntos**: `nota` y `ver v-no`
+en la reducida, `note` y `verdict v-no` en la completa, y `res`/`kv` solo en la
+completa. Un archivo compartido que escriba el de una **sale sin formato en la
+otra**, que es lo que le pasó a la banda del asistente. `alta.js` emite los dos
+nombres (`CL_NOTA`, `CL_MAL`) y evita `res`/`kv`. Si añades interfaz compartida,
+haz lo mismo o unifica los estilos, pero no escribas uno solo.
+
 La cámara se crea al terminar el paso 1, no al final: a partir de ahí la captura
 tiene a qué atarse, y un alta interrumpida deja el objetivo hecho en vez de nada.
 Cancelar la conserva, marcada «sin calibrar», que es la verdad; «Atrás» desde el

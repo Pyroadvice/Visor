@@ -28,6 +28,14 @@
    `altaBanda()` encima diciendo dónde estás. `guardaCalib()` de cada página
    llama a `altaTrasGuardar()` cuando el asistente está en marcha.           */
 
+/* Las dos páginas tienen vocabularios de estilo disjuntos: `nota` y `ver v-no`
+   en la reducida, `note` y `verdict v-no` en la completa, y `res`/`kv` solo
+   existen en la completa. Un archivo compartido que escriba el de una sale sin
+   formato en la otra, que fue lo que pasó con la banda. Se emiten los dos
+   nombres: cada página estiliza el que conoce e ignora el que no. */
+const CL_NOTA = "nota note";
+const CL_MAL  = "ver v-no verdict v-no";
+
 const ALTA_PASOS = [
   "Elegir el objetivo",
   "Apuntar a la pared",
@@ -65,7 +73,7 @@ function altaCancela(){
 function altaBanda(){
   const a = altaEstado(); if(!a.on) return "";
   const p = a.paso;
-  return `<div class="nota" style="border-left:3px solid var(--ac);padding-left:10px">
+  return `<div class="${CL_NOTA}" style="border-left:3px solid var(--ac);padding-left:10px">
     <b>Alta de cámara · paso ${p} de ${ALTA_PASOS.length}: ${ALTA_PASOS[p-1]}</b>
     ${a.camaraId?` · <b>${nombreCamara(a.camaraId)}</b>`:""}
     <br><span style="color:var(--dim)">${ALTA_PASOS.map((t,i)=>
@@ -78,7 +86,7 @@ function altaPaso1(){
   const a = altaEstado();
   let h = `<h2>¿Con qué objetivo vas a medir?</h2>`;
   if(!S.cams || !S.cams.length){
-    h += `<div class="nota">Hace falta el permiso de cámara para que el navegador dé los nombres de las lentes.
+    h += `<div class="${CL_NOTA}">Hace falta el permiso de cámara para que el navegador dé los nombres de las lentes.
       Al pulsar, lo pedirá.</div>
       <div class="bt"><button class="p" id="altaDet">Detectar objetivos</button></div>`;
     return h;
@@ -91,7 +99,7 @@ function altaPaso1(){
       placeholder="p. ej. S26+ principal ×1"></div>
     <div class="row"><label>Zoom</label><input type="number" step="0.1" id="altaZoom" value="${a.zoom}"
       placeholder="opcional"><span class="u">×</span></div>
-    <div class="nota">El zoom solo se aplica si el navegador lo permite en ese objetivo, y queda atado a esta
+    <div class="${CL_NOTA}">El zoom solo se aplica si el navegador lo permite en ese objetivo, y queda atado a esta
       cámara: cambiarlo después invalida la calibración, porque cambia el campo de visión.</div>
     <div class="bt"><button class="p" id="altaN1">Siguiente</button></div>`;
   return h;
@@ -101,18 +109,26 @@ function altaPaso1(){
 function altaPaso2(){
   const a = altaEstado();
   let h = `<h2>Apunta a la pared y captura</h2>
-  <div class="nota">Hacen falta <b>marcas de altura conocida sobre una misma vertical</b>, bien repartidas: con
+  <div class="${CL_NOTA}">Hacen falta <b>marcas de altura conocida sobre una misma vertical</b>, bien repartidas: con
     menos de cuatro el ajuste no se sostiene. Pon el móvil <b>a plomo</b> —la insignia de arriba debe marcar cerca
     de 0,00° en las dos— y captura. Las lecturas del inclinómetro se guardan con la toma y de ahí salen δ y δρ.
     <br><br><b>Captura lo más lejos que te permitan las marcas.</b> El <b>f</b> que sale del ajuste no es la focal
     nominal: es la distancia imagen, y depende de dónde estuviera enfocado. Calibrar a 2,5 m para medir al
     infinito desplaza la escala un 0,24 % con una principal de 6 mm.</div>`;
+  /* Si abrir falla, hay que decirlo AQUÍ. El aviso de error vive en la pantalla
+     de medir, que en el asistente no se está pintando: sin esto, un permiso
+     denegado o una lente ocupada se vivían como «le doy y no pasa nada». */
+  if(S.liveErr) h += `<div class="${CL_MAL}">No se ha podido abrir: ${S.liveErr}</div>`;
+  if(S.camDistinta) h += `<div class="${CL_MAL}">El navegador ha abierto una lente distinta de la guardada.
+    Esa calibración no valdría para esta cámara.</div>`;
   if(!esVivo()){
     h += `<div class="bt"><button class="p" id="altaAbre">Abrir ${nombreCamara(a.camaraId)}</button></div>
       <div class="bt"><button id="altaV1">Atrás</button></div>`;
   } else {
-    h += `<div class="bt"><button class="p" id="altaCap">Capturar la pared</button></div>
-      <div class="bt"><button id="altaV1">Atrás</button></div>`;
+    h += `<div class="${CL_NOTA}">En directo: <b>${S.src.w}×${S.src.h} px</b>${
+      S.zoomActual?` · zoom ×${fmt(S.zoomActual,1)}`:""}. Si la imagen se ve negra, cierra y vuelve a abrir.</div>
+      <div class="bt"><button class="p" id="altaCap">Capturar la pared</button></div>
+      <div class="bt"><button id="altaAbre">Reabrir</button><button id="altaV1">Atrás</button></div>`;
   }
   return h;
 }
@@ -122,16 +138,12 @@ function altaPaso5(){
   const a = altaEstado();
   const pf = a.camaraId ? perfilDeCamara(a.camaraId) : null;
   let h = `<h2>Lista para medir</h2>`;
-  if(!pf) return h + `<div class="nota">No encuentro la calibración de esta cámara. Algo ha fallado al guardar:
-    vuelve a Calibrar antes de medir con ella.</div>
+  if(!pf) return h + `<div class="${CL_MAL}">No encuentro la calibración de esta cámara. Algo ha fallado al
+    guardar: vuelve a Calibrar antes de medir con ella.</div>
     <div class="bt"><button class="p" id="altaFin">Terminar</button></div>`;
-  h += `<div class="res">
-      <div class="kv"><span>cámara</span><b>${nombreCamara(a.camaraId)}</b></div>
-      <div class="kv"><span>perfil</span><b>${pf.name}</b></div>
-      <div class="kv"><span>fotograma</span><b>${pf.w?pf.w+"×"+pf.h+" px":"—"}</b></div>
-      <div class="kv"><span>error del ajuste</span><b>${pf.datos?fmt(pf.datos.rms,2)+" px":"—"}</b></div>
-    </div>
-    <div class="nota">Queda seleccionada para medir en vivo. Si algún día cambias el zoom de este objetivo, o el
+  h += `<div class="${CL_NOTA}"><b>${nombreCamara(a.camaraId)}</b> · perfil «${pf.name}»<br>
+      ${pf.w?pf.w+"×"+pf.h+" px":"sin tamaño"}${pf.datos?" · error del ajuste "+fmt(pf.datos.rms,2)+" px":""}</div>
+    <div class="${CL_NOTA}">Queda seleccionada para medir en vivo. Si algún día cambias el zoom de este objetivo, o el
       navegador abre otra lente, la calibración deja de valer y hay que rehacerla: la propia pantalla avisa.</div>
     <div class="bt"><button class="p" id="altaMedir">Medir con ella</button>
       <button id="altaFin">Volver a Cámaras</button></div>`;
@@ -144,7 +156,7 @@ function altaUI(){
   if(a.paso===1) h += altaPaso1();
   else if(a.paso===2) h += altaPaso2();
   else if(a.paso===5) h += altaPaso5();
-  else h += `<div class="nota">Sigue en la pantalla de calibrar.</div>
+  else h += `<div class="${CL_NOTA}">Sigue en la pantalla de calibrar.</div>
     <div class="bt"><button class="p" id="altaCalib">Ir a calibrar</button></div>`;
   return h;
 }

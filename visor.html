@@ -882,7 +882,10 @@ async function cargaCapturas(){
 }
 /* Ganchos que pide alta.js. La navegación de esta página va por S.modo. */
 function altaIr(destino){
-  S.modo = destino==="medir" ? "directo" : (destino==="calib" ? "calib" : "camaras");
+  /* Igual que en la reducida: el paso 2 necesita ver el directo, y aquí el
+     directo vive en su pestaña. */
+  S.modo = (destino==="medir" || (destino==="paso" && altaEstado().paso===2)) ? "directo"
+         : (destino==="calib" ? "calib" : "camaras");
   if(typeof sincTabs==="function") sincTabs();
   pinta();
 }
@@ -1107,7 +1110,8 @@ function congela(){
 /* -------------------------------------------------------------- interfaz */
 function pinta(){
   const P=$("#panel"), m=S.modo;
-  if (m==="camaras") P.innerHTML = uiCamaras();
+  if (altaEnMarcha() && S.alta.paso===2) P.innerHTML = altaUI();
+  else if (m==="camaras") P.innerHTML = uiCamaras();
   else if (m==="calib") P.innerHTML = uiCalib();
   else if (m==="ajustes") P.innerHTML = uiAjustes();
   else P.innerHTML = uiMedida(m);
