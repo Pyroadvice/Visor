@@ -90,6 +90,7 @@ textarea{width:100%;min-height:80px;background:#0d1117;color:var(--txt);border:1
 <script src="ensayos.js"></script>
 <script src="calib.js"></script>
 <script src="datos.js"></script>
+<script src="version.js"></script>
 <script src="pantalla.js"></script>
 <script src="alta.js"></script>
 <script>
@@ -268,17 +269,7 @@ async function listaCamaras(){ try{ await navigator.mediaDevices.enumerateDevice
    que declara el perfil, así que hay que saber dónde estaba enfocado cada vez.
    `focusMode` y `focusDistance` solo existen en Chrome para Android; iOS Safari
    no los expone, y entonces no hay nada que leer ni que fijar. */
-/* ¿ESTOY VIENDO LA ÚLTIMA VERSIÓN? GitHub Pages sirve el HTML con
-   `cache-control: max-age=600`, así que el navegador se queda con la copia
-   anterior hasta diez minutos y en un móvil no hay recarga forzada cómoda.
-   `document.lastModified` es la fecha del documento que el navegador está
-   usando de verdad, venga de la red o de la caché: si no coincide con la del
-   último cambio, se está mirando una versión vieja y no un fallo. Sin esto, un
-   cambio publicado y una pantalla que no cambia son indistinguibles. */
-function selloVersion(){
-  const d = new Date(document.lastModified);
-  return isFinite(d) ? d.toLocaleString("es-ES") : "desconocida";
-}
+
 
 function leeEnfoque(track){
   const cap = track && track.getCapabilities ? track.getCapabilities() : null;

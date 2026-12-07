@@ -25,6 +25,7 @@ Habla en **español**, tono técnico y directo.
 | `datos.js` | Exportar e importar perfiles, cámaras y configuraciones |
 | `pantalla.js` | Pantalla completa y su superposición |
 | `alta.js` | **El asistente de alta de cámara**, compartido: conduce el recorrido, no calcula nada |
+| `version.js` | `selloVersion()` y la autodetección de versión vieja en caché |
 
 El cronómetro se desarrolla en su propia conversación y no comparte código
 con los visores: si trabajas en los visores, no lo toques, y al revés. Son
@@ -267,7 +268,18 @@ las dos páginas enseñan `selloVersion()`, que es `document.lastModified` del
 documento que el navegador está usando de verdad, venga de la red o de la
 caché: al pie de Ajustes en la reducida y en el bloque técnico de la completa.
 **Antes de diagnosticar que un cambio no surte efecto, comprueba esa fecha.**
-Para saltarse la caché en un móvil, abrir la dirección con `?v=` y un número.
+
+**Y la página se despega sola** (`compruebaVersion()`, en `version.js`). Al
+cargar hace una petición a su propia dirección saltándose la caché y compara el
+`last-modified` del servidor con `document.lastModified`; si el servidor es más
+nuevo, se recarga una vez con un `?v=` distinto, que estrena entrada de caché.
+Hacía falta porque un acceso directo de la pantalla de inicio tiene su propio
+almacén y puede quedarse clavado en una versión anterior mucho más de diez
+minutos, sin forma cómoda de forzarlo desde el móvil. Salvaguardas: una recarga
+por sesión como máximo (`sessionStorage`), margen de 2 s para el redondeo, y si
+no hay red o algo lanza, se calla. **No lo conviertas en un service worker**
+sin hablarlo: sería lo canónico, pero añade un almacén más que mantener y, mal
+hecho, deja la aplicación clavada de verdad y sin salida.
 
 ## Cómo se trabaja aquí
 
