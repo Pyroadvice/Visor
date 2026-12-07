@@ -355,6 +355,30 @@ El markdown sigue existiendo (`informeEnsayo()`, `informeVerif()`,
 `certificadoCalib()`, `listadoEnsayos()`) para pegar en otro sistema, pero ya
 no es lo que se ofrece primero.
 
+**No se llama certificado, se llama registro** (`registroCalibHtml()`). Un
+certificado lo emite un laboratorio acreditado; esto lo emite quien calibra su
+propio equipo. Llamarlo certificado invita a archivarlo como si acreditara
+trazabilidad al patrón nacional.
+
+**Condiciones y valores obtenidos son dos tablas, no una.** Las condiciones
+—distancia, altura de la lente, lecturas del inclinómetro al capturar, número
+de marcas— las fija quien calibra. Los valores obtenidos salen del ajuste. **δ
+y δρ están en medio**: se obtienen, pero por diferencia contra una condición,
+así que se dan con la cadena entera a la vista, `lectura → ajuste = diferencia`,
+y no sueltos, que es como parecían un parámetro tecleado. Lo señaló el usuario
+y tenía razón en la distinción.
+
+**Cada constante va con una columna de qué es.** Un registro cuyo lector no
+sabe qué significa «fRel» o «rms» no documenta nada.
+
+**El aparato se identifica, no solo el objetivo.** Una cámara es un objetivo
+*de* un móvil; sin marca, modelo y número de serie el registro no apunta a
+ningún equipo. Va en los tres registros.
+
+**La fecha de la calibración se propone y se puede corregir**, sin hora: la del
+ajuste guardado es la del día en que se pulsó el botón, que no siempre es la que
+documenta el registro.
+
 **El criterio de verificación lo escribe quien verifica** (`verifCfg()`,
 `uiCriterioV()`). El 4 % sale de dividir entre cinco el ±20 % de categoría T,
 pero un cliente que solo hace F4 tiene ±30 % y su criterio es 30/5 = 6 %:

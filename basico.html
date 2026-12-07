@@ -805,7 +805,7 @@ function pinta(){
     <div class="bt">
       <button class="p" id="impEns">Imprimir el informe</button>
       <button id="impVer">Registro de verificación</button>
-      <button id="impCal">Certificado de calibración</button>
+      <button id="impCal">Registro de calibración</button>
     </div>
     <details style="margin-top:8px"><summary style="cursor:pointer;color:var(--dim);font-size:13px">
       Datos de emisión: quién firma, logotipo, referencia del formato</summary>
@@ -888,7 +888,7 @@ function ata(){
   ataEmisionV(); ataCriterioV();
   on("impEns","click",()=>imprimeDoc(informeEnsayoHtml(),"Informe de verificación de altura"));
   on("impVer","click",()=>imprimeDoc(registroVerifHtml(),"Registro de verificación de equipo"));
-  on("impCal","click",()=>imprimeDoc(certificadoCalibHtml(),"Certificado de calibración"));
+  on("impCal","click",()=>imprimeDoc(registroCalibHtml(),"Registro de calibración de objetivo"));
   on("inf","click",()=>{ const t=$("#infTxt"); t.value=informeEnsayo(); t.select();
     navigator.clipboard?.writeText(t.value); });
   on("desc","click",()=>{

@@ -29,7 +29,8 @@ function emiLee(){
   let E = {};
   try{ E = JSON.parse(localStorage.getItem(EMI_KEY)||"{}") || {}; }catch(e){ E = {}; }
   return Object.assign({local:"", operador:"", revisor:"", fechaVer:"", fechaRev:"",
-                        formatoRef:"", logo:"", obs:"", incU:false}, E);
+                        formatoRef:"", logo:"", obs:"", incU:false,
+                        aparato:"", aparatoSerie:"", fechaCal:""}, E);
 }
 function emiGuarda(E){ try{ localStorage.setItem(EMI_KEY, JSON.stringify(E)); }catch(e){} }
 
@@ -75,7 +76,10 @@ function regEquipo(){
   const p = perfil(), c = S.camaraId ? camara(S.camaraId) : null;
   const D = p && p.datos;
   const f = D && D.fecha ? new Date(D.fecha) : null;
-  return `<tr><th>Cámara</th><td>${regEsc(c?c.nombre:(S.camaraId?nombreCamara(S.camaraId):"—"))}</td>
+  const E = emiLee();
+  return `<tr><th>Equipo</th><td>${regEsc(E.aparato||"—")}</td>
+      <th>Nº de serie</th><td>${regEsc(E.aparatoSerie||"—")}</td></tr>
+    <tr><th>Objetivo</th><td>${regEsc(c?c.nombre:(S.camaraId?nombreCamara(S.camaraId):"—"))}</td>
       <th>Perfil óptico</th><td>${regEsc(p?p.name:"—")}</td></tr>
     <tr><th>Fotograma</th><td>${S.src?S.src.w+"×"+S.src.h+" px":"—"}</td>
       <th>Calibrado el</th><td>${(f&&isFinite(f))?regEsc(f.toLocaleDateString("es-ES")):"sin fecha"}</td></tr>`;
@@ -248,56 +252,109 @@ function registroVerifHtml(){
 }
 
 /* ------------------------------------- 3 · certificado de calibración */
-function certificadoCalibHtml(p){
+/* ---------------------------- 3 · registro de calibración del objetivo
+
+   NO SE LLAMA CERTIFICADO. Un certificado lo emite un laboratorio acreditado;
+   esto lo emite quien calibra su propio equipo. Llamarlo certificado invita a
+   archivarlo como si acreditara trazabilidad al patrón nacional, que no es el
+   caso.
+
+   Y SE SEPARAN DOS COSAS QUE NO SON LA MISMA. Las condiciones son cómo se hizo
+   la calibración —a qué distancia, a qué altura, con el móvil cómo de inclinado
+   y con cuántas marcas— y las fija quien calibra. Los valores obtenidos son lo
+   que salió del ajuste. δ y δρ están en medio: se obtienen, pero POR DIFERENCIA
+   contra una condición, así que se dan con la cadena entera a la vista —lectura
+   del inclinómetro, ángulo del ajuste, diferencia— y no sueltos, que es como
+   parecían un parámetro que alguien hubiera tecleado. */
+function registroCalibHtml(p){
   p = p || perfil();
   const E = emiLee();
-  if(!p) return `<div class="doc">${regCabecera("CERTIFICADO DE CALIBRACIÓN DE OBJETIVO")}
+  if(!p) return `<div class="doc">${regCabecera("REGISTRO DE CALIBRACIÓN DE OBJETIVO")}
     <p>No hay perfil óptico seleccionado.</p></div>`;
-  const D = p.datos, f = D && D.fecha ? new Date(D.fecha) : null;
+  const D = p.datos;
+  const fIso = D && D.fecha ? String(D.fecha).slice(0,10) : "";
+  const fecha = E.fechaCal || fIso;
+  const g = (v,n,u) => isFinite(+v) ? fmt(+v,n)+(u||"") : "—";
+  /* La cadena del ángulo: lo que leyó el inclinómetro al capturar, lo que
+     resolvió el ajuste, y su diferencia. */
+  const cad = (lect, ajus, dlt) =>
+    (lect===null||lect===undefined?"—":fmt(+lect,2)+"°") + " → " +
+    (isFinite(+ajus)?fmt(+ajus,2)+"°":"—") + " = " +
+    (isFinite(+dlt)?(+dlt>=0?"+":"")+fmt(+dlt,3)+"°":"—");
+
   return `<div class="doc">
-  ${regCabecera("CERTIFICADO DE CALIBRACIÓN DE OBJETIVO")}
-  <h4>1 · Objetivo y procedencia</h4>
+  ${regCabecera("REGISTRO DE CALIBRACIÓN DE OBJETIVO")}
+  <h4>1 · Identificación</h4>
   <table>
-    <tr><th>Perfil</th><td>${regEsc(p.name)}</td>
-      <th>Cámara</th><td>${regEsc(p.camaraId?nombreCamara(p.camaraId):"perfil de archivo")}</td></tr>
+    <tr><th>Equipo</th><td>${regEsc(E.aparato||"—")}</td>
+      <th>Nº de serie</th><td>${regEsc(E.aparatoSerie||"—")}</td></tr>
+    <tr><th>Objetivo</th><td>${regEsc(p.camaraId?nombreCamara(p.camaraId):"perfil de archivo")}</td>
+      <th>Perfil</th><td>${regEsc(p.name)}</td></tr>
     <tr><th>Uso</th><td>${regEsc(p.uso||"—")}</td>
-      <th>Fotograma</th><td>${(p.w&&p.h)?p.w+"×"+p.h+" px":"—"}</td></tr>
-    <tr><th>Fecha de la calibración</th><td>${(f&&isFinite(f))?regEsc(f.toLocaleString("es-ES")):"no registrada"}</td>
-      <th>Marcas del ajuste</th><td>${(D&&D.puntos)?D.puntos.length:"—"}</td></tr>
-    <tr><th>Distancia lente → superficie</th><td>${(D&&isFinite(+D.d))?fmt(+D.d,1)+" cm":"—"}</td>
-      <th>Altura de la lente</th><td>${(D&&isFinite(+D.hCam))?fmt(+D.hCam,1)+" cm":"—"}</td></tr>
+      <th>Fecha de la calibración</th><td>${fecha?regEsc(regFechaEs(fecha)):"no registrada"}</td></tr>
   </table>
-  ${D?"":`<p class="meta"><b>Este perfil no conserva el registro del ajuste</b>, así que no puede certificarse
+  ${D?"":`<p class="meta"><b>Este perfil no conserva el registro del ajuste</b>, así que no puede documentarse
     su procedencia. Recalíbralo antes de usarlo como instrumento de verificación.</p>`}
 
-  <h4>2 · Constantes obtenidas</h4>
-  <table class="reg">
-    <tr><th>fRel</th><th>y0Rel</th><th>δ frontal</th><th>δρ lateral</th><th>u(f)</th><th>Error del ajuste</th></tr>
-    <tr><td class="n">${isFinite(+p.fRel)?fmt(+p.fRel,5):"—"}</td>
-      <td class="n">${isFinite(+p.y0Rel)?fmt(+p.y0Rel,5):"—"}</td>
-      <td class="n">${isFinite(+p.delta)?fmt(+p.delta,3)+"°":"—"}</td>
-      <td class="n">${isFinite(+p.deltaRoll)?fmt(+p.deltaRoll,3)+"°":"—"}</td>
-      <td class="n">${isFinite(+p.uF)?fmt(+p.uF,2)+" %":"—"}</td>
-      <td class="n">${(D&&isFinite(+D.rms))?fmt(+D.rms,2)+" px":"—"}</td></tr>
-  </table>
-  <p class="meta"><b>Este certificado establece las constantes ópticas del objetivo; no acredita por sí solo que
-  el equipo mida correctamente.</b> Eso lo establece el registro de verificación de funcionamiento.</p>
-
-  <h4>3 · Validez</h4>
+  <h4>2 · Condiciones de la calibración</h4>
   <table>
-    <tr><th>Resolución</th><td colspan="3">La focal se guarda relativa a la altura del fotograma: un cambio de
-      resolución que conserve la relación de aspecto no invalida la calibración; un cambio de campo de visión
-      —otro zoom, otra lente— sí.</td></tr>
-    <tr><th>Enfoque</th><td colspan="3">El f obtenido es la distancia imagen y depende de la distancia de
-      enfoque de la captura: calibrar cerca para medir lejos desplaza la escala en ≈f_lente/s, y esa diferencia
-      no está recogida en la u(f) declarada.</td></tr>
-    <tr><th>Vigencia</th><td colspan="3">La fija el plan de calibraciones de quien la usa. La calibración deja
+    <tr><th>Referencia empleada</th><td colspan="3">marcas de altura conocida sobre una vertical, medidas con
+      equipo de medición de longitud</td></tr>
+    <tr><th>Distancia lente → superficie</th><td>${D?g(D.d,1," cm"):"—"}</td>
+      <th>Altura de la lente sobre el origen</th><td>${D?g(D.hCam,1," cm"):"—"}</td></tr>
+    <tr><th>Lectura del inclinómetro, frontal</th><td>${(D&&D.sensor!==null&&D.sensor!==undefined)?g(D.sensor,2,"°"):"no tomada"}</td>
+      <th>Lectura del inclinómetro, lateral</th><td>${(D&&D.sensorRoll!==null&&D.sensorRoll!==undefined)?g(D.sensorRoll,2,"°"):"no tomada"}</td></tr>
+    <tr><th>Marcas empleadas</th><td>${(D&&D.puntos)?D.puntos.length:"—"}</td>
+      <th>Fotograma</th><td>${(p.w&&p.h)?p.w+"×"+p.h+" px":"—"}</td></tr>
+  </table>
+
+  <h4>3 · Valores obtenidos</h4>
+  <table class="reg">
+    <tr><th>Magnitud</th><th>Qué es</th><th>Valor</th></tr>
+    <tr><td>Focal relativa, fRel</td>
+      <td>distancia imagen dividida por la altura del fotograma; convierte filas de píxel en ángulos</td>
+      <td class="n">${g(p.fRel,5)}</td></tr>
+    <tr><td>Centro óptico relativo, y0Rel</td>
+      <td>fila del fotograma donde el eje óptico corta la imagen, en fracción de su altura</td>
+      <td class="n">${g(p.y0Rel,5)}</td></tr>
+    <tr><td>Desalineación frontal, δ</td>
+      <td>lo que el eje óptico se desvía de lo que marca el inclinómetro, por el montaje del sensor:
+        lectura → ajuste = diferencia</td>
+      <td class="n">${regEsc(cad(D?D.sensor:null, D?D.phi:null, p.delta))}</td></tr>
+    <tr><td>Desalineación lateral, δρ</td>
+      <td>lo mismo en el giro lateral de la imagen</td>
+      <td class="n">${regEsc(cad(D?D.sensorRoll:null, D?D.rho:null, p.deltaRoll))}</td></tr>
+    <tr><td>Error del ajuste, rms</td>
+      <td>cuánto se separan las marcas de donde el modelo dice que deberían estar; mide si el ajuste describe
+        bien la óptica, no si la medida será exacta</td>
+      <td class="n">${D?g(D.rms,2," px"):"—"}</td></tr>
+    <tr><td>Incertidumbre asignada a la focal</td>
+      <td>lo que se declara que puede valer de más o de menos la focal, y que entra en la incertidumbre de
+        cada altura medida</td>
+      <td class="n">${g(p.uF,2," %")}</td></tr>
+  </table>
+  <p class="meta"><b>Este registro establece las constantes ópticas del objetivo; no acredita por sí solo que el
+  equipo mida correctamente.</b> Eso lo establece el registro de verificación de funcionamiento. Verificación
+  interna: no es un certificado de calibración trazable al patrón nacional.</p>
+
+  <h4>4 · Validez</h4>
+  <table>
+    <tr><th>Resolución</th><td colspan="3">la focal se guarda relativa a la altura del fotograma: un cambio de
+      resolución que conserve la proporción no invalida la calibración; un cambio de campo de visión —otro zoom,
+      otra lente— sí.</td></tr>
+    <tr><th>Enfoque</th><td colspan="3">la focal obtenida es la distancia imagen y depende de dónde estuviera
+      enfocado al capturar: calibrar cerca para medir lejos desplaza la escala, y esa diferencia no está
+      recogida en la incertidumbre declarada.</td></tr>
+    <tr><th>Vigencia</th><td colspan="3">la fija el plan de calibraciones de quien la usa. La calibración deja
       de representar al equipo si cambia el objetivo, el zoom o el aparato.</td></tr>
   </table>
   ${regObs()}
   ${regFirmas()}
   </div>`;
 }
+
+/* El nombre viejo sigue funcionando, pero lo que emite es el registro. */
+const certificadoCalibHtml = registroCalibHtml;
 
 /* ------------------------------------------------------------- emisión */
 function uiEmisionV(){
@@ -314,6 +371,14 @@ function uiEmisionV(){
     value="${regEsc(E.fechaRev||E.fechaVer||regHoy())}"></div>
   <div class="row"><label>Referencia del formato</label><input id="emRef" value="${regEsc(E.formatoRef)}"
     placeholder="p. ej. F01.IV06.P06"></div>
+  <div class="row"><label>Equipo (aparato)</label><input id="emApa" value="${regEsc(E.aparato)}"
+    placeholder="marca y modelo del móvil"></div>
+  <div class="row"><label>Nº de serie del equipo</label><input id="emApaS" value="${regEsc(E.aparatoSerie)}"
+    placeholder="o código interno"></div>
+  <div class="row"><label>Fecha de la calibración</label><input type="date" id="emFecC"
+    value="${regEsc(E.fechaCal || ((perfil()&&perfil().datos&&perfil().datos.fecha)?String(perfil().datos.fecha).slice(0,10):""))}"></div>
+  <div class="note nota" style="margin:2px 0 0">La fecha de calibración se propone con la del ajuste guardado.
+  Cámbiala si el registro documenta una calibración hecha otro día.</div>
   <div class="row"><label>Logotipo</label>
     <label class="mini" style="flex:0 0 auto;padding:7px 10px;border:1px solid var(--line);border-radius:5px">
       ${E.logo?"Cambiar":"Cargar"}<input type="file" accept="image/*" id="emLogo" style="display:none"></label>
@@ -333,7 +398,8 @@ function ataEmisionV(){
   const campo=(id,k)=>on(id,"change",e=>{ const E=emiLee(); E[k]=e.target.value; emiGuarda(E); pinta(); });
   campo("emLoc","local"); campo("emFec","fechaVer"); campo("emOp","operador");
   campo("emRev","revisor"); campo("emFecR","fechaRev"); campo("emRef","formatoRef");
-  campo("emObs","obs");
+  campo("emObs","obs"); campo("emApa","aparato"); campo("emApaS","aparatoSerie");
+  campo("emFecC","fechaCal");
   on("emU","change",e=>{ const E=emiLee(); E.incU=e.target.checked; emiGuarda(E); });
   on("emLogoNo","click",()=>{ const E=emiLee(); E.logo=""; emiGuarda(E); pinta(); });
   on("emLogo","change",e=>{
