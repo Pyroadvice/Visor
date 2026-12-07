@@ -69,13 +69,16 @@ function verifTramoDe(hReal, d){
    una condición que invalida ESTA verificación, y se dice como tal. */
 function verifEstado(){
   const p = perfil(), c = S.camaraId ? camara(S.camaraId) : null, L = [];
-  const add = (clave, ok, texto) => L.push({clave, ok, texto});
+  /* `clave` es para el código; `titulo` es lo que lee una persona en el
+     registro. Imprimir la clave dejaba filas como «antiguedad» en un
+     documento de calidad. */
+  const add = (clave, titulo, ok, texto) => L.push({clave, titulo, ok, texto});
 
-  add("perfil", !!p, p ? "perfil óptico aplicado: "+p.name
+  add("perfil", "Perfil óptico", !!p, p ? "perfil óptico aplicado: "+p.name
                        : "no hay perfil óptico aplicado: la medida no tiene escala");
 
   if(p && c){
-    add("objetivo", p.camaraId===c.id,
+    add("objetivo", "Correspondencia perfil-cámara", p.camaraId===c.id,
       p.camaraId===c.id ? "el perfil corresponde a la cámara en uso"
         : "el perfil aplicado NO es el de la cámara en uso: la escala no es la de este objetivo");
   }
@@ -83,7 +86,7 @@ function verifEstado(){
   /* La lente que el navegador abrió de verdad. Es la comprobación que faltaba
      el día que una cascada a facingMode abrió otro objetivo y dio un 46 % de
      error de escala. */
-  add("lente", S.camDistinta!==true,
+  add("lente", "Lente abierta", S.camDistinta!==true,
     S.camDistinta===true ? "el navegador ha abierto una lente distinta de la guardada"
                          : "la lente abierta es la guardada para esta cámara");
 
@@ -91,7 +94,7 @@ function verifEstado(){
      otro zoom no vale, aunque sea la misma lente. */
   if(c && c.zoom!==null && c.zoom!==undefined && S.zoomActual){
     const dif = Math.abs(S.zoomActual - c.zoom) > 0.05;
-    add("zoom", !dif, dif ? "el zoom actual (×"+fmt(S.zoomActual,2)+") no es el guardado (×"+fmt(c.zoom,2)+")"
+    add("zoom", "Zoom", !dif, dif ? "el zoom actual (×"+fmt(S.zoomActual,2)+") no es el guardado (×"+fmt(c.zoom,2)+")"
                           : "zoom ×"+fmt(c.zoom,2)+", el mismo de la calibración");
   }
 
@@ -99,7 +102,7 @@ function verifEstado(){
      que la conserve no rompe nada, porque la focal se guarda relativa. */
   if(p && S.src && p.w && p.h){
     const aC = p.w/p.h, aE = S.src.w/S.src.h, ok = Math.abs(aC-aE) < 0.01;
-    add("fotograma", ok, ok
+    add("fotograma", "Fotograma", ok, ok
       ? "fotograma "+S.src.w+"×"+S.src.h+" px, misma relación de aspecto que la calibración"
       : "la relación de aspecto ("+S.src.w+"×"+S.src.h+") no es la de la calibración ("+p.w+"×"+p.h+"): "
         +"el campo de visión ha cambiado y la calibración no vale");
@@ -109,11 +112,11 @@ function verifEstado(){
     const f = new Date(p.datos.fecha), ms = Date.now()-f.getTime();
     const meses = ms/(1000*60*60*24*30.44);
     const ok = isFinite(meses) && meses <= VERIF_MESES;
-    add("antiguedad", ok, isFinite(meses)
+    add("antiguedad", "Antigüedad de la calibración", ok, isFinite(meses)
       ? "calibración de hace "+fmt(meses,1)+" meses"+(ok?"":", por encima de los "+VERIF_MESES+" de referencia")
       : "la calibración no registra fecha");
   } else if(p){
-    add("antiguedad", false, "el perfil no guarda registro de calibración: no se puede fechar");
+    add("antiguedad", "Antigüedad de la calibración", false, "el perfil no guarda registro de calibración: no se puede fechar");
   }
   return L;
 }
@@ -238,7 +241,7 @@ function informeVerif(){
     +"invalidar una calibración sin que se note son las condiciones de abajo, y se comprueban solas. La limpieza "
     +"de la lente y la nitidez no se preguntan aquí porque, si fallan, los puntos del apartado 3 salen mal.","");
   _vCab(L,"Comprobación","Resultado");
-  V.estado.forEach(e=>_vFila(L, e.clave, (e.ok?"✓ ":"✗ ")+e.texto));
+  V.estado.forEach(e=>_vFila(L, e.titulo, (e.ok?"Correcto — ":"**ATENCIÓN** — ")+e.texto));
   L.push("");
 
   L.push("## 3. Verificación de medidas","",
