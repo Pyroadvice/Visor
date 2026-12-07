@@ -1223,12 +1223,46 @@ function comoLeido(p){
 /* La casilla de lectura y, si la hay, la propuesta pendiente de aceptar.
    Compartida por las dos páginas: el flujo de validación de un dato que va a
    un registro no puede depender de por qué pantalla se entró. */
+/* Lo que se teclea es lo que marca el display, tal cual: «1:30,25» o «90,25».
+   segundosDe() es estricta porque la usa el lector del display, donde una
+   lectura sin separadores sería un número disparatado con pinta de bueno.
+   Aquí, escribiendo una persona, un número suelto son segundos y ya está. */
+function segLectura(txt){
+  const t=String(txt==null?"":txt).replace(/\s+/g,"");
+  if(!t) return NaN;
+  if(t.indexOf(":")<0){
+    if(!/^\d{1,6}([,.]\d{1,3})?$/.test(t)) return NaN;
+    return Math.round(parseFloat(t.replace(",","."))*1000)/1000;
+  }
+  return segundosDe(t);
+}
+/* El teclado del móvil no trae «:» en ningún modo numérico, y el alfabético
+   para teclear una hora es absurdo. Por eso el campo va con inputmode="none"
+   —que pide al navegador que no saque el suyo— y las teclas las pone la
+   página: diez cifras, coma, dos puntos y borrar. */
+const TECLAS=["1","2","3","4","5","6","7","8","9",":","0",","];
 function uiLectura(p){
   const pend = p.prop && (p.cron===null||p.cron===undefined);
+  const txt = pend ? p.prop.texto
+    : (p.cronTxt!==undefined && p.cronTxt!=="") ? p.cronTxt
+    : (p.cron===null||p.cron===undefined) ? "" : fmt(p.cron,3);
+  const seg = segLectura(txt);
   let h=`<div class="pt-r"><span>Lectura</span>
-    <input type="number" step="0.001" class="pc${pend?" prop":""}" data-id="${p.id}"
-      value="${pend?esc(p.prop.seg):(p.cron??"")}"
-      placeholder="lo que marca el display"><span class="u">s</span></div>`;
+    <input type="text" inputmode="none" autocomplete="off" class="pc${pend?" prop":""}" data-id="${p.id}"
+      value="${esc(txt)}" placeholder="lo que marca el display"
+      style="font-family:ui-monospace,monospace"><span class="u">${txt.indexOf(":")>=0?"":"s"}</span></div>
+    <div class="tecl" data-id="${p.id}">
+      ${TECLAS.map(k=>`<button type="button" class="tk" data-k="${k}">${k}</button>`).join("")}
+      <button type="button" class="tk" data-k="&lt;">⌫</button>
+      <button type="button" class="tk tkok">Listo</button>
+    </div>`;
+  /* Si lleva «:» se enseña a cuántos segundos equivale: es lo que entra en el
+     cálculo, y conviene que se vea antes de firmar el registro. */
+  if(txt && isFinite(seg) && txt.indexOf(":")>=0)
+    h+=`<div class="note" style="margin:3px 0 0">= ${fmt(seg,3)} s</div>`;
+  else if(txt && !isFinite(seg))
+    h+=`<div class="note" style="color:var(--bad);margin:3px 0 0">No entiendo esa lectura. Escríbela como
+      <b>1:30,25</b> o como <b>90,25</b>. Mientras tanto el punto no cuenta.</div>`;
   if(pend) h+=`<div class="note" style="color:var(--warn);margin:4px 0 0">Leído de la foto:
     <b>${esc(p.prop.texto)}</b> = ${fmt(p.prop.seg,3)} s. <b>Compruébalo contra la imagen</b> y acéptalo, o
     corrígelo escribiendo encima. Mientras tanto el punto no cuenta.</div>
@@ -1254,18 +1288,39 @@ function ataLectura(){
   }));
   document.querySelectorAll(".pok").forEach(b=>b.addEventListener("click",e=>{
     const p=porId(e.currentTarget.dataset.id); if(!p||!p.prop) return;
-    p.cron=p.prop.seg; p.lectura="aceptada"; guarda(); pinta();}));
+    p.cron=p.prop.seg; p.cronTxt=p.prop.texto; p.lectura="aceptada"; guarda(); pinta();}));
   /* «input» recalcula en vivo sin rehacer la página, para que teclear no
      cierre el teclado del móvil. «change», al salir, ya repinta entero. */
+  const pon=el=>{
+    const p=porId(el.dataset.id); if(!p) return null;
+    const t=String(el.value||"").trim();
+    if(t===""){ p.cron=null; delete p.cronTxt; delete p.lectura; return p; }
+    const s=segLectura(t);
+    p.cronTxt=t;
+    if(isFinite(s)&&s>=0){ p.cron=s; p.lectura = p.prop ? "corregida" : "tecleada"; }
+    else { p.cron=null; delete p.lectura; }   /* un texto que no entiendo no es lectura */
+    return p;
+  };
+  const tecladoDe=id=>document.querySelector('.tecl[data-id="'+id+'"]');
+  const cierraTeclados=()=>document.querySelectorAll(".tecl").forEach(t=>t.classList.remove("on"));
   document.querySelectorAll(".pc").forEach(x=>{
-    const pon=e=>{
-      const p=porId(e.target.dataset.id); if(!p) return false;
-      p.cron=e.target.value===""?null:+e.target.value;
-      if(p.cron===null) delete p.lectura;
-      else p.lectura = p.prop ? "corregida" : "tecleada";
-      return true;};
-    x.addEventListener("input",e=>{ if(pon(e)) refrescaVivo(); });
-    x.addEventListener("change",e=>{ if(pon(e)){ guarda(); pinta(); } });});
+    x.addEventListener("focus",()=>{ cierraTeclados(); const t=tecladoDe(x.dataset.id); if(t) t.classList.add("on"); });
+    x.addEventListener("input",()=>{ if(pon(x)) refrescaVivo(); });
+    x.addEventListener("change",()=>{ if(pon(x)){ guarda(); pinta(); } });});
+  document.querySelectorAll(".tecl .tk").forEach(b=>b.addEventListener("click",e=>{
+    const t=e.currentTarget.parentNode, el=document.querySelector('.pc[data-id="'+t.dataset.id+'"]');
+    if(!el) return;
+    const k=e.currentTarget.dataset.k;
+    if(k===undefined){ pon(el); guarda(); pinta(); return; }   /* Listo */
+    let a=el.selectionStart, z=el.selectionEnd;
+    if(a===null||a===undefined){ a=z=el.value.length; }
+    if(k==="<"){ if(a===z&&a>0) a--; el.setRangeText("",a,z,"end"); }
+    else el.setRangeText(k,a,z,"end");
+    pon(el); refrescaVivo();
+    /* Se devuelve el foco para que el cursor siga donde estaba; con
+       inputmode="none" esto no saca el teclado del sistema. */
+    el.focus();
+  }));
 }
 
 /* ---------------------------------------------------------------------------

@@ -122,3 +122,23 @@ a{color:var(--acc)}
 #guia s{position:absolute;left:0;right:0;top:100%;text-decoration:none;text-align:center;
   font-size:10px;color:var(--org);padding-top:4px;text-shadow:0 1px 3px #000}
 input.prop{border-color:var(--warn);background:rgba(210,153,34,.10)}
+
+/* ------------------------------------------- teclado de lectura de tiempos */
+.tecl{display:none;grid-template-columns:repeat(3,1fr);gap:6px;margin:8px 0 0}
+.tecl.on{display:grid}
+.tecl .tk{padding:12px 0;font-size:17px;font-family:ui-monospace,monospace;background:#21262d;
+  border:1px solid var(--line);border-radius:6px;color:var(--txt);cursor:pointer}
+.tecl .tk:active{background:#2d333b}
+.tecl .tkok{grid-column:span 2;font-family:inherit;font-size:13px;font-weight:600}
+@media print{ .tecl{display:none!important} }
+
+/* ----------------------------------------------- bloques plegados (details) */
+details.plega{border:1px solid var(--line);border-radius:7px;margin:14px 0 0;background:#0f1419}
+details.plega>summary{list-style:none;cursor:pointer;padding:10px 12px;font-size:13px;font-weight:600;
+  color:var(--txt);display:flex;align-items:center;gap:7px}
+details.plega>summary::-webkit-details-marker{display:none}
+details.plega>summary::before{content:"▸";color:var(--dim);font-size:11px}
+details.plega[open]>summary::before{content:"▾"}
+details.plega>summary+*{margin:0 10px 10px}
+details.plega .card{border:0;background:transparent;padding:0}
+@media print{ details.plega{border:0} details.plega>summary{display:none} }

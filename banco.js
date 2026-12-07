@@ -722,6 +722,91 @@ setTimeout(async () => {
   ok("y la basica lo tiene por cargar el mismo motor",
      /crono\.js/.test(fs.readFileSync(path.join(AQUI, "crono-basico.html"), "utf8")), true);
 
+
+  console.log("\n== la lectura se escribe como la marca el display ==");
+  const segL = w.eval("segLectura");
+  ok("«1:30,25» son 90,25 s", segL("1:30,25"), 90.25, 1e-9);
+  ok("«0:00:10,00» son 10 s", segL("0:00:10,00"), 10, 1e-9);
+  ok("«90,25» suelto son segundos", segL("90,25"), 90.25, 1e-9);
+  ok("«180» sin decimales tambien", segL("180"), 180, 1e-9);
+  ok("«180.5» con punto tambien", segL("180.5"), 180.5, 1e-9);
+  ok("vacio no es lectura", Number.isNaN(segL("")), true);
+  ok("un texto cualquiera tampoco", Number.isNaN(segL("tres")), true);
+  ok("ni un numero disparatado de digitos", Number.isNaN(segL("1234567")), true);
+  /* segundosDe sigue estricta: la usa el lector, donde unos digitos sin
+     separador serian un numero enorme con pinta de bueno. */
+  ok("segundosDe no acepta un numero suelto", Number.isNaN(w.eval("segundosDe")("180")), true);
+
+  console.log("\n== el teclado de la pagina, porque el del movil no trae «:» ==");
+  w.eval(`
+    D.tab="ext"; D.metodoExt="foto"; SYNC.off=0; SYNC.u=28;
+    D.proc.ext.puntos=nuevosPuntos([180]);
+    D.proc.ext.puntos[0].utc=1764000000000; D.proc.ext.puntos[0].cron=0; D.proc.ext.puntos[0].cronTxt="0:00,00";
+    D.proc.ext.puntos[1].utc=1764000180000; D.proc.ext.puntos[1].cron=null;
+    delete D.proc.ext.puntos[1].cronTxt; delete D.proc.ext.puntos[1].prop;
+    pinta();
+  `);
+  const idPt = w.eval(`D.proc.ext.puntos[1].id`);
+  const campo = w.document.querySelector('.pc[data-id="' + idPt + '"]');
+  ok("el campo es de texto, no numerico", campo.getAttribute("type"), "text");
+  ok("y pide al navegador que no saque su teclado", campo.getAttribute("inputmode"), "none");
+  const teclas = w.document.querySelectorAll('.tecl[data-id="' + idPt + '"] .tk');
+  ok("hay doce teclas mas borrar y listo", teclas.length, 14);
+  const etiquetas = Array.from(teclas).map(b => b.dataset.k).filter(Boolean);
+  ok("estan los diez digitos", "0123456789".split("").every(d => etiquetas.includes(d)), true);
+  ok("esta la coma", etiquetas.includes(","), true);
+  ok("estan los dos puntos", etiquetas.includes(":"), true);
+  ok("el teclado arranca cerrado", teclas[0].parentNode.classList.contains("on"), false);
+  campo.dispatchEvent(new w.Event("focus"));
+  ok("y se abre al entrar en el campo", teclas[0].parentNode.classList.contains("on"), true);
+  const pulsa = k => Array.from(teclas).find(b => b.dataset.k === k).click();
+  "1:30,25".split("").forEach(pulsa);
+  ok("tecleando con ellas sale la lectura", campo.value, "1:30,25");
+  ok("y el punto queda en segundos", w.eval(`D.proc.ext.puntos[1].cron`), 90.25, 1e-9);
+  ok("marcada como tecleada", w.eval(`D.proc.ext.puntos[1].lectura`), "tecleada");
+  pulsa("<");
+  ok("borrar quita el ultimo caracter", campo.value, "1:30,2");
+  ok("y el punto se recalcula", w.eval(`D.proc.ext.puntos[1].cron`), 90.2, 1e-9);
+  /* Un texto que no se entiende no es una lectura a medias: no cuenta. */
+  campo.value = "1:3x"; campo.dispatchEvent(new w.Event("change"));
+  ok("un texto que no entiendo deja el punto sin lectura", w.eval(`D.proc.ext.puntos[1].cron`), null);
+  ok("y lo dice en pantalla", /No entiendo esa lectura/.test(
+     w.document.getElementById("app").innerHTML), true);
+  ok("el punto no entra en resultados",
+     w.eval(`resultados().filter(x=>!x.origen&&!x.vacio).length`), 0);
+  campo.value = "3:00,10"; campo.dispatchEvent(new w.Event("change"));
+  ok("corregido, vuelve a contar",
+     w.eval(`resultados().filter(x=>!x.origen&&!x.vacio).length`), 1);
+  ok("y enseña a cuantos segundos equivale",
+     /= 180,100 s/.test(w.document.getElementById("app").innerHTML), true);
+
+  console.log("\n== la basica: criterio plegado y tabla unica ==");
+  wBas.eval(`vista="verificar"; D.tab="ext"; pinta();`);
+  let hb = wBas.document.getElementById("app").innerHTML;
+  ok("el criterio va en un desplegable", /<details class="plega"/.test(hb), true);
+  ok("cerrado de salida", wBas.document.querySelector("details.plega").hasAttribute("open"), false);
+  ok("con su titulo visible", /<summary>Criterio aplicado<\/summary>/.test(hb), true);
+  ok("y un boton para cambiarlo", !!wBas.document.getElementById("bCrit"), true);
+  wBas.document.getElementById("bCrit").click();
+  ok("que lleva a Ajustes", wBas.eval(`vista`), "ajustes");
+  wBas.eval(`vista="verificar"; D.tab="disp"; pinta();`);
+  hb = wBas.document.getElementById("app").innerHTML;
+  ok("en «Este movil» tambien va plegado", /<details class="plega"/.test(hb), true);
+  /* La otra <table> que puede haber es la del criterio por tramos, dentro del
+     desplegable; lo que no puede haber son dos tablas de puntos. */
+  ok("una sola cabecera de puntos", (hb.match(/<th>Punto<\/th>/g) || []).length, 1);
+  ok("y ninguna tabla de resultados aparte", /<th>Máximo<\/th>/.test(hb), false);
+  ok("sin un segundo titulo de Resultado", /<h2>Resultado<\/h2>/.test(hb), false);
+  ok("con las columnas de las dos", /<th>Punto<\/th>[\s\S]*?<th>Hora UTC<\/th>[\s\S]*?<th>Lectura<\/th>[\s\S]*?<th>Error \(s\)<\/th>/.test(hb), true);
+  ok("y el boton de intervalos", !!wBas.document.getElementById("bIntv"), true);
+  wBas.document.getElementById("bIntv").click();
+  ok("que tambien lleva a Ajustes", wBas.eval(`vista`), "ajustes");
+  ok("«res» sigue existiendo, que el motor lo refresca",
+     !!wBas.eval(`vista="verificar"; D.tab="disp"; pinta(); document.getElementById("res")`), true);
+  wBas.eval(`D.tab="ext"; vista="verificar"; pinta();`);
+  ok("en el externo siguen las dos, que ahi se teclea entre medias",
+     /<h2>Resultado<\/h2>/.test(wBas.document.getElementById("app").innerHTML), true);
+
   console.log(`\n${"=".repeat(58)}`);
   console.log(`${pruebas - fallos} de ${pruebas} comprobaciones correctas` + (fallos ? `  ·  ${fallos} FALLOS` : "  ·  sin fallos"));
   process.exit(fallos ? 1 : 0);

@@ -78,6 +78,7 @@ let vista="verificar";
    necesita saber si el aparato vale. */
 function bloqueResultados(){
   const R=resultados();
+  if(D.tab==="disp") return tablaUnica(R);
   if(!R) return `<div class="card"><div class="note" style="margin:0">Aún no hay tiempo inicial.</div></div>`;
   const hechos=R.filter(x=>!x.origen&&!x.vacio);
   if(!hechos.length) return `<div class="card"><div class="note" style="margin:0">Tiempo inicial tomado.
@@ -98,6 +99,36 @@ function bloqueResultados(){
 
 /* Lo heredado de la versión completa, para que el operador vea con qué se le
    está juzgando el equipo aunque no pueda cambiarlo desde aquí. */
+/* Lo tomado y lo calculado en la misma fila, para la pestaña del propio móvil:
+   ahí la página rellena hora y lectura sola, así que no hay nada que teclear
+   entre una tabla y otra. */
+function tablaUnica(R){
+  const pr=P(), por={}; (R||[]).forEach(x=>{ por[x.id]=x; });
+  const hechos=(R||[]).filter(x=>!x.origen&&!x.vacio);
+  const g=hechos.length?global(hechos):null;
+  const celdaErr=x=>{
+    if(!x||x.vacio) return `<td colspan="2" style="color:var(--dim)">—</td>`;
+    if(x.origen)    return `<td colspan="2" style="color:var(--dim);font-size:11px">tiempo inicial</td>`;
+    const c=x.dudoso?"var(--warn)":(x.apto?"var(--ok)":"var(--bad)");
+    return `<td style="color:${c}"><b>${x.e>=0?"+":""}${fmt(x.e,3)}</b>
+      <div style="color:var(--dim);font-size:10px;font-weight:400">± ${fmt(x.mpe,3)}</div></td>
+      <td style="color:${c}">${x.dudoso?"?":(x.apto?"✓":"✗")}</td>`;
+  };
+  return `<table>
+    <tr><th>Punto</th><th>Hora UTC</th><th>Lectura</th><th>Error (s)</th><th></th></tr>
+    ${pr.puntos.map((p,i)=>`<tr>
+      <td><b>${esc(etqPunto(p,i))}</b></td>
+      <td style="font-family:ui-monospace,monospace;font-size:10.5px">${
+        p.utc===null?(p.pend?"…":"—"):hms(p.utc).h}</td>
+      <td style="font-family:ui-monospace,monospace;font-size:11px">${
+        p.cron===null?"—":fmt(p.cron,3)}</td>
+      ${celdaErr(por[p.id])}</tr>`).join("")}
+    </table>
+    ${g ? `<div class="verdict ${g.cls}">${g.v} · ${g.nAp} de ${g.n} puntos dentro del criterio${
+            g.nNo?", "+g.nNo+" fuera":""}${g.nDu?", "+g.nDu+" no concluyentes":""}</div>`
+        : `<div class="note" style="margin:6px 0 0">${R?"Falta al menos un punto más con su lectura."
+            :"Aún no hay tiempo inicial."}</div>`}`;
+}
 function tarjetaCriterio(){
   const esDisp=D.tab==="disp";
   const metodo = esDisp ? "Muestras tomadas por la propia página"
@@ -114,9 +145,9 @@ function tarjetaCriterio(){
     <div class="kv"><span>Regla de decisión</span><b>${D.regla==="simple"?"aceptación simple":"banda de guarda"}</b></div>
     <div class="kv"><span>Sistemática</span><b style="font-weight:500">${esc(metodo)}</b></div>
     <div class="kv"><span>Intervalos</span><b>${esc(txtIntervalos())}</b></div>
-    <div class="note" style="margin:7px 0 0">Los intervalos y el error máximo se cambian en
-    <b>Ajustes</b>. La regla de decisión, el presupuesto de incertidumbre y los servidores de tiempo se configuran
-    en la <a href="cronometro.html">versión completa</a>.</div>
+    <div class="note" style="margin:7px 0 0">La regla de decisión, el presupuesto de incertidumbre y los
+    servidores de tiempo se configuran en la <a href="cronometro.html">versión completa</a>.</div>
+    <div class="btns" style="margin:8px 0 0"><button id="bCrit">Cambiar criterios</button></div>
   </div>`;
 }
 
@@ -200,21 +231,21 @@ function pinta(){
   cálculo, así que tiene que ser la del equipo que tienes delante.${
     esDisp&&DISP&&DISP.txt.trim()?" Detectado: <b>"+esc(DISP.txt)+"</b>.":""}</div>`;
 
-  h+=`<h2>Criterio aplicado</h2>${tarjetaCriterio()}`;
+  /* Plegado: el criterio hay que poder consultarlo y dejarlo por escrito, pero
+     quien está midiendo ya lo ha fijado y no necesita verlo en cada pantalla. */
+  h+=`<details class="plega"><summary>Criterio aplicado</summary>${tarjetaCriterio()}</details>`;
 
   /* ------------------------------------------------------------- puntos */
-  h+=`<h2>Puntos de comprobación</h2>`;
   if(esDisp){
-    h+=`<div class="note">Pon en marcha el cronómetro con <b>Iniciar</b> y pulsa <b>Tomar muestra</b> en cada
+    /* Una sola tabla: lo tomado y lo que sale de ello. Separadas obligaban a
+       ir y volver para saber si el punto que acababas de tomar valía. */
+    h+=`<h2>Puntos y resultados</h2>
+    <div class="note">Pon en marcha el cronómetro con <b>Iniciar</b> y pulsa <b>Tomar muestra</b> en cada
     intervalo. La página anota sola la hora y la lectura.</div>
-    <table>
-      <tr><th>Punto</th><th>Hora UTC</th><th>Lectura</th></tr>
-      ${pr.puntos.map((p,i)=>`<tr>
-        <td><b>${esc(etqPunto(p,i))}</b></td>
-        <td style="font-family:ui-monospace,monospace;font-size:11px">${p.utc===null?(p.pend?"…":"—"):hms(p.utc).h}</td>
-        <td style="font-family:ui-monospace,monospace">${p.cron===null?"—":fmt(p.cron,3)+" s"}</td></tr>`).join("")}
-    </table>`;
+    <div id="res">${bloqueResultados()}</div>
+    <div class="btns" style="margin:9px 0 0"><button id="bIntv">Ajustar intervalos</button></div>`;
   }else{
+    h+=`<h2>Puntos de comprobación</h2>`;
     if(camUsa){
       h+=`<div class="btns"><button class="p" id="camGo"${CAM.on?" disabled":""}>Abrir cámara</button>
         <button id="camOff"${CAM.on?"":" disabled"}>Cerrar cámara</button></div>`;
@@ -257,8 +288,8 @@ function pinta(){
             <input type="file" accept="image/*" class="pfile" data-id="${p.id}" style="display:none"></label>
         </div></div>`;
     }).join("");
+    h+=`<h2>Resultado</h2><div id="res">${bloqueResultados()}</div>`;
   }
-  h+=`<h2>Resultado</h2><div id="res">${bloqueResultados()}</div>`;
 
   h+=`<h2>Comprobación del equipo</h2>
   ${[["bateria","Batería con carga suficiente"],["display","Segmentos del display legibles"],
@@ -303,6 +334,10 @@ function enlaza(){
   /* El editor de criterio e intervalos es el de crono.js, el mismo que usa la
      versión completa: así las dos no pueden admitir criterios distintos. */
   if(vista==="ajustes"){ ataIntervalos(); ataCriterio(); return; }
+  for(const id of ["bCrit","bIntv"]){
+    const b=$("#"+id);
+    if(b) b.addEventListener("click",()=>{ vista="ajustes"; if(CAM.on) camCerrar(); else pinta(); });
+  }
   txt("fEq","equipo",pr); txt("fMod","modelo",pr); txt("fSer","serie",pr);
   txt("fObs","obs",pr); txt("fOp","operador",D);
   on("fRes","change",e=>{pr.resol=e.target.value===""?null:+e.target.value; guarda(); pinta();});
