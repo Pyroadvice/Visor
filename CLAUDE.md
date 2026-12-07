@@ -374,11 +374,37 @@ Ahora el paso 1 va con su número, **«Cámara» a un lado y, bajo la etiqueta
 tres en fila parecían alternativas de la misma familia, cuando lo que son es la
 otra manera de traer imágenes. Con un solo botón por acción el id no puede
 repetirse. Elegida la fuente, los tres botones siguen ahí con **la elegida
-marcada** (`.sel`: fondo de acento y filo claro por dentro, distinto del azul
-de «acción recomendada») y debajo «Congelar» y «Cerrar». Sin fuente no se pinta
+marcada** y debajo «Capturar Instantánea» y «Cerrar». Sin fuente no se pinta
 ni perfil, ni ensayo, ni marcas, ni informe: lo único que queda es lo que
 explica por qué «Cámara» podría no funcionar —que no haya ninguna definida, o
 que la elegida esté sin calibrar—.
+
+**Los tres botones van en rejilla de tres columnas iguales**, no en `flex`: el
+par de archivo lleva su propia separación dentro, así que con `flex` salían 4 px
+más estrechos que «Cámara» y la fila quedaba desigual. La etiqueta «Imágenes de
+archivo» va centrada sobre ese par, no sobre la fila entera.
+
+**La opción activa se marca con filo verde y fondo oscuro, no con fondo verde
+lleno** (`button.sel`). El verde lleno ya significa otra cosa en esa misma
+pantalla —«Fijar el origen», que es *pulsa aquí ahora*—, y dos verdes llenos con
+significados distintos a la vez se leen mal. El filo dice *esto está activo* sin
+disputarle el sitio al otro.
+
+**Sin ninguna cámara definida, el botón lleva a Ajustes · Cámaras**, no a la
+versión completa. Mandar a la completa era de cuando aquí no se podían crear ni
+calibrar cámaras; desde `alta.js` el alta está en la reducida («Añadir una
+cámara»), así que el texto y el destino apuntaban a un sitio donde ya no hace
+falta ir. El id `bAju` se pinta en dos ramas de `pinta()` que nunca coexisten
+—sin fuente se hace `return` antes de la segunda—, así que la regla del id único
+se cumple.
+
+**Los textos de esas dos pantallas los escribió el usuario, uno a uno.** De ahí
+las mayúsculas iniciales de «Distancia Observación», «Perfil Ensayo» o
+«Seleccionar Perfil Cámara Calibrada», que no siguen el estilo de frase del
+resto: no es un descuido, es su redacción, y no se «corrige» sin hablarlo. Lo
+mismo con «Capturar Instantánea» en lugar de «Congelar», y con la nota de
+distancia, que define los dos modos —horizontal e inclinada— en vez de explicar
+solo el que esté puesto.
 
 **Un id en el HTML sale una sola vez.** Congelar y Cerrar se pintaban dos
 veces en la reducida, en Imagen y otra vez en Cámara, con los mismos `bFre` y

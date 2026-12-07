@@ -54,16 +54,25 @@ button:disabled{opacity:.45}
    pidió el usuario así y resuelve una confusión real: con los tres botones en
    fila, «Foto» y «Vídeo» parecían alternativas a «Cámara» dentro de la misma
    familia, cuando lo que son es la otra manera de traer imágenes. */
-.orig{display:flex;gap:8px;align-items:flex-end;margin:9px 0}
-.orig>button{flex:1;min-width:0;padding:25px 10px}
-.orig .arch{flex:1.25;display:flex;flex-direction:column;gap:5px;min-width:0}
-.orig .arch .lbl{color:var(--dim);font-size:11px;text-transform:uppercase;letter-spacing:.04em}
-.orig .arch .par{display:flex;gap:8px}
+/* Rejilla de tres columnas iguales, no flex: con flex el bloque de archivo
+   lleva su propia separación dentro, así que sus dos botones salían 4 px más
+   estrechos que el de cámara. En rejilla, las columnas 2 y 3 del interior
+   caen exactamente sobre las de fuera. */
+.orig{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;align-items:end;margin:9px 0}
+.orig>button{grid-column:1;min-width:0;padding:25px 10px}
+.orig .arch{grid-column:2 / 4;display:flex;flex-direction:column;gap:5px;min-width:0}
+.orig .arch .lbl{color:var(--dim);font-size:11px;text-transform:uppercase;letter-spacing:.04em;
+  text-align:center}
+.orig .arch .par{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .orig .arch .par button{min-width:0;padding:9px 6px}
-/* La elegida se ve elegida: fondo de acento y un filo claro por dentro, que
-   la distingue del azul de «acción recomendada». */
-button.sel{background:var(--acc);border-color:#fff;color:#fff;
-  box-shadow:inset 0 0 0 2px rgba(255,255,255,.4)}
+/* La elegida se ve elegida, y en VERDE: el azul ya significa «acción
+   recomendada» —«Cámara» lo lleva cuando aún no hay fuente— y dos azules
+   distintos en la misma fila no se distinguen. El verde es el mismo que usa
+   «Fijar el punto»: aquí esto está activo. */
+/* La opción activa se marca con FILO VERDE Y FONDO OSCURO, no con fondo verde:
+   el verde lleno es el de «Fijar el origen», que dice «pulsa aquí ahora». Dos
+   verdes llenos con significados distintos en la misma pantalla confunden. */
+button.sel{background:rgba(63,185,80,.16);border-color:var(--ok);color:var(--ok);font-weight:600}
 table{width:100%;border-collapse:collapse;margin:8px 0;font-size:13.5px}
 th,td{text-align:left;padding:7px 5px;border-bottom:1px solid var(--line);vertical-align:middle}
 th{color:var(--dim);font-weight:600;font-size:11.5px;text-transform:uppercase;letter-spacing:.04em}
@@ -160,7 +169,12 @@ const S = {
   camaraId: localStorage.getItem("vpd.camaraId") || "",
   med: JSON.parse(localStorage.getItem("vpd.med")||"null") || {},
   src:null, srcCamId:"", camDistinta:false, zoomActual:null, zoomCap:null,
-  marks:{ origen:null, puntos:[{lab:"Altura de funcionamiento", x:null, y:null, hReal:null}] },
+  /* La primera marca nace SIN etiqueta. «Altura de funcionamiento» venía
+     puesta de fábrica y aparecía en todos los ensayos aunque se estuviera
+     midiendo otra cosa —altura de rotura, de apertura—, así que el informe
+     salía con un nombre que nadie había escrito. Vacía, con su pista en gris,
+     quien mide pone lo que de verdad está controlando. */
+  marks:{ origen:null, puntos:[{lab:"", x:null, y:null, hReal:null}] },
   sel:-1, view:{s:1,tx:0,ty:0,fit:1}, liveErr:"", reticula:false, tec:false,
   vista:"medir", sub:"camaras", cams:[], zoomCap:null, edEns:null, selCal:0,
   calib:{ puntos:[], d:100, hCam:0, sensor:"", sensorRoll:"", out:null,
@@ -755,7 +769,7 @@ function pinta(){
      sensación como si la aplicación fallase». Con un solo botón por acción no
      puede repetirse, y numerando el paso queda claro que eso es lo primero. */
   const hayFuente = !!S.src;
-  h += `<h2>${hayFuente?"Origen de las imágenes":"1 · Elige el origen de las imágenes"}</h2>
+  h += `<h2>${hayFuente?"Origen de las imágenes":"1 · Elige Origen de Imagen a Analizar"}</h2>
   <div class="orig">
     <button class="${esVivo()?"sel":"p"}" id="bAbr">Cámara</button>
     <div class="arch">
@@ -766,9 +780,7 @@ function pinta(){
       </div>
     </div>
   </div>
-  ${hayFuente?`<div class="bt">
-    ${esVivo()?'<button id="bFre">Congelar</button>':""}
-    <button id="bCie">Cerrar</button></div>`:""}
+  ${(hayFuente && !esVivo())?`<div class="bt"><button id="bCie">Cerrar</button></div>`:""}
   ${esVideo()?`<div class="row"><label>Fotograma</label>
     <input type="range" id="vPos" min="0" max="${($("#vfile").duration||0).toFixed(2)}" step="0.04"
       value="${($("#vfile").currentTime||0).toFixed(2)}"></div>
@@ -780,15 +792,15 @@ function pinta(){
   if(!hayFuente){
     if(!S.camaras.length){
       h += `<div class="ver v-no">No hay ninguna cámara definida.</div>
-      <div class="nota">Las cámaras y sus calibraciones se crean en la versión completa. Allí se define la
-      cámara, se captura una pared con marcas de altura conocida y se calibra. Aquí solo se elige y se mide.
-      También puedes traerlas de otro aparato desde Ajustes · Datos.</div>
-      <div class="bt"><button class="p" onclick="location.href='visor.html'">Abrir la versión completa</button></div>`;
+      <div class="nota">Crear cámaras en Ajustes · Cámaras, o traerlas de otro aparato desde
+      Ajustes · Datos.</div>
+      <div class="bt"><button class="p" id="bAju">Ir a Ajustes</button></div>`;
     } else {
       const pc = perfilDeCamara(camaraElegida());
-      h += `<div class="nota">Pulsa <b>Cámara</b> para medir en vivo${
-        pc?" con "+pc.name:""}, o carga una foto o un vídeo tomados con una cámara ya calibrada.</div>`;
-      if(!pc) h += `<div class="ver v-no">La cámara elegida no está calibrada: las alturas serían falsas.
+      h += `<div class="nota">Pulsar <b>CÁMARA</b> para utilizar imágenes directamente de las cámaras del
+        dispositivo, o <b>FOTO</b> / <b>VÍDEO</b> para analizar foto o vídeo tomados con una cámara ya
+        calibrada.</div>`;
+      if(!pc) h += `<div class="ver v-no">La cámara elegida no está calibrada: las alturas serían erróneas.
         Calíbrala en Ajustes · Calibrar.</div>`;
     }
     if(S.liveErr)  h += `<div class="ver v-no">${S.liveErr}</div>`;
@@ -822,9 +834,8 @@ function pinta(){
   if(esArchivo()){ /* el bloque de cámara no aplica a una imagen de archivo */ }
   else if(!S.camaras.length){
     h += `<div class="ver v-no">No hay ninguna cámara definida.</div>
-    <div class="nota">Las cámaras y sus calibraciones se crean en la versión completa. Allí se define la cámara,
-    se captura una pared con marcas de altura conocida y se calibra. Aquí solo se elige y se mide.</div>
-    <div class="bt"><button class="p" onclick="location.href='visor.html'">Abrir la versión completa</button></div>`;
+    <div class="nota">Crear cámaras en Ajustes · Cámaras, o traerlas de otro aparato desde Ajustes · Datos.</div>
+    <div class="bt"><button class="p" id="bAju">Ir a Ajustes</button></div>`;
   } else {
     /* Se llama «perfil de cámara» y no «cámara» porque es lo que decide la
        medida: una cámara sin calibrar no mide, y la opción enseña el perfil
@@ -833,10 +844,15 @@ function pinta(){
        calibrar cámaras sí se llama cámara: allí se elige el aparato. */
     /* Verificando, el objetivo lo elige el perfil (paso 1 del guion), así que
        este selector sobraría y serían dos controles para una decisión. */
-    if(!S.verifAbre) h += `<div class="row"><label>Perfil de cámara</label><select id="cam">
+    if(!S.verifAbre) h += `<div class="row"><label>Seleccionar Perfil Cámara Calibrada</label>
+      <select id="cam">
       ${S.camaras.map(c=>`<option value="${c.id}"${c.id===camaraElegida()?" selected":""}>${c.nombre}${
         perfilDeCamara(c.id)?"":" · sin calibrar"}</option>`).join("")}
     </select></div>`;
+    /* Congelar y Cerrar, debajo del perfil: primero se dice con qué se mide y
+       después se gobierna la imagen. */
+    if(esVivo() && !S.verifAbre) h += `<div class="bt">
+      <button id="bFre">Capturar Instantánea</button><button id="bCie">Cerrar</button></div>`;
     if(!pA) h += `<div class="ver v-no">Esta cámara no está calibrada: las alturas serían falsas.</div>
       <div class="nota">Calíbrala en Ajustes · Calibrar.</div>`;
     /* Congelar y Cerrar ya están arriba, en Imagen. Repetirlos aquí con el
@@ -869,17 +885,17 @@ function pinta(){
   const sug=distanciaSugerida(eAct);
   const Hn=+S.med.hNom, dAct=dHoriz(), dEfD=dEfectiva();
   const angV=anguloVertical(Hn,dAct), dEnc=distanciaEncuadre(Hn, p?p.fRel:null);
-  h += `<h2>Ensayo</h2>
-  <div class="row"><label>Configuración</label><select id="ens">
+  h += `<h2>Configuración y Perfil de Ensayo</h2>
+  <div class="row"><label>Perfil Ensayo</label><select id="ens">
     <option value="">— ninguna —</option>
     ${ENS.map(e=>`<option value="${e.id}"${e.id===S.med.ensayoId?" selected":""}>${e.nombre}${
       e.hNom?" · "+fmtEtiq(+e.hNom)+" m ±"+fmt(+e.tol,0)+" %":""}</option>`).join("")}
   </select></div>
-  <div class="row"><label>Distancia medida</label><select id="iDM">
-    <option value="horiz"${(S.med.dModo||"horiz")==="horiz"?" selected":""}>horizontal, al plano del origen</option>
-    <option value="obl"${S.med.dModo==="obl"?" selected":""}>oblicua, de la lente al origen</option>
+  <div class="row"><label>Distancia Observación</label><select id="iDM">
+    <option value="horiz"${(S.med.dModo||"horiz")==="horiz"?" selected":""}>Horizontal sobre Origen</option>
+    <option value="obl"${S.med.dModo==="obl"?" selected":""}>Inclinada Lente-Origen</option>
   </select></div>
-  <div class="row"><label>${S.med.dModo==="obl"?"Oblicua lente→origen":"Distancia horizontal"}</label><input type="number" step="0.01" id="iD" value="${S.med.d}"><span class="u">m</span></div>
+  <div class="row"><label>${S.med.dModo==="obl"?"Inclinada lente→origen":"Distancia horizontal"}</label><input type="number" step="0.01" id="iD" value="${S.med.d}"><span class="u">m</span></div>
   ${S.med.dModo==="obl"
     ? (dEfD&&dEfD.exacta
         ? `<div class="nota">Horizontal deducida: <b>${fmt(dEfD.d,3)} m</b>. Apunta la cinta o el telémetro
@@ -888,8 +904,9 @@ function pinta(){
              Desnivel lente−origen deducido: <b>${fmt(dEfD.r0*dEfD.d,2)} m</b>; si no se parece a la altura de
              la lente sobre el origen, revisa la distancia o la inclinación.</div>`
         : `<div class="ver v-na">Marca el origen de alturas para deducir la horizontal.</div>`)
-    : `<div class="nota">Con la cinta a nivel, de la lente al plano vertical que pasa por el origen. La altura
-         de la lente no entra al medir. Si hay desnivel o pendiente, usa el modo oblicuo.</div>`}
+    : ""}
+  <div class="nota"><b>Horizontal:</b> Distancia desde la lente, medida en paralelo al suelo, hasta punto
+    verticalmente encima del origen. <b>Inclinada:</b> Desde la lente hasta la base de origen de alturas.</div>
   ${sug?`<div class="bt"><button class="mini" id="usaD">Usar ${fmtEtiq(sug.d)} m${
     sug.origen==="calculada"?" (sugerida)":""}</button></div>`:""}
   ${(Hn&&dAct)?`<div class="nota">Altura declarada ${fmtEtiq(Hn)} m ± ${fmt(+S.med.tol,0)} % ·
@@ -915,7 +932,8 @@ function pinta(){
     <table><tr><th>Marca</th><th style="text-align:right">Altura</th><th style="text-align:right">±</th></tr>
     ${S.marks.puntos.map((q,i)=>{
       const x=R?R[i]:null;
-      return `<tr><td><input type="text" class="lab" data-i="${i}" value="${(q.lab||"").replace(/"/g,"&quot;")}"
+      return `<tr><td><input type="text" class="lab" data-i="${i}" placeholder="tipo de control"
+        value="${(q.lab||"").replace(/"/g,"&quot;")}"
         style="font:13.5px inherit;padding:6px 8px"></td>
         <td class="n">${x&&x.y!==null?fmtH(x.H)+" m":"—"}</td>
         <td class="u">${x&&x.y!==null?fmtH(x.U):""}</td></tr>`;}).join("")}
@@ -965,6 +983,10 @@ function ata(){
   on("cam","change",async e=>{ cierraCamara(); S.camaraId=e.target.value; guarda();
     const a=perfilDeCamara(S.camaraId); if(a){ S.perfilId=a.id; guarda(); } await abreCamara(S.camaraId); });
   on("bAbr","click",()=>{ cierraVideo(); abreCamara(camaraElegida()); });
+  /* Sin ninguna cámara definida, el único paso posible es darla de alta, y eso
+     está en Ajustes · Cámaras («Añadir una cámara»). Antes este botón mandaba a
+     la versión completa, que es de cuando aquí no se podían crear ni calibrar. */
+  on("bAju","click",()=>{ S.vista="ajustes"; S.sub="camaras"; pinta(); });
   on("bImg","click",()=>{ S.pendCal=false; $("#fImg").click(); });
   on("bVid","click",()=>{ S.pendCal=false; $("#fVid").click(); });
   on("vPos","input",e=>{ const v=$("#vfile"); v.currentTime=+e.target.value; });
