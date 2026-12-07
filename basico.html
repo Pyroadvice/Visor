@@ -1090,9 +1090,9 @@ function pintaFS(){
   if(!S.src || (S.vista!=="medir" && !enCalib())){ bar.innerHTML=""; num.innerHTML=""; return; }
   if(enCalib()){
     const P=S.calib.puntos;
-    bar.innerHTML = P.map((q,i)=>`<button class="${S.selCal===i?"p":""}" data-fs="c${i}">${
+    bar.innerHTML = (esVivo() ? `<button class="n" data-fs="ccap">Capturar</button>` : "")
+      + P.map((q,i)=>`<button class="${S.selCal===i?"p":""}" data-fs="c${i}">${
       q.h===null||q.h===undefined?(i+1):fmtEtiq(+q.h)}</button>`).join("")
-      + (esVivo() ? `<button data-fs="ccap">Capturar</button>` : "")
       + `<button class="g" data-fs="cfijar"${dentro()?"":" disabled"}>Fijar</button>`
       + `<button class="x" data-fs="salir">✕</button>`;
     const puestas=P.filter(q=>q.y!==null&&q.y!==undefined).length;
@@ -1107,9 +1107,6 @@ function pintaFS(){
     return;
   }
   const R=medidas();
-  bar.innerHTML =
-    `<button class="${S.sel===-1?"p":""}" data-fs="o">Origen</button>`
-    + S.marks.puntos.map((q,i)=>`<button class="${S.sel===i?"p":""}" data-fs="p${i}">${i+1}</button>`).join("")
     /* CAPTURAR DESDE PANTALLA COMPLETA. Midiendo se trabaja a pantalla
        completa, y hasta ahora para congelar el fotograma había que salir,
        buscar el botón abajo y volver a entrar: tres pasos en medio de una
@@ -1117,8 +1114,15 @@ function pintaFS(){
        solo sale con fuente en directo, porque sobre una foto o un vídeo no
        hay nada que congelar, y llama a `congela()`, la misma función del
        botón de la página. `pinta()` solo reescribe `#pan`, no `#lienzo`, que
-       es lo que está en pantalla completa: capturar no echa de ella. */
-    + (esVivo() ? `<button data-fs="cap">Capturar</button>` : "")
+       es lo que está en pantalla completa: capturar no echa de ella.
+       VA EL PRIMERO Y EN NARANJA, por petición del usuario: es lo que se
+       pulsa antes que nada y el naranja no lo usa ningún otro botón de la
+       barra, así que no compite con el azul de «marca elegida» ni con el
+       verde de «fijar». */
+  bar.innerHTML =
+    (esVivo() ? `<button class="n" data-fs="cap">Capturar</button>` : "")
+    + `<button class="${S.sel===-1?"p":""}" data-fs="o">Origen</button>`
+    + S.marks.puntos.map((q,i)=>`<button class="${S.sel===i?"p":""}" data-fs="p${i}">${i+1}</button>`).join("")
     + `<button class="g" data-fs="fijar"${dentro()?"":" disabled"}>Fijar</button>`
     + `<button class="x" data-fs="quitar"${puesta(S.sel)?"":" disabled"}>⌫</button>`
     + `<button class="x" data-fs="salir">✕</button>`;

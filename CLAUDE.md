@@ -398,6 +398,11 @@ porque el elemento que está a pantalla completa es `#lienzo` y `pinta()` solo
 reescribe `#pan` y `#nivel`. La barra lleva `flex-wrap`, así que el botón de
 más no estrecha a los otros: pasa a una segunda fila si no cabe.
 
+**Va el primero de la barra y en naranja** (`.fsbar button.n`), por petición del
+usuario: es lo que se pulsa antes que nada, y el naranja no lo usa ningún otro
+botón, así que no compite con el azul de «marca elegida» ni con el verde de
+«fijar». Tercer color con significado propio en esa barra, y ya no caben más.
+
 **Lo primero es elegir el origen de la imagen, y hasta entonces no se enseña
 nada más** (la reducida, `pinta()`). La pantalla arrancaba con el bloque de
 cámara ya montado —perfil, «Abrir cámara»— y la configuración de ensayo

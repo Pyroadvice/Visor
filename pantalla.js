@@ -96,6 +96,10 @@ window.addEventListener("orientationchange", ()=>setTimeout(fsApartaAviso,120));
     border:1px solid #30363d;border-radius:9px;padding:13px 8px;font:600 15px inherit}
   .fsbar button.p{background:#4493f8;border-color:#4493f8;color:#fff}
   .fsbar button.g{background:#3fb950;border-color:#3fb950;color:#06250f}
+  /* Naranja: el botón de capturar, que va el primero de la barra. No lo usa
+     ningún otro botón, así que no compite con el azul de «marca elegida» ni
+     con el verde de «fijar». */
+  .fsbar button.n{background:#db6d28;border-color:#db6d28;color:#fff}
   .fsbar button.x{flex:0 0 auto;min-width:54px}
   .fsnum{position:absolute;right:8px;top:8px;background:rgba(13,17,23,.82);border:1px solid #30363d;
     border-radius:8px;padding:6px 10px;font:600 13px ui-monospace,monospace;color:#e6edf3;
