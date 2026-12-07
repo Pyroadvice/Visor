@@ -212,6 +212,29 @@ function verifEstado(){
   return L;
 }
 
+/* Una fila de la comparación, desde una marca medida y su altura real. Está
+   fuera de `verificacion()` porque la pantalla la necesita punto a punto —para
+   enseñar el error en cuanto se fija uno, sin esperar a tenerlos los cuatro— y
+   dos copias de esta aritmética acabarían discrepando en el redondeo. */
+function verifFilaDe(x, real, ema, guarda){
+  const med = x.dH;
+  /* Error relativo a la altura real, en %, igual que el registro en papel:
+     (medida − real)/real × 100. Positivo = el instrumento mide de más. */
+  let err = (med - real)/real*100;
+  /* Un error de 1e-15 no es un error: redondeado da «−0,00», que en un
+     registro parece una cifra con signo y no lo es. */
+  if(Math.abs(err) < 0.005) err = 0;
+  const uRel = real!==0 ? x.U/Math.abs(real)*100 : null;   // U del punto, en % de la real
+  return {lab:x.lab, real, med, err, uRel,
+          fuera: Math.abs(err) > ema,
+          /* Con banda de guarda, un error cerca del límite no decide por sí
+             solo: hay que contar la incertidumbre de la propia medida. Con
+             aceptación simple se compara el error pelado contra el límite y la
+             U queda como información, que es lo que hace la mayoría de los
+             planes de calibración. La elige quien verifica. */
+          dudoso: guarda && uRel!==null && Math.abs(err) <= ema && Math.abs(err)+uRel > ema};
+}
+
 /* La verificación en sí. Devuelve null si no hay nada que verificar. */
 function verificacion(){
   const R = medidas(); if(!R) return null;
@@ -221,24 +244,8 @@ function verificacion(){
                             && isFinite(+x.hReal) && +x.hReal!==0);
   if(!pts.length) return null;
 
-  const filas = pts.map(x=>{
-    const real = +x.hReal, med = x.dH;
-    /* Error relativo a la altura real, en %, igual que el registro en papel:
-       (medida − real)/real × 100. Positivo = el instrumento mide de más. */
-    let err = (med - real)/real*100;
-    /* Un error de 1e-15 no es un error: redondeado da «−0,00», que en un
-       registro parece una cifra con signo y no lo es. */
-    if(Math.abs(err) < 0.005) err = 0;
-    const uRel = real!==0 ? x.U/Math.abs(real)*100 : null;   // U del punto, en % de la real
-    return {lab:x.lab, real, med, err, uRel, tramo:verifTramoDe(real, d),
-            fuera: Math.abs(err) > ema,
-            /* Con banda de guarda, un error cerca del límite no decide por sí
-               solo: hay que contar la incertidumbre de la propia medida. Con
-               aceptación simple se compara el error pelado contra el límite y
-               la U queda como información, que es lo que hace la mayoría de
-               los planes de calibración. La elige quien verifica. */
-            dudoso: guarda && uRel!==null && Math.abs(err) <= ema && Math.abs(err)+uRel > ema};
-  });
+  const filas = pts.map(x=>
+    Object.assign(verifFilaDe(x, +x.hReal, ema, guarda), {tramo:verifTramoDe(+x.hReal, d)}));
 
   const tramos = verifTramos(d);
   const cubiertos = tramos ? tramos.filter(t=>filas.some(f=>f.tramo===t.id)).map(t=>t.id) : [];
@@ -317,44 +324,77 @@ function verifDistSugerida(hMax){
   return (isFinite(h) && h>0) ? h/1.20 : null;
 }
 
-/* EL ORDEN DEL PANEL ES EL ORDEN DEL TRABAJO, y lo fijó el usuario: primero a
-   qué distancia se ha puesto el equipo de la superficie de referencia —en
-   oblicua o en horizontal, igual que para medir—, después con qué patrón se
-   han medido las alturas reales, y solo entonces la aplicación dice qué tramos
-   salen de esa distancia. Lo último es escribir las alturas reales y que el
-   equipo mida las suyas. Empezar por otro sitio obliga a volver atrás. */
+/* LOS CUATRO PUNTOS DE LA VERIFICACIÓN, uno por tramo, más el origen.
+
+   POR QUÉ SE PREPARAN Y NO SE AÑADEN A MANO. Verificar no es medir: no se
+   marca lo que haya salido, se marcan cuatro referencias concretas, una en
+   cada tramo. Dejando la tabla de marcas genérica —«+ punto», etiquetas
+   libres— el operador tenía que saberse cuántas y de qué tramo, y era el
+   propio usuario quien lo pedía al revés: que la pantalla le diera los cinco
+   puntos ya puestos y él solo los fuera fijando.
+
+   El origen se conserva siempre: es el mismo pie de la vertical, lo marque
+   quien lo marque. Los cuatro puntos se reaprovechan si ya existen con la
+   misma etiqueta, así que entrar y salir de la verificación no borra lo
+   hecho. */
+const VERIF_LABS = VERIF_RANGOS.map((r,i)=>
+  "Tramo "+(i+1)+" ("+Math.round(r.min*100)+"–"+Math.round(r.max*100)+" %)");
+
+function verifPrepara(){
+  const prev = S.marks.puntos || [];
+  S.marks.puntos = VERIF_LABS.map(l => prev.find(x=>x.lab===l)
+    || {lab:l, x:null, y:null, hReal:null});
+  if(S.sel >= S.marks.puntos.length) S.sel = -1;
+}
+
+/* Entrar a verificar. Devuelve false si el operador no quiere perder las
+   marcas que tenía puestas: las de un ensayo son suyas y no se tiran sin
+   preguntar. */
+function verifEntra(perfilId){
+  const yaEs = (S.marks.puntos||[]).length===VERIF_LABS.length
+    && S.marks.puntos.every((q,i)=>q.lab===VERIF_LABS[i]);
+  const hay = (S.marks.puntos||[]).some(q=>q.y!==null || (q.hReal!==null && q.hReal!==undefined));
+  if(hay && !yaEs && !confirm("Preparar los cuatro puntos de la verificación.\n\n"
+      + "Se sustituyen las marcas que tienes puestas ahora; el origen se conserva.")) return false;
+  if(perfilId) S.perfilId = perfilId;
+  verifPrepara();
+  S.verifAbre = true;
+  return true;
+}
+
+/* EL ORDEN DEL PANEL ES EL ORDEN DEL TRABAJO, y lo fijó el usuario: primero
+   el perfil que se verifica, después a qué distancia se ha puesto el equipo de
+   la superficie de referencia —en oblicua o en horizontal, igual que para
+   medir—, con qué patrón se miden las alturas reales, y solo entonces los
+   cinco puntos. Empezar por otro sitio obliga a volver atrás.
+
+   Y ES PANTALLA, NO PANEL. Mientras se verifica, la página no pinta la
+   configuración de ensayo, ni la tabla de marcas genérica, ni el bloque de
+   informe: ahí no se ensaya nada. El usuario lo dijo viendo en pantalla el
+   selector de ensayo en mitad de una verificación. */
 function uiVerif(){
   const C = verifCfg(), ema = verifEma();
   const dM = S.med.dModo||"horiz", dEf = dEfectiva(), d = dHoriz();
   const V = verificacion(), tr = verifTramos(d);
-  const cubre = id => (V ? V.filas.find(f=>f.tramo===id) : null);
-  /* QUÉ SE VERIFICA, en una línea y antes de todo. Lo preguntó el usuario —«¿se
-     verifica un perfil, no?»— y la respuesta es que sí y que no: lo que se
-     somete a prueba es el conjunto que va a medir, o sea un objetivo de un
-     aparato con un perfil aplicado. El perfil es la pieza que lleva las
-     constantes, y por eso la verificación se lanza desde su fila en la lista
-     de perfiles; pero si se cambia de objetivo o de zoom, ese mismo perfil ya
-     no describe lo que hay. No es un apartado, es la identificación: el
-     procedimiento sigue empezando por la distancia. */
+  const guarda = C.regla!=="simple";
+  const R = medidas();
+  const tit = t => vTit(t);
+  let h = "";
+
+  /* --- 1 · qué perfil se verifica -------------------------------------- */
+  h += tit("1 · Perfil que se verifica");
   const pV = perfil(), cV = S.camaraId ? camara(S.camaraId) : null;
   const E = (typeof emiLee==="function") ? emiLee() : {aparato:""};
-  let h = `<div class="${VCL_NOTA}">Se verifica: <b>${pV?regEsc0(pV.name):"sin perfil aplicado"}</b>${
-    cV?" · "+regEsc0(cV.nombre):""}${E.aparato?" · "+regEsc0(E.aparato):""}.</div>`;
+  h += `<div class="row"><label>Perfil</label><select id="vfP">
+    ${(S.perfiles||[]).map(q=>`<option value="${q.id}"${q.id===S.perfilId?" selected":""}>${
+      regEsc0(q.name)}</option>`).join("") || '<option value="">— ninguno —</option>'}
+  </select></div>
+  <div class="${VCL_NOTA}">Se verifica el conjunto que va a medir: este perfil${
+    cV?", sobre <b>"+regEsc0(cV.nombre)+"</b>":""}${E.aparato?" de <b>"+regEsc0(E.aparato)+"</b>":""}.
+  El perfil lleva las constantes; si cambia el objetivo o el zoom, deja de describir lo que hay.</div>`;
 
-  /* LO QUE HACE FALTA ANTES DE EMPEZAR. Sin imagen o sin origen fijado no hay
-     nada que medir, y el panel se quedaba mudo: quien venía de pulsar
-     «verificar» aterrizaba en la pantalla de medir y no veía más que la
-     pantalla de medir. Esto no es un apartado del procedimiento, es la puerta
-     de entrada; se dice y desaparece en cuanto está hecho. */
-  const falta = [];
-  if(!S.src) falta.push("abre la cámara —o carga la foto o el vídeo— apuntando a la superficie de referencia");
-  else if(!S.marks.origen) falta.push("fija la <b>marca de origen</b> al pie de la superficie de referencia, "
-    +"de donde se cuentan las alturas");
-  if(falta.length) h += `<div class="${VCL_NA}" style="text-align:left;font-weight:500">
-    Para empezar: ${falta.join("; ")}.</div>`;
-
-  /* --- 1 · a qué distancia se ha puesto el equipo ----------------------- */
-  h += vTit("1 · Distancia de observación");
+  /* --- 2 · a qué distancia se ha puesto el equipo ----------------------- */
+  h += tit("2 · Distancia de observación");
   h += `<div class="row"><label>Distancia medida</label><select id="vfDM">
     <option value="horiz"${dM==="horiz"?" selected":""}>horizontal, al plano de la superficie de referencia</option>
     <option value="obl"${dM==="obl"?" selected":""}>oblicua, de la lente a la marca de origen</option>
@@ -372,88 +412,77 @@ function uiVerif(){
       <input type="number" step="0.1" id="vfHM" value="${C.hMaxRef==null?"":String(C.hMaxRef)}"
         placeholder="altura del punto más alto que puedas medir"><span class="u">m</span></div>`;
   const dSug = verifDistSugerida(C.hMaxRef);
-  h += dSug
+  h += (dSug
     ? `<div class="${VCL_NOTA}">Sitúate a <b>${fmt(dSug,1)} m</b>: los cuatro tramos caerán entre
        ${fmt(0.20*dSug,1)} y ${fmt(1.40*dSug,1)} m. Necesitarás también alguna referencia por debajo de
-       <b>${fmt(+C.hMaxRef/6,1)} m</b>, que es donde empieza el primer tramo; si no la tienes, ese tramo se
-       quedará sin cubrir.</div></details>`
+       <b>${fmt(+C.hMaxRef/6,1)} m</b>, donde empieza el primer tramo.</div>`
     : `<div class="${VCL_NOTA}">Los tramos van del 20 % al 140 % de la distancia, así que la distancia la
        imponen las referencias que haya —un edificio, un mástil, una grúa—, no al revés. Escribe la más alta
-       que puedas medir y sale dónde plantarse.</div></details>`;
+       que puedas medir y sale dónde plantarse.</div>`) + `</details>`;
 
-  /* --- 2 · con qué se han medido las alturas reales --------------------- */
-  h += vTit("2 · Equipo patrón (opcional)");
+  /* --- 3 · con qué se miden las alturas reales -------------------------- */
+  h += tit("3 · Equipo patrón (opcional)");
   h += `<div class="row"><label>Equipo</label><input id="vfPatT" value="${regEsc0(C.patTipo)}"
       placeholder="cinta métrica, medidor láser, flexómetro…"></div>
     <div class="row"><label>Identificación</label><input id="vfPatI" value="${regEsc0(C.patIdent)}"
       placeholder="código o nº de serie"></div>
-    <div class="${VCL_NOTA}">Es lo que se usa para medir las alturas reales. Su incertidumbre debe ser
-    inferior al 1 % de la medida tomada con él; la aplicación no lo comprueba. Si se deja en blanco, el
-    registro lo da sin identificar.</div>`;
+    <div class="${VCL_NOTA}">Es lo que mide las alturas reales. Su incertidumbre debe ser inferior al 1 % de
+    la medida tomada con él; la aplicación no lo comprueba. En blanco, el registro lo da sin identificar.</div>`;
 
-  /* --- 3 · tramos y medidas, en una sola tabla -------------------------
-     ERAN DOS Y SON UNA. El plan —qué tramos salen de la distancia— y los
-     resultados —qué se midió en cada uno— son la misma tabla leída en dos
-     momentos: antes de marcar dice qué falta, después dice qué salió. En dos
-     tablas separadas había que emparejar a ojo la fila de un tramo con la fila
-     de su marca, y es la misma fila. Lo pidió el usuario y tiene razón: así la
-     tabla de la pantalla es ya la del registro.
+  /* --- 4 · los cinco puntos -------------------------------------------- */
+  h += tit("4 · Puntos de la verificación");
+  if(!tr) return h + `<div class="${VCL_NOTA}">Escribe la distancia de observación y aparecerán los tramos
+    con las alturas que hay que marcar.</div>` + vSalir();
+  if(!S.src) return h + `<div class="${VCL_NA}" style="text-align:left;font-weight:500">
+    Abre la cámara —o carga la foto o el vídeo— apuntando a la superficie de referencia.</div>` + vSalir();
 
-     Una fila por tramo. Si un tramo tiene más de una marca sale una fila por
-     marca, con la etiqueta a la vista para distinguirlas; con una sola, la
-     etiqueta no hace falta y no se imprime, que es justo por lo que la columna
-     «marca» desapareció. Las marcas que caen fuera de los cuatro tramos van al
-     final: cuentan para el criterio pero no cubren nada. */
-  h += vTit("3 · Tramos, alturas y resultado");
-  if(!tr) return h + `<div class="${VCL_NOTA}">Escribe la distancia de observación y aparecerán las alturas
-    que hay que marcar.</div>`;
   const p = perfil(), tU = tiltUsado(), rU = rollUsado();
   const ang = (lec,apl) => apl===null ? "0,00° (supuesto, sin medir)"
     : (lec===null?"—":fmt(lec,2)+"°")+" → eje "+fmt(apl,2)+"°";
-  /* De dónde sale la columna «medida»: del perfil de este objetivo y de las
-     inclinaciones de la toma. Decirlo evita la pregunta de siempre —si la
-     aplicación «sabe» la altura o la calcula— y deja a la vista que una
-     inclinación sin medir ha entrado como 0,00°. */
-  h += `<div class="${VCL_NOTA}">La columna «medida» la obtiene el equipo con las constantes del perfil
+  h += `<div class="${VCL_NOTA}">Pon la cruz sobre cada referencia y pulsa <b>fijar</b>; escribe al lado su
+  altura real, la medida con el patrón. La columna «medida» la obtiene el equipo con las constantes del perfil
   <b>${p?regEsc0(p.name):"—"}</b> y las inclinaciones de la toma: frontal ${ang(tiltLeido(),tU)},
-  lateral ${ang(rollLeido(),rU)}. La columna «real» la escribes tú, medida con el patrón.
-  ${V?`Error máximo admisible <b>± ${fmt(ema,1)} %</b>${
-    C.tolRefNom?" (tolerancia máxima "+regEsc0(C.tolRefNom)+")":""}.`:""}</div>`;
+  lateral ${ang(rollLeido(),rU)}. Error máximo admisible <b>± ${fmt(ema,1)} %</b>${
+    C.tolRefNom?" (tolerancia máxima "+regEsc0(C.tolRefNom)+")":""}.</div>`;
 
-  const cm = v => isFinite(+v) ? fmt(+v*100,1) : "—";
-  const conU = V ? V.conU : true;
-  const celdaTramo = (t,lab) => `<td>${fmt(t.pct[0],0)}–${fmt(t.pct[1],0)} %<br>
-    <span style="color:var(--dim)">(${fmt(t.min,1)} a ${fmt(t.max,1)} m)</span>${
-    lab?`<br><span style="color:var(--dim)">${regEsc0(lab)}</span>`:""}</td>`;
-  const celdasFila = f => `<td>${cm(f.real)}</td><td>${cm(f.med)}</td>
-    <td style="color:${f.fuera?"var(--bad)":(f.dudoso?"var(--warn)":"var(--ok)")}">${
-      (f.err>=0?"+":"")+fmt(f.err,2)} %</td>
-    ${conU?`<td>${f.uRel===null?"—":"± "+fmt(f.uRel,2)+" %"}</td>`:""}
-    <td>${f.fuera?"NO APTO":(f.dudoso?"NO CONCL.":"APTO")}</td>`;
+  /* El origen, aparte: no tiene altura que comparar, pero sin él no hay nada
+     que medir y es el primero que hay que poner. */
+  const selO = S.sel===-1;
+  h += `<div class="${VCL_BTS}">
+    <button class="${selO?"p":""}" id="vfSelO">Origen${S.marks.origen?" ✓":""}</button>
+    <button class="${selO&&dentro()?"g p":""}" id="vfFijar"${dentro()?"":" disabled"}>Fijar ${
+      selO?"el origen":"el "+(VERIF_LABS[S.sel]||"punto")}</button>
+  </div>
+  ${S.marks.origen?"":`<div class="${VCL_NA}" style="text-align:left;font-weight:500">Empieza por el origen:
+    la cruz al pie de la vertical de referencia, de donde se cuentan las alturas.</div>`}`;
 
-  let cuerpo = "";
-  for(const t of tr){
-    const ms = V ? V.filas.filter(f=>f.tramo===t.id) : [];
-    if(!ms.length){
-      cuerpo += `<tr>${celdaTramo(t,null)}<td>—</td><td>—</td><td>—</td>${conU?"<td>—</td>":""}
-        <td style="color:var(--dim)">sin cubrir</td></tr>`;
-    } else ms.forEach(f=>{
-      cuerpo += `<tr>${celdaTramo(t, ms.length>1 ? (f.lab||"sin etiqueta") : null)}${celdasFila(f)}</tr>`;
-    });
-  }
-  (V ? V.filas.filter(f=>!f.tramo) : []).forEach(f=>{
-    cuerpo += `<tr><td>fuera de los tramos<br>
-      <span style="color:var(--dim)">${regEsc0(f.lab||"sin etiqueta")}</span></td>${celdasFila(f)}</tr>`;
-  });
+  const cm  = v => isFinite(+v) ? fmt(+v*100,1) : "—";
+  const fil = i => {
+    const q = S.marks.puntos[i], t = tr[i];
+    const x = (R && R[i] && R[i].y!==null) ? R[i] : null;
+    const hr = (q.hReal===null||q.hReal===undefined||!isFinite(+q.hReal)) ? null : +q.hReal;
+    const f  = (x && hr!==null && hr!==0) ? verifFilaDe(x, hr, ema, guarda) : null;
+    const col = f ? (f.fuera?"var(--bad)":(f.dudoso?"var(--warn)":"var(--ok)")) : "var(--dim)";
+    const enTramo = hr!==null ? (hr>=t.min && hr<=t.max) : true;
+    return `<tr${S.sel===i?' style="outline:1px solid var(--ok)"':''}>
+      <td><button class="mini vfSelP" data-i="${i}">${S.sel===i?"▶ ":""}Tramo ${i+1}</button><br>
+        <span style="color:var(--dim)">${fmt(t.min,1)} a ${fmt(t.max,1)} m</span></td>
+      <td><input type="number" step="0.1" class="vfR" data-i="${i}" style="width:100%"
+        value="${hr===null?"":fmt(hr*100,1).replace(",",".")}" placeholder="cm">${
+        enTramo?"":`<br><span style="color:var(--warn)">fuera del tramo</span>`}</td>
+      <td>${x?cm(x.dH):"<span style='color:var(--dim)'>sin fijar</span>"}</td>
+      <td style="color:${col}">${f?((f.err>=0?"+":"")+fmt(f.err,2)+" %"):"—"}</td>
+      ${guarda?`<td>${f&&f.uRel!==null?"± "+fmt(f.uRel,2)+" %":"—"}</td>`:""}
+      <td>${f?(f.fuera?"NO APTO":(f.dudoso?"NO CONCL.":"APTO")):"—"}</td></tr>`;
+  };
   h += `<table><tr><th>Tramo</th><th>Real (cm)</th><th>Medida (cm)</th><th>Error</th>${
-    conU?"<th>U</th>":""}<th>Resultado</th></tr>${cuerpo}</table>`;
+    guarda?"<th>U</th>":""}<th>Resultado</th></tr>
+    ${S.marks.puntos.map((q,i)=>fil(i)).join("")}</table>`;
 
-  if(!V) return h + `<div class="${VCL_NOTA}">Marca cada referencia como un punto más y escribe su
-    <b>altura real</b>, la medida con el patrón, en la casilla de la marca. En cuanto haya una, aquí aparecen
-    el error y el veredicto. El criterio se escribe en «Criterio de verificación».</div>` + vSalir();
-
-  /* --- 4 · estado del equipo y resultado de la verificación ------------- */
-  h += vTit("4 · Estado y resultado de la verificación");
+  /* --- 5 · estado del equipo y resultado -------------------------------- */
+  h += tit("5 · Estado y resultado de la verificación");
+  if(!V) return h + `<div class="${VCL_NOTA}">Faltan puntos: hace falta al menos uno fijado con su altura
+    real escrita.</div>` + vSalir();
   const vis = V.estado.filter(e=>e.ok!==null);
   h += `<div class="${VCL_NOTA}">${vis.length-V.estadoMal.length} de ${vis.length} comprobaciones de estado
     correctas.</div>`;
@@ -479,19 +508,22 @@ const vSalir = () => S.verifAbre
    veredicto: cerrado dice dónde estás, abierto dice qué hacer. Se abre solo en
    cuanto hay un punto con altura conocida, que es cuando la verificación está
    en marcha; mientras no lo haya, no estorba al que viene a medir un ensayo. */
-function uiVerifPlegado(){
+/* LA CABECERA DE LA PANTALLA DE VERIFICAR. Ya no es un desplegable: mientras
+   se verifica, esto ES la pantalla, así que lo que queda es un título con el
+   veredicto a la vista y la puerta de salida. Se llamaba `uiVerifPlegado()`
+   cuando era un panel más al pie de la de medir. */
+function uiVerifCab(){
   const V = verificacion(), p = perfil();
-  /* Se abre solo cuando ya hay una altura conocida escrita, o cuando se ha
-     entrado expresamente desde la fila del perfil (`S.verifAbre`): entonces el
-     operador viene a verificar y encontrarse el panel cerrado sería mandarle a
-     buscar lo que acaba de pedir. */
-  const abre = V || S.verifAbre;
-  return `<details${abre?" open":""} id="vfDet">
-    <summary style="cursor:pointer;color:var(--dim);font-size:13px">
-    Verificación del equipo${p?" · "+regEsc0(p.name):""} — ${
-      V ? regEsc0(V.veredicto) : "sin puntos de altura conocida"}</summary>
-    ${uiVerif()}</details>`;
+  const cl = !V ? VCL_NOTA
+    : (V.veredicto==="APTO" ? VCL_OK : (V.veredicto==="NO APTO" ? VCL_NO : VCL_NA));
+  return `<div id="vfDet" style="margin-bottom:6px">
+    <div style="font-weight:600;font-size:15px">Verificación de funcionamiento</div>
+    <div class="${cl}"${V?"":' style="text-align:left"'}>${
+      V ? regEsc0(V.veredicto) : "sin puntos medidos todavía"}</div>
+    ${p?`<div class="${VCL_NOTA}">${regEsc0(p.name)}</div>`:""}</div>`;
 }
+/* El nombre viejo sigue valiendo: las dos páginas lo llamaban así. */
+const uiVerifPlegado = () => uiVerifCab() + uiVerif();
 
 function ataVerif(){
   const on=(id,ev,fn)=>{ const x=document.querySelector("#"+id); if(x) x.addEventListener(ev,fn); };
@@ -504,6 +536,34 @@ function ataVerif(){
      repetido en la página solo ata el primero. */
   on("vfDM","change",e=>{ S.med.dModo=e.target.value; guarda(); pinta(); });
   on("vfD","change",e=>{ S.med.d=+e.target.value; guarda(); pinta(); });
+  /* Elegir el perfil elige también el objetivo: es el que se calibró para él,
+     y verificando no hay dos decisiones que tomar sino una. Si el perfil no
+     está atado a ninguna cámara —uno de archivo—, la cámara no se toca. */
+  on("vfP","change",e=>{
+    S.perfilId = e.target.value;
+    const p = perfil();
+    if(p && p.camaraId && p.camaraId!==S.camaraId){
+      S.camaraId = p.camaraId;
+      if(typeof abreCamara==="function" && S.src && S.src.kind==="live"){
+        guarda(); abreCamara(S.camaraId); return;
+      }
+    }
+    guarda(); pinta(); });
+  /* Marcado: la selección y el fijado son los de la página (`S.sel`,
+     `fijaAqui()`, `dentro()`), no una copia. Un panel que fijara marcas por su
+     cuenta sería una segunda forma de marcar que podría acabar poniéndolas en
+     otro sitio que el botón de medir. */
+  on("vfSelO","click",()=>{ S.sel=-1; pinta(); });
+  document.querySelectorAll(".vfSelP").forEach(el=>el.addEventListener("click",e=>{
+    S.sel = +e.currentTarget.dataset.i; pinta(); }));
+  on("vfFijar","click",()=>fijaAqui());
+  /* La altura real se escribe en centímetros y se guarda en metros, que es la
+     unidad del modelo. */
+  document.querySelectorAll(".vfR").forEach(el=>el.addEventListener("change",e=>{
+    const i=+e.currentTarget.dataset.i, v=e.currentTarget.value;
+    const q=S.marks.puntos[i]; if(!q) return;
+    q.hReal = (v==="" || !isFinite(+v)) ? null : (+v)/100;
+    guarda(); pinta(); }));
   on("vfImp","click",()=>imprimeDoc(registroVerifHtml(),"Registro de verificación de equipo"));
   on("vfSal","click",()=>{ S.verifAbre=false; pinta(); });
 }

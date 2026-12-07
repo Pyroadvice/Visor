@@ -668,12 +668,6 @@ function pinta(){
   let h="";
   const p=perfil(), pA=perfilDeCamara(camaraElegida());
 
-  /* Si se ha entrado a verificar, el guion va ARRIBA y no al pie: quien pulsa
-     «verificar» y aterriza en la pantalla de medir sin ver nada cree que el
-     botón no ha hecho nada. Fuera de la verificación sigue abajo, plegado,
-     junto a las marcas. */
-  if(S.verifAbre) h += uiVerifPlegado();
-
   /* --- fuente --- */
   h += `<h2>Imagen</h2>
   <div class="bt">
@@ -703,7 +697,7 @@ function pinta(){
     ${cand.length?"":`<div class="ver v-no">No hay ningún perfil para ${USOS[usoFuente()]}. Calíbralo en
       Ajustes · Calibrar cargando una imagen de esa misma cámara.</div>`}`;
   }
-  if(!esArchivo()) h += `<h2>Cámara</h2>`;
+  if(!esArchivo() && !S.verifAbre) h += `<h2>Cámara</h2>`;
   if(!S.perfiles.length && !S.camaras.length)
     h += `<div class="nota">Sin cámaras ni calibraciones. Puedes definirlas y calibrarlas aquí, en Ajustes, o
       traerlas de otro aparato desde Ajustes · Datos. También existe la <a href="visor.html"
@@ -720,7 +714,9 @@ function pinta(){
        que se le va a aplicar. Elegir sigue eligiendo el objetivo que se abre,
        que es inseparable de su calibración. En las pantallas de gestionar o
        calibrar cámaras sí se llama cámara: allí se elige el aparato. */
-    h += `<div class="row"><label>Perfil de cámara</label><select id="cam">
+    /* Verificando, el objetivo lo elige el perfil (paso 1 del guion), así que
+       este selector sobraría y serían dos controles para una decisión. */
+    if(!S.verifAbre) h += `<div class="row"><label>Perfil de cámara</label><select id="cam">
       ${S.camaras.map(c=>`<option value="${c.id}"${c.id===camaraElegida()?" selected":""}>${c.nombre}${
         perfilDeCamara(c.id)?"":" · sin calibrar"}</option>`).join("")}
     </select></div>`;
@@ -735,6 +731,16 @@ function pinta(){
     { const dp=despiertaEstado(); if(dp&&!dp.ok) h += `<div class="ver v-na">${dp.texto}</div>`; }
     if(esVivo() && pA && pA.w && (pA.w!==S.src.w || pA.h!==S.src.h))
       h += `<div class="ver v-na">La cámara abre a ${S.src.w}×${S.src.h} y se calibró a ${pA.w}×${pA.h}.</div>`;
+  }
+
+  /* VERIFICAR ES OTRA PANTALLA, no la de medir con algo encima. A partir de
+     aquí vendrían la configuración de ensayo, la tabla de marcas genérica y el
+     bloque de informe, y ahí no se ensaya nada: el usuario vio el selector de
+     ensayo en mitad de una verificación y tenía razón. Se queda la fuente
+     —hace falta la imagen para marcar— y el guion de verificar. */
+  if(S.verifAbre){
+    $("#pan").innerHTML = h + uiVerifPlegado();
+    ata(); pintaFS(); return;
   }
 
   /* --- ensayo --- */
@@ -817,7 +823,6 @@ function pinta(){
       <button class="p" id="impEns">Imprimir el informe</button>
       <button id="impCal">Registro de calibración</button>
     </div>
-    ${S.verifAbre?"":uiVerifPlegado()}
     <details style="margin-top:8px"><summary style="cursor:pointer;color:var(--dim);font-size:13px">
       Datos de emisión: quién firma, logotipo, referencia del formato</summary>
       ${uiEmisionV()}</details>
@@ -1242,8 +1247,8 @@ function ataAjustes(){
      lo aplica, va a medir y deja el panel abierto. Antes había que saber que
      eso se hacía en la pantalla de medir rellenando alturas reales. */
   $$(".pVer").forEach(el=>el.addEventListener("click",e=>{
-    S.perfilId=e.target.dataset.id; S.verifAbre=true; guarda();
-    S.vista="medir"; pinta(); }));
+    if(!verifEntra(e.target.dataset.id)) return;
+    guarda(); S.vista="medir"; pinta(); }));
   $$(".pbor").forEach(el=>el.addEventListener("click",e=>{
     const id=e.currentTarget.dataset.id, q=S.perfiles.find(z=>z.id===id); if(!q) return;
     if(!confirm("¿Borrar el perfil «"+q.name+"»?\n\n"

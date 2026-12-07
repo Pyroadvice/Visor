@@ -406,16 +406,42 @@ donde está la fuente y deja el panel abierto (`S.verifAbre`). Y el panel
 empieza con una línea de identificación —perfil · objetivo · aparato— que no es
 un apartado: el procedimiento sigue empezando por la distancia.
 
-**Entrar a verificar lleva el guion arriba, no a la pantalla de medir a
-secas.** El usuario pulsó «verificar» y aterrizó en la pantalla de medir sin
-ver nada: el panel iba al pie, detrás de las marcas, y además **no se pintaba
-sin imagen y sin origen fijado**, que es justo el estado de quien acaba de
-entrar. Ahora, con `S.verifAbre` puesto, `uiVerifPlegado()` se emite **lo
-primero** del panel de medir y se pinta siempre; dentro, una línea de puerta de
-entrada dice lo que falta —abrir la cámara, fijar la marca de origen— y
-desaparece en cuanto está hecho. Fuera de la verificación el panel sigue abajo,
-plegado, junto a las marcas. Y hay botón de **salir de la verificación**, que
-no borra ninguna medida: solo deja de encabezar la pantalla.
+**Verificar es una pantalla, no un panel sobre la de medir.** El usuario entró
+a verificar y se encontró, en mitad del guion, el selector de configuración de
+ensayo: «no parece una ventana de verificación, sino una ventana modificada de
+la de medición». Tenía razón. Con `S.verifAbre` puesto, las dos páginas cortan
+después del bloque de fuente y pintan **solo** la imagen y el guion: ni
+configuración de ensayo, ni tabla de marcas genérica, ni bloque de informe, ni
+markdown. Ahí no se ensaya nada. Y el selector de cámara de la página también
+desaparece, porque el objetivo lo elige el perfil en el paso 1 y dos controles
+para una decisión confunden. Hay botón de **salir de la verificación**, que no
+borra ninguna medida.
+
+**Los cinco puntos se preparan, no se añaden a mano** (`VERIF_LABS`,
+`verifPrepara()`, `verifEntra()`). Verificar no es medir: no se marca lo que
+haya salido, se marcan cuatro referencias concretas, una por tramo, más el
+origen. Con la tabla de marcas genérica —«+ punto», etiquetas libres— el
+operador tenía que saberse cuántas y de qué tramo. Ahora al entrar quedan
+puestas las cuatro, etiquetadas «Tramo 1 (20–50 %)»… y cada fila lleva su
+botón de selección, su casilla de altura real y su altura medida. El origen se
+conserva siempre —es el mismo pie de la vertical— y los cuatro puntos se
+reaprovechan si ya existen con la misma etiqueta, así que entrar y salir no
+borra lo hecho. Si había marcas de un ensayo, **se pregunta antes de
+sustituirlas**.
+
+**El marcado sigue siendo el de la página** (`S.sel`, `fijaAqui()`,
+`dentro()`), no una copia: un panel que fijara marcas por su cuenta sería una
+segunda forma de marcar que podría acabar poniéndolas en otro sitio que el
+botón de medir. Lo mismo que hace `alta.js` con el ajuste.
+
+**La altura real se escribe en centímetros y se guarda en metros**, que es la
+unidad del modelo. La fila avisa cuando la altura escrita cae fuera del tramo
+de esa fila: no la rechaza —puede ser lo que hay— pero deja de cubrirlo.
+
+**`verifFilaDe()` está fuera de `verificacion()`** porque la pantalla necesita
+la comparación punto a punto, para enseñar el error en cuanto se fija uno, sin
+esperar a tener los cuatro. Dos copias de esa aritmética acabarían discrepando
+en el redondeo.
 
 **Al medir se elige un perfil de cámara, no una cámara.** Lo dijo el usuario y
 es exacto: una cámara sin calibrar no mide, y lo que fija el resultado son las
@@ -427,35 +453,31 @@ lo tenga. **En las pantallas de gestionar o calibrar cámaras se sigue llamando
 el nombre del perfil al lado del de la cámara: en la práctica se llaman igual,
 que es la misma razón por la que en el registro se fundieron en una fila.
 
-**El orden del panel es el orden del trabajo, y lo fijó el usuario.** Cuatro
-apartados numerados, y no se reordenan sin hablarlo:
+**El orden de la pantalla es el orden del trabajo, y lo fijó el usuario.**
+Cinco apartados numerados, y no se reordenan sin hablarlo:
 
-1. **Distancia de observación**, lo primero: a qué distancia se ha puesto el
-   equipo de la superficie de referencia, **en oblicua o en horizontal igual
-   que para medir**. En oblicuo la horizontal se deduce de la marca de origen y
-   es ella la que manda sobre los tramos, no la oblicua escrita; se dice en
-   pantalla. Los controles escriben `S.med.d` y `S.med.dModo`, los mismos que
-   la pantalla de medir: **no hay una distancia propia de la verificación**,
-   que serían dos y acabarías verificando a una y midiendo a otra. Los
-   identificadores sí son propios (`vfD`, `vfDM`), porque un id repetido en la
-   página solo ata el primero.
-2. **Equipo patrón, opcional**: con qué se midieron las alturas reales. Está
+1. **Perfil que se verifica.** Lo que se somete a prueba es el conjunto que va
+   a medir —un objetivo de un aparato con un perfil aplicado—, pero el perfil
+   es la pieza que lleva las constantes, así que es lo que se elige. Elegirlo
+   elige también el objetivo: es el que se calibró para él.
+2. **Distancia de observación**, a la superficie de referencia, **en oblicua o
+   en horizontal igual que para medir**. En oblicuo la horizontal se deduce de
+   la marca de origen y es ella la que manda sobre los tramos, no la oblicua
+   escrita; se dice en pantalla. Los controles escriben `S.med.d` y
+   `S.med.dModo`, los mismos que la pantalla de medir: **no hay una distancia
+   propia de la verificación**, que serían dos y acabarías verificando a una y
+   midiendo a otra. Los identificadores sí son propios (`vfD`, `vfDM`), porque
+   un id repetido en la página solo ata el primero.
+3. **Equipo patrón, opcional**: con qué se midieron las alturas reales. Está
    aquí y no en el editor de criterio porque es donde se usa; el criterio es
    otra cosa y se fija una vez por cliente.
-3. **Tramos, alturas y resultado, en una sola tabla.** El plan y los resultados
-   eran dos tablas y son una: la misma fila leída en dos momentos —antes de
-   marcar dice qué falta, después dice qué salió—. En dos tablas había que
-   emparejar a ojo la fila de un tramo con la de su marca, y es la misma fila.
-   Columnas: tramo (el porcentaje, y debajo el intervalo en metros), **real
-   (cm)**, **medida (cm)**, error, U y resultado. Así la tabla de la pantalla
-   es ya la del registro. La columna «marca» desapareció porque con una marca
-   por tramo sobra; la etiqueta solo se imprime cuando un tramo lleva más de
-   una, y las que caen fuera de los cuatro tramos van al final. Encabezando la
-   tabla, de dónde sale la columna «medida»: las constantes del perfil de ese
-   objetivo y las inclinaciones de la toma, con la cadena `lectura → eje` a la
-   vista. Si una inclinación no se midió, ahí se lee «0,00° (supuesto, sin
+4. **Puntos de la verificación**: el origen y los cuatro tramos, cada uno con
+   su botón de selección, su altura real y su altura medida, error, U y
+   resultado. La columna «medida» la obtiene el equipo con las constantes del
+   perfil y las inclinaciones de la toma, con la cadena `lectura → eje` a la
+   vista; si una inclinación no se midió, ahí se lee «0,00° (supuesto, sin
    medir)», el mismo criterio del informe de ensayo.
-4. **Estado y resultado de la verificación**, con el botón del registro.
+5. **Estado y resultado de la verificación**, con el botón del registro.
 
 **Real y medida van en centímetros en la pantalla, y en metros en el registro.**
 Lo pidió así el usuario. Con una verificación contra una vertical cercana el

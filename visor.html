@@ -1180,11 +1180,6 @@ function uiMedida(m){
   const R = medidas(), g = geom(), T = S.tecnico;
   let h = "";
 
-  /* Si se ha entrado a verificar, el guion va ARRIBA y no detrás de las
-     marcas: quien pulsa «verificar» y aterriza aquí sin ver nada cree que el
-     botón no ha hecho nada. Fuera de la verificación sigue abajo, plegado. */
-  if (S.verifAbre) h += uiVerifPlegado();
-
   /* --- carga --- */
   if (m==="foto") h += `<div class="btns">
     <button class="p" id="bLoadImg">Galería / cámara</button>
@@ -1209,7 +1204,9 @@ function uiMedida(m){
     if (S.src&&S.src.kind==="live"&&enfoqueAviso()) h += `<div class="note">Enfoque: <b>${enfoqueAviso()}</b>.</div>`;
     { const dp=despiertaEstado(); if(dp&&!dp.ok) h += `<div class="verdict v-na" style="text-align:left;font-weight:500">${dp.texto}</div>`; }
   }
-  if (m==="directo" && S.src && S.src.kind==="live"){
+  /* Verificando, el objetivo lo elige el perfil (paso 1 del guion): este
+     selector sería un segundo control para la misma decisión. */
+  if (m==="directo" && S.src && S.src.kind==="live" && !S.verifAbre){
     h += S.camaras.length
       ? `<div class="row"><label>Perfil de cámara</label><select id="iCam">
           ${S.camaras.map(c=>`<option value="${c.id}"${c.id===camaraElegida()?" selected":""}>${c.nombre}${
@@ -1221,6 +1218,13 @@ function uiMedida(m){
       : `<div class="verdict v-na" style="text-align:left;font-weight:500">No has definido ninguna cámara.
          Ve a la pestaña <b>Cámaras</b>, enciende la cámara, elige objetivo y zoom y guárdala con un nombre.</div>`;
   }
+  /* VERIFICAR ES OTRA PANTALLA, no la de medir con algo encima. A partir de
+     aquí vendrían la configuración de ensayo, la tabla de marcas genérica y el
+     bloque de informe, y ahí no se ensaya nada: el usuario vio el selector de
+     ensayo en mitad de una verificación y tenía razón. Se queda la fuente
+     —hace falta la imagen para marcar— y el guion de verificar. */
+  if (S.verifAbre) return h + uiVerifPlegado();
+
   if (!S.perfiles.length) return h + `<div class="verdict v-no" style="text-align:left;font-weight:500">
     <b>No hay ningún perfil de cámara.</b><br>Sin él no se puede convertir lo que se ve en alturas, así que la
     aplicación no va a dar ninguna cifra. Ve a <b>Calibración</b>.</div>` + tecBoton();
@@ -1521,11 +1525,6 @@ function uiMedida(m){
           hechos.slice(1).map((x,k)=>`${k+1}→${k+2} <b>${fmtH(x.dH-hechos[k].dH)} m</b>`).join(" · ") + `</div>`;
     }
   }
-
-  /* La verificación del equipo va junto a las marcas, no en Ajustes: es ahí
-     donde se escriben las alturas reales y donde hay que ver si falta un
-     tramo. Plegada mientras no haya ninguna, para no estorbar al ensayo. */
-  if (!S.verifAbre && S.src && S.marks.origen) h += uiVerifPlegado();
 
   h += navHTML();
 
@@ -2727,7 +2726,8 @@ function enlaza(){
      lo aplica, vuelve a la pantalla de medir y deja el panel abierto. Antes
      había que saber que eso se hacía rellenando alturas reales al medir. */
   $$(".pVer").forEach(el=>el.addEventListener("click",e=>{
-    S.perfilId=e.target.dataset.id; S.verifAbre=true; guarda();
+    if(!verifEntra(e.target.dataset.id)) return;
+    guarda();
     /* A la pestaña donde está la fuente: si ya hay una foto o un vídeo
        cargados se mide sobre ellos; si no, al directo, que es de donde sale
        una verificación hecha con el móvil en la mano. */
