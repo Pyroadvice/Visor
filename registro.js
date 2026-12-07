@@ -442,18 +442,17 @@ function uiCriterioV(){
   </select></div>
   <div class="row"><label>Periodicidad del plan</label>
     <input type="number" step="1" id="cvPer" value="${regEsc(C.periodicidad)}"
-      placeholder="vacío = no se juzga"><span class="u">meses</span></div>
-  <div class="row"><label>Patrón: equipo</label><input id="cvPatT" value="${regEsc(C.patTipo)}"
-    placeholder="cinta métrica, medidor láser, flexómetro…"></div>
-  <div class="row"><label>Patrón: identificación</label><input id="cvPatI" value="${regEsc(C.patIdent)}"
-    placeholder="código o nº de serie del equipo"></div>`;
+      placeholder="vacío = no se juzga"><span class="u">meses</span></div>`;
+  /* El patrón ya no se escribe aquí: va en el paso 2 de la pantalla de
+     verificar, que es donde se usa. Aquí queda solo la regla con la que se
+     juzga, que es otra cosa y se fija una vez por cliente. */
 }
 
 function ataCriterioV(){
   const on=(id,ev,fn)=>{ const x=document.querySelector("#"+id); if(x) x.addEventListener(ev,fn); };
   const campo=(id,k)=>on(id,"change",e=>{ const C=verifCfg(); C[k]=e.target.value; verifCfgGuarda(C); pinta(); });
   campo("cvTol","tolRef"); campo("cvTolN","tolRefNom"); campo("cvDiv","div"); campo("cvRegla","regla");
-  campo("cvPer","periodicidad"); campo("cvPatT","patTipo"); campo("cvPatI","patIdent");
+  campo("cvPer","periodicidad");
 }
 
 /* Imprimir en ventana propia, no la página. Imprimir la página dependía de las

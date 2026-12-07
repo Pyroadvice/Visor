@@ -392,20 +392,49 @@ con el suyo propio daría en pantalla un veredicto distinto del que se firma.
 Emite los dos vocabularios de estilo (`VCL_*`) por lo de siempre, y evita
 `res`/`kv`, que solo existen en la completa.
 
+**El orden del panel es el orden del trabajo, y lo fijó el usuario.** Cinco
+apartados numerados, y no se reordenan sin hablarlo:
+
+1. **Distancia de observación**, lo primero: a qué distancia se ha puesto el
+   equipo de la superficie de referencia, **en oblicua o en horizontal igual
+   que para medir**. En oblicuo la horizontal se deduce de la marca de origen y
+   es ella la que manda sobre los tramos, no la oblicua escrita; se dice en
+   pantalla. Los controles escriben `S.med.d` y `S.med.dModo`, los mismos que
+   la pantalla de medir: **no hay una distancia propia de la verificación**,
+   que serían dos y acabarías verificando a una y midiendo a otra. Los
+   identificadores sí son propios (`vfD`, `vfDM`), porque un id repetido en la
+   página solo ata el primero.
+2. **Equipo patrón, opcional**: con qué se midieron las alturas reales. Está
+   aquí y no en el editor de criterio porque es donde se usa; el criterio es
+   otra cosa y se fija una vez por cliente.
+3. **Tramos aplicables**, que ya los da la aplicación a partir de la distancia.
+4. **Alturas reales y alturas medidas**, con una línea diciendo de dónde sale
+   la columna «medida»: las constantes del perfil de ese objetivo y las
+   inclinaciones de la toma, con la cadena `lectura → eje` a la vista. Si una
+   inclinación no se midió, ahí se lee «0,00° (supuesto, sin medir)», que es el
+   mismo criterio del informe de ensayo.
+5. **Estado del equipo y veredicto**, con el botón del registro.
+
 **Va junto a las marcas, no en Ajustes**, porque es ahí donde se escriben las
 alturas reales y donde hace falta ver si queda un tramo sin cubrir. Plegado
 mientras no haya ninguna altura conocida —cerrado lleva el veredicto en el
 resumen— para no estorbar a quien viene a medir un ensayo.
 
-**La distancia la imponen las referencias, no al revés** (`verifDistSugerida()`).
-Los tramos van del 20 % al 140 % de la distancia de observación, así que lo que
-decide dónde ponerse es la altura conocida más alta que uno tenga a mano: un
-edificio, un mástil, una grúa. Se lleva esa altura al 120 % de la distancia
-—dentro del último tramo, no en su borde— y sale d = hMax/1,20. Entonces el
-primer tramo empieza en hMax/6, y eso **se dice antes de que el operador se
-desplace**: si no tiene nada por debajo de la sexta parte de la referencia más
-alta, el primer tramo se va a quedar sin cubrir y la verificación saldrá no
-concluyente después del viaje.
+**Dónde ponerse es una ayuda previa, no el punto de partida**
+(`verifDistSugerida()`, plegada dentro del apartado 1). Los tramos van del 20 %
+al 140 % de la distancia, así que antes de salir lo que decide dónde plantarse
+es la altura conocida más alta que uno tenga a mano: un edificio, un mástil,
+una grúa. Se lleva esa altura al 120 % de la distancia —dentro del último
+tramo, no en su borde— y sale d = hMax/1,20. Entonces el primer tramo empieza
+en hMax/6, y eso **se dice antes de que el operador se desplace**: si no tiene
+nada por debajo de la sexta parte de la referencia más alta, el primer tramo se
+va a quedar sin cubrir y la verificación saldrá no concluyente después del
+viaje. Pero el dato que se registra es la distancia a la que uno se ha puesto y
+ha medido, no la que sugiere este cálculo.
+
+**Los títulos de apartado del panel van con estilo en línea**, no con `<h3>` ni
+`<h2>`: la completa estiliza `h3`, la reducida `h2` y ninguna de las dos `h4`.
+Un vocabulario disjunto más, como `nota`/`note`.
 
 **El criterio de verificación lo escribe quien verifica** (`verifCfg()`,
 `uiCriterioV()`). El 4 % sale de dividir entre cinco el ±20 % de categoría T,
@@ -457,9 +486,11 @@ calibración de ese objetivo, y va en una fila —«Calibración aplicada»— c
 fecha al lado. Lo que identifica al equipo es el aparato, su nº de serie y el
 objetivo.
 
-**El patrón se identifica, y no es siempre un flexómetro.** Equipo e
-identificación van **dentro del apartado de registros y cálculos**, encabezando
-la tabla de medidas, que es donde se usa; no en un apartado propio. Puede ser
+**El patrón se identifica, y no es siempre un flexómetro.** Se escribe en el
+paso 2 de la pantalla de verificar, y es **opcional**: si se deja en blanco, el
+registro lo da sin identificar en vez de impedir la emisión. En el registro,
+equipo e identificación van **dentro del apartado de registros y cálculos**,
+encabezando la tabla de medidas, que es donde se usa. Puede ser
 cinta, medidor láser o lo que use cada uno. **No se pide la referencia de su
 calibración**: para una verificación interna, exigirla era inventarse un
 requisito. Al pie de la tabla queda lo que sí es condición —su incertidumbre

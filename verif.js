@@ -292,50 +292,89 @@ const VCL_NO   = "ver v-no verdict v-no";
 const VCL_NA   = "ver v-na verdict v-na";
 const VCL_BTS  = "bt btns";
 
-/* DÓNDE PONERSE. El problema real de verificar una cámara no es el cálculo:
-   es que los tramos van del 20 % al 140 % de la distancia de observación, así
-   que la distancia la imponen las referencias que uno tenga a mano —un
-   edificio, un mástil, una grúa—, no al revés. Se lleva la referencia más alta
-   al 120 % de la distancia, dentro del último tramo y no en su borde, y de ahí
-   sale d = hMax/1,20. Entonces el tramo más bajo empieza en 0,20·d = hMax/6:
-   hace falta además alguna referencia por debajo de la sexta parte de la más
-   alta, y conviene decirlo antes de que el operador se desplace. */
 /* Escape propio: `regEsc()` vive en registro.js, que se carga después, y este
    panel se pinta desde la página. Etiquetas y motivos los escribe el operario
    y pueden traer un `<`. */
 const regEsc0 = s => String(s==null?"":s)
   .replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
 
+/* Los títulos de apartado van con estilo en línea, no con `<h3>` o `<h2>`:
+   la completa estiliza `h3` y la reducida `h2`, y ninguna de las dos `h4`.
+   Otro vocabulario disjunto más. */
+const vTit = t => `<div style="margin:13px 0 4px;font-weight:600;font-size:13px;
+  letter-spacing:.2px;border-bottom:1px solid var(--line);padding-bottom:3px">${t}</div>`;
+
+/* DÓNDE PONERSE, como ayuda y no como punto de partida. La verificación empieza
+   por la distancia a la que uno se ha puesto, que es un dato que se mide; esto
+   es lo otro, lo de antes de salir: si las referencias que hay son un edificio
+   o un mástil, ¿a qué distancia conviene plantarse? Se lleva la referencia más
+   alta al 120 % de la distancia, dentro del último tramo y no en su borde, y
+   sale d = hMax/1,20. Entonces el tramo más bajo empieza en 0,20·d = hMax/6:
+   hace falta además alguna referencia por debajo de la sexta parte de la más
+   alta, y eso conviene saberlo antes de desplazarse, no al llegar. */
 function verifDistSugerida(hMax){
   const h = +hMax;
   return (isFinite(h) && h>0) ? h/1.20 : null;
 }
 
+/* EL ORDEN DEL PANEL ES EL ORDEN DEL TRABAJO, y lo fijó el usuario: primero a
+   qué distancia se ha puesto el equipo de la superficie de referencia —en
+   oblicua o en horizontal, igual que para medir—, después con qué patrón se
+   han medido las alturas reales, y solo entonces la aplicación dice qué tramos
+   salen de esa distancia. Lo último es escribir las alturas reales y que el
+   equipo mida las suyas. Empezar por otro sitio obliga a volver atrás. */
 function uiVerif(){
-  const C = verifCfg(), ema = verifEma(), d = dHoriz();
+  const C = verifCfg(), ema = verifEma();
+  const dM = S.med.dModo||"horiz", dEf = dEfectiva(), d = dHoriz();
   const V = verificacion(), tr = verifTramos(d);
   const cubre = id => (V ? V.filas.find(f=>f.tramo===id) : null);
-  /* Sin título propio: lo pone el resumen del desplegable, y repetirlo dejaba
-     «Verificación del equipo» dos veces seguidas. */
+  /* Sin título general: lo pone el resumen del desplegable. */
   let h = "";
 
-  /* --- 1 · dónde ponerse ------------------------------------------------ */
-  h += `<div class="row"><label>Referencia más alta</label>
-    <input type="number" step="0.1" id="vfHM" value="${C.hMaxRef==null?"":String(C.hMaxRef)}"
-      placeholder="altura del punto más alto que puedas medir"><span class="u">m</span></div>`;
+  /* --- 1 · a qué distancia se ha puesto el equipo ----------------------- */
+  h += vTit("1 · Distancia de observación");
+  h += `<div class="row"><label>Distancia medida</label><select id="vfDM">
+    <option value="horiz"${dM==="horiz"?" selected":""}>horizontal, al plano de la superficie de referencia</option>
+    <option value="obl"${dM==="obl"?" selected":""}>oblicua, de la lente a la marca de origen</option>
+  </select></div>
+  <div class="row"><label>${dM==="obl"?"Oblicua lente→origen":"Distancia horizontal"}</label>
+    <input type="number" step="0.01" id="vfD" value="${S.med.d}"><span class="u">m</span></div>`;
+  if(dM==="obl") h += (dEf && dEf.exacta)
+    ? `<div class="${VCL_NOTA}">Horizontal deducida de la marca de origen: <b>${fmt(dEf.d,2)} m</b>.
+       Los tramos se calculan sobre ella, no sobre la oblicua.</div>`
+    : `<div class="${VCL_NOTA}">Fija la marca de origen al pie de la superficie de referencia y la horizontal
+       se deduce sola. Mientras no esté fijada, los tramos salen de la oblicua y quedan algo largos.</div>`;
+  h += `<details><summary style="cursor:pointer;color:var(--dim);font-size:12.5px">
+    ¿A qué distancia conviene ponerse?</summary>
+    <div class="row"><label>Referencia más alta</label>
+      <input type="number" step="0.1" id="vfHM" value="${C.hMaxRef==null?"":String(C.hMaxRef)}"
+        placeholder="altura del punto más alto que puedas medir"><span class="u">m</span></div>`;
   const dSug = verifDistSugerida(C.hMaxRef);
-  if(dSug) h += `<div class="${VCL_NOTA}">Sitúa la cámara a <b>${fmt(dSug,1)} m</b> y los cuatro tramos
-    caerán entre ${fmt(0.20*dSug,1)} y ${fmt(1.40*dSug,1)} m. Necesitarás también alguna referencia por
-    debajo de <b>${fmt(+C.hMaxRef/6,1)} m</b>, que es donde empieza el primer tramo. Escribe esa distancia
-    en la distancia de observación.</div>`;
+  h += dSug
+    ? `<div class="${VCL_NOTA}">Sitúate a <b>${fmt(dSug,1)} m</b>: los cuatro tramos caerán entre
+       ${fmt(0.20*dSug,1)} y ${fmt(1.40*dSug,1)} m. Necesitarás también alguna referencia por debajo de
+       <b>${fmt(+C.hMaxRef/6,1)} m</b>, que es donde empieza el primer tramo; si no la tienes, ese tramo se
+       quedará sin cubrir.</div></details>`
+    : `<div class="${VCL_NOTA}">Los tramos van del 20 % al 140 % de la distancia, así que la distancia la
+       imponen las referencias que haya —un edificio, un mástil, una grúa—, no al revés. Escribe la más alta
+       que puedas medir y sale dónde plantarse.</div></details>`;
 
-  /* --- 2 · el plan ------------------------------------------------------ */
-  if(!tr){
-    h += `<div class="${VCL_NOTA}">Escribe la distancia de observación y aparecerán las alturas a marcar.</div>`;
-    return h;
-  }
-  h += `<p class="${VCL_NOTA}" style="margin:8px 0 2px">Cuatro referencias de altura conocida, una por tramo.
-  El reparto importa: con todos los puntos a la misma altura, un error de escala no se ve.</p>
+  /* --- 2 · con qué se han medido las alturas reales --------------------- */
+  h += vTit("2 · Equipo patrón (opcional)");
+  h += `<div class="row"><label>Equipo</label><input id="vfPatT" value="${regEsc0(C.patTipo)}"
+      placeholder="cinta métrica, medidor láser, flexómetro…"></div>
+    <div class="row"><label>Identificación</label><input id="vfPatI" value="${regEsc0(C.patIdent)}"
+      placeholder="código o nº de serie"></div>
+    <div class="${VCL_NOTA}">Es lo que se usa para medir las alturas reales. Su incertidumbre debe ser
+    inferior al 1 % de la medida tomada con él; la aplicación no lo comprueba. Si se deja en blanco, el
+    registro lo da sin identificar.</div>`;
+
+  /* --- 3 · los tramos que salen de esa distancia ------------------------ */
+  h += vTit("3 · Tramos aplicables");
+  if(!tr) return h + `<div class="${VCL_NOTA}">Escribe la distancia de observación y aparecerán las alturas
+    que hay que marcar.</div>`;
+  h += `<div class="${VCL_NOTA}">Cuatro referencias de altura conocida, una por tramo. El reparto importa:
+  con todos los puntos a la misma altura, un error de escala no se ve.</div>
   <table><tr><th>Tramo</th><th>Alturas (m)</th><th>Marca que lo cubre</th></tr>
   ${tr.map(t=>{ const f = cubre(t.id);
     return `<tr><td>${fmt(t.pct[0],0)}–${fmt(t.pct[1],0)} %</td>
@@ -344,16 +383,25 @@ function uiVerif(){
         ? regEsc0(f.lab||"sin etiqueta")+" ("+fmt(f.real,2)+" m)" : "sin cubrir"}</td></tr>`;}).join("")}
   </table>`;
 
-  /* --- 3 · lo que falta por hacer --------------------------------------- */
+  /* --- 4 · alturas reales contra alturas medidas ------------------------ */
+  h += vTit("4 · Alturas reales y alturas medidas");
+  /* De dónde sale la columna «Medida»: del perfil de este objetivo y de las
+     inclinaciones de la toma. Decirlo aquí evita la pregunta de siempre —si
+     la aplicación «sabe» la altura o la calcula— y deja a la vista que una
+     inclinación sin medir ha entrado como 0,00°. */
+  const p = perfil(), tU = tiltUsado(), rU = rollUsado();
+  const ang = (lec,apl) => apl===null ? "0,00° (supuesto, sin medir)"
+    : (lec===null?"—":fmt(lec,2)+"°")+" → eje "+fmt(apl,2)+"°";
+  h += `<div class="${VCL_NOTA}">La columna «medida» la obtiene el equipo con las constantes del perfil
+  <b>${p?regEsc0(p.name):"—"}</b> y las inclinaciones de la toma: frontal ${ang(tiltLeido(),tU)},
+  lateral ${ang(rollLeido(),rU)}.</div>`;
   if(!V) return h + `<div class="${VCL_NOTA}">Marca cada referencia como un punto más y escribe su
-    <b>altura real</b> en la casilla de la marca. En cuanto haya una, aquí aparecen el error y el veredicto.
-    El criterio y el patrón se escriben en «Criterio de verificación y patrón de longitud».</div>`;
+    <b>altura real</b>, la medida con el patrón, en la casilla de la marca. En cuanto haya una, aquí aparecen
+    el error y el veredicto. El criterio se escribe en «Criterio de verificación».</div>`;
 
   const fuera = V.filas.filter(f=>!f.tramo);
-
-  /* --- 4 · resultados --------------------------------------------------- */
-  h += `<p class="${VCL_NOTA}" style="margin:10px 0 2px">Error máximo admisible
-    <b>± ${fmt(ema,1)} %</b>${C.tolRefNom?" (tolerancia máxima "+regEsc0(C.tolRefNom)+")":""}.</p>
+  h += `<div class="${VCL_NOTA}">Error máximo admisible <b>± ${fmt(ema,1)} %</b>${
+    C.tolRefNom?" (tolerancia máxima "+regEsc0(C.tolRefNom)+")":""}.</div>
   <table><tr><th>Marca</th><th>Real</th><th>Medida</th><th>Error</th>${
     V.conU?"<th>U</th>":""}<th></th></tr>
   ${V.filas.map(f=>`<tr><td>${regEsc0(f.lab||"—")}</td>
@@ -367,14 +415,13 @@ function uiVerif(){
     ${fuera.map(f=>regEsc0(f.lab||"—")+" ("+fmt(f.real,2)+" m)").join(", ")}. Cuentan para el criterio, pero no
     cubren ningún tramo.</div>`;
 
-  /* --- 5 · estado del equipo -------------------------------------------- */
+  /* --- 5 · estado del equipo, veredicto y registro ---------------------- */
+  h += vTit("5 · Estado del equipo y veredicto");
   const vis = V.estado.filter(e=>e.ok!==null);
-  h += `<p class="${VCL_NOTA}" style="margin:10px 0 2px">Estado del equipo:
-    ${vis.length-V.estadoMal.length} de ${vis.length} comprobaciones correctas.</p>`;
+  h += `<div class="${VCL_NOTA}">${vis.length-V.estadoMal.length} de ${vis.length} comprobaciones
+    correctas.</div>`;
   if(V.estadoMal.length) h += `<div class="${VCL_NO}" style="text-align:left;font-weight:500">
     ${V.estadoMal.map(e=>"<b>"+regEsc0(e.titulo)+".</b> "+regEsc0(e.texto)).join("<br>")}</div>`;
-
-  /* --- 6 · veredicto y registro ----------------------------------------- */
   const cl = V.veredicto==="APTO" ? VCL_OK : (V.veredicto==="NO APTO" ? VCL_NO : VCL_NA);
   h += `<div class="${cl}">${V.veredicto}</div>
   <div class="${VCL_NOTA}" style="text-align:center">${regEsc0(V.motivo)}.</div>
@@ -396,7 +443,15 @@ function uiVerifPlegado(){
 
 function ataVerif(){
   const on=(id,ev,fn)=>{ const x=document.querySelector("#"+id); if(x) x.addEventListener(ev,fn); };
-  on("vfHM","change",e=>{ const C=verifCfg(); C.hMaxRef=e.target.value; verifCfgGuarda(C); pinta(); });
+  const cfg=(id,k)=>on(id,"change",e=>{ const C=verifCfg(); C[k]=e.target.value; verifCfgGuarda(C); pinta(); });
+  cfg("vfHM","hMaxRef"); cfg("vfPatT","patTipo"); cfg("vfPatI","patIdent");
+  /* La distancia es la misma `S.med` que usa la pantalla de medir: el panel no
+     guarda una distancia propia. Dos controles sobre el mismo dato, que se
+     repintan juntos; una copia aparte acabaría verificando a una distancia y
+     midiendo a otra. Los identificadores sí son propios (`vfD`, `vfDM`): un id
+     repetido en la página solo ata el primero. */
+  on("vfDM","change",e=>{ S.med.dModo=e.target.value; guarda(); pinta(); });
+  on("vfD","change",e=>{ S.med.d=+e.target.value; guarda(); pinta(); });
   on("vfImp","click",()=>imprimeDoc(registroVerifHtml(),"Registro de verificación de equipo"));
 }
 
