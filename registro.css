@@ -36,10 +36,16 @@
 .doc td.v{ text-align:center; font-weight:600; white-space:nowrap; }
 .doc td.res{ font-weight:700; letter-spacing:.5px; }
 
-/* Fila de comprobaciones de estado: casillas en una sola línea, como el parte
-   de un equipo. Sin la lista de inspección de un aparato físico, que un móvil
-   no la necesita. */
+/* Comprobaciones de estado: qué se comprueba, qué se exige y qué salió. Eran
+   casillas en una sola línea, y una casilla marcada no dice qué se le exigió
+   al equipo; con el criterio al lado, sí. La columna del criterio se queda con
+   el ancho sobrante porque es la que lleva una frase. Lo que no se pudo
+   comprobar no llega aquí: `verif.js` lo devuelve con `ok:null` y el registro
+   lo omite, en vez de imprimir una fila que no dice nada. */
 .doc table.chk td{ text-align:left; font-size:10px; }
+.doc table.chk td.v{ text-align:center; font-size:10.5px; }
+.doc table.chk tr>*:nth-child(1){ width:30%; }
+.doc table.chk tr>*:nth-child(3){ width:13%; }
 
 .doc table.fir{ margin-top:10px; }
 .doc table.fir td{ width:50%; height:26mm; vertical-align:top; }

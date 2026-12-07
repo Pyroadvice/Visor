@@ -70,19 +70,29 @@ function regObs(){
   return `<h4>Observaciones</h4><table><tr><td>${regEsc(E.obs||"—")}</td></tr></table>`;
 }
 
-/* El equipo, en dos filas. Es lo que identifica con qué se midió, y va en los
-   tres documentos porque sin ello ninguno es trazable. */
+/* El equipo, en tres filas. Es lo que identifica con qué se midió, y va en los
+   tres documentos porque sin ello ninguno es trazable.
+
+   «CÁMARA» Y «PERFIL ÓPTICO» NO SE DISTINGUÍAN, y con razón: en la práctica el
+   perfil se llama como el objetivo, así que salían dos filas que parecían la
+   misma cosa dicha dos veces. Lo que identifica al equipo es el aparato y su
+   objetivo; el perfil no es otra pieza, es la calibración de ese objetivo, y
+   por eso va en una sola fila junto a su fecha.
+
+   Y «FOTOGRAMA» ES LA RESOLUCIÓN DE LA IMAGEN, así que se llama así. El
+   término venía del código. */
 function regEquipo(){
   const p = perfil(), c = S.camaraId ? camara(S.camaraId) : null;
   const D = p && p.datos;
   const f = D && D.fecha ? new Date(D.fecha) : null;
   const E = emiLee();
+  const fTxt = (f&&isFinite(f)) ? "de "+f.toLocaleDateString("es-ES") : "sin fecha registrada";
   return `<tr><th>Equipo</th><td>${regEsc(E.aparato||"—")}</td>
       <th>Nº de serie</th><td>${regEsc(E.aparatoSerie||"—")}</td></tr>
     <tr><th>Objetivo</th><td>${regEsc(c?c.nombre:(S.camaraId?nombreCamara(S.camaraId):"—"))}</td>
-      <th>Perfil óptico</th><td>${regEsc(p?p.name:"—")}</td></tr>
-    <tr><th>Fotograma</th><td>${S.src?S.src.w+"×"+S.src.h+" px":"—"}</td>
-      <th>Calibrado el</th><td>${(f&&isFinite(f))?regEsc(f.toLocaleDateString("es-ES")):"sin fecha"}</td></tr>`;
+      <th>Resolución de imagen</th><td>${S.src?S.src.w+"×"+S.src.h+" px":"—"}</td></tr>
+    <tr><th>Calibración aplicada</th><td colspan="3">${
+      p ? regEsc(p.name)+" <span class='meta'>("+regEsc(fTxt)+")</span>" : "—"}</td></tr>`;
 }
 
 /* La nota de incertidumbre, opcional. Fuera de ella, en el cuerpo del registro
@@ -202,49 +212,50 @@ function registroVerifHtml(){
       V.veredicto==="APTO" ? regCaja(1,"APTO")+" &nbsp;&nbsp; "+regCaja(0,"NO APTO")
         : regCaja(0,"APTO")+" &nbsp;&nbsp; "+regCaja(1,V.veredicto)}</td></tr>
   </table>
-  <h4>2 · Patrón empleado</h4>
+  <h4>2 · Registros y cálculos</h4>
   <table>
-    <tr><th>Equipo de medición de longitud</th><td>${regEsc(V.cfg.patTipo||"—")}</td>
-      <th>Identificación</th><td>${regEsc(V.cfg.patIdent||"—")}</td></tr>
-    <tr><th>Calibración o verificación del patrón</th><td colspan="3">${regEsc(V.cfg.patRef||"—")}</td></tr>
+    <tr><th>Patrón empleado</th><td>${regEsc(V.cfg.patTipo||"—")}</td>
+      <th>Identificación del patrón</th><td>${regEsc(V.cfg.patIdent||"—")}</td></tr>
   </table>
-  <p class="meta">Su incertidumbre debe ser menor del 1 % de cualquier medida tomada con él. La aplicación no lo
-  comprueba: lo garantiza quien verifica al elegir el equipo.</p>
-
-  <h4>3 · Registros y cálculos</h4>
   <table class="reg">
-    <tr><th>Tramo de altura</th><th>Altura real<br>medida con el patrón (m)</th>
+    <tr><th>Tramo de altura respecto a<br>la distancia de observación (%)</th>
+      <th>Altura real<br>medida con el patrón (m)</th>
       <th>Altura indicada<br>por el equipo (m)</th><th>Error (%)</th>
       ${V.conU?"<th>U de la medida<br>k = 2 (%)</th>":""}<th>Resultado</th></tr>
     ${V.filas.map(f=>{
       const t = f.tramo ? V.tramos.find(x=>x.id===f.tramo) : null;
-      return `<tr><td>${t ? fmt(t.pct[0],0)+"–"+fmt(t.pct[1],0)+" % de la distancia ("
+      return `<tr><td>${t ? fmt(t.pct[0],0)+"–"+fmt(t.pct[1],0)+" % ("
           +fmt(t.min,1)+" a "+fmt(t.max,1)+" m)" : "fuera de los tramos previstos"}</td>
         <td class="n">${fmt(f.real,2)}</td><td class="n">${fmt(f.med,2)}</td>
         <td class="n">${(f.err>=0?"+":"")+fmt(f.err,2)}</td>
         ${V.conU?`<td class="n">${f.uRel===null?"—":"± "+fmt(f.uRel,2)}</td>`:""}
         <td class="v">${f.fuera?"NO APTO":(f.dudoso?"NO CONCL.":"APTO")}</td></tr>`;}).join("")}
   </table>
+  <p class="meta">La incertidumbre del patrón debe ser inferior al 1 % de la medida tomada con él; lo garantiza
+  quien verifica al elegir el equipo.${V.conU?" La U de la medida es la del propio equipo de alturas, obtenida de "
+  +"las constantes de su calibración —focal y su incertidumbre, centro óptico, desalineaciones— junto con la "
+  +"distancia de observación y las inclinaciones de la toma.":""}</p>
   ${V.tramos&&!V.completa?`<p class="meta">Tramos sin cubrir: ${V.tramos.filter(t=>
     !V.cubiertos.includes(t.id)).map(t=>fmt(t.pct[0],0)+"–"+fmt(t.pct[1],0)+" %").join(", ")}. Un error de
     escala no se detecta si todos los puntos están a la misma altura.</p>`:""}
 
-  <h4>4 · Criterio aplicado</h4>
+  <h4>3 · Criterio aplicado</h4>
   <table>
-    <tr><th>Error máximo admisible</th><td>± ${fmt(V.ema,1)} % por punto, no en la media</td>
-      <th>Procedencia</th><td>± ${fmt(+V.cfg.tolRef,0)} % de tolerancia del artículo ÷ ${fmt(+V.cfg.div,0)}</td></tr>
-    <tr><th>Regla de decisión</th><td colspan="3">${V.cfg.regla==="simple"
-      ? "aceptación simple: se compara el error con el límite y la incertidumbre de la medida no se descuenta"
-      : "banda de guarda: apto solo si |error| + U queda dentro del límite; no concluyente si lo cruza"}</td></tr>
+    <tr><th>Error máximo admisible</th><td>± ${fmt(V.ema,1)} %</td>
+      <th>Procedencia</th><td>tolerancia máxima ${V.cfg.tolRefNom?regEsc(V.cfg.tolRefNom)+" ":""}(${
+        fmt(+V.cfg.tolRef,0)} %) ÷ ${fmt(+V.cfg.div,0)}</td></tr>
+    <tr><th>Cómo se aplica</th><td colspan="3">${V.cfg.regla==="simple"
+      ? "a cada punto por separado; se compara su error con el límite y no se le descuenta la U de la medida"
+      : "a cada punto por separado; apto solo si su error más la U de la medida cabe en el límite"}</td></tr>
   </table>
-  <p class="meta">Criterio adoptado por quien verifica, no exigencia reglamentaria: divide la tolerancia del
-  artículo para que el instrumento no consuma una parte apreciable de lo que tiene que juzgar. Verificación
-  interna; no es un certificado de calibración trazable al patrón nacional.</p>
 
-  <h4>5 · Verificación de estado</h4>
-  <table class="chk"><tr>${V.estado.map(e=>`<td>${
-    e.ok===null ? "&#8211; "+regEsc(e.titulo)+" <span class='meta'>(no comprobable)</span>"
-                : regCaja(e.ok, e.titulo)}</td>`).join("")}</tr></table>
+  <h4>4 · Verificación de estado</h4>
+  <table class="reg chk">
+    <tr><th>Comprobación</th><th>Criterio</th><th>Resultado</th></tr>
+    ${V.estado.filter(e=>e.ok!==null).map(e=>`<tr><td>${regEsc(e.titulo)}</td>
+      <td>${regEsc(e.criterio||"—")}</td>
+      <td class="v">${e.ok?"Apto":"No apto"}</td></tr>`).join("")}
+  </table>
   ${V.estadoMal.length?`<p class="meta">${V.estadoMal.map(e=>regEsc(e.texto)).join("; ")}.</p>`:""}
   ${regObs()}
   ${regFirmas()}
@@ -305,7 +316,7 @@ function registroCalibHtml(p){
     <tr><th>Lectura del inclinómetro, frontal</th><td>${(D&&D.sensor!==null&&D.sensor!==undefined)?g(D.sensor,2,"°"):"no tomada"}</td>
       <th>Lectura del inclinómetro, lateral</th><td>${(D&&D.sensorRoll!==null&&D.sensorRoll!==undefined)?g(D.sensorRoll,2,"°"):"no tomada"}</td></tr>
     <tr><th>Marcas empleadas</th><td>${(D&&D.puntos)?D.puntos.length:"—"}</td>
-      <th>Fotograma</th><td>${(p.w&&p.h)?p.w+"×"+p.h+" px":"—"}</td></tr>
+      <th>Resolución de imagen</th><td>${(p.w&&p.h)?p.w+"×"+p.h+" px":"—"}</td></tr>
   </table>
 
   <h4>3 · Valores obtenidos</h4>
@@ -419,13 +430,15 @@ function uiCriterioV(){
   return `
   <div class="row"><label>Tolerancia del artículo</label>
     <input type="number" step="1" id="cvTol" value="${regEsc(C.tolRef)}"><span class="u">%</span></div>
+  <div class="row"><label>De qué tolerancia</label><input id="cvTolN" value="${regEsc(C.tolRefNom)}"
+    placeholder="p. ej. F4, categoría T"></div>
   <div class="row"><label>Dividida entre</label>
     <input type="number" step="1" id="cvDiv" value="${regEsc(C.div)}"></div>
   <div class="row"><label>Error máximo admisible</label>
     <input value="± ${fmt(verifEma(),2)} %" readonly style="opacity:.75"></div>
-  <div class="row"><label>Regla de decisión</label><select id="cvRegla">
-    <option value="guarda"${C.regla!=="simple"?" selected":""}>banda de guarda (cuenta la incertidumbre)</option>
-    <option value="simple"${C.regla==="simple"?" selected":""}>aceptación simple (solo el error)</option>
+  <div class="row"><label>Cómo se aplica</label><select id="cvRegla">
+    <option value="guarda"${C.regla!=="simple"?" selected":""}>el error más su U debe caber en el límite</option>
+    <option value="simple"${C.regla==="simple"?" selected":""}>basta que el error quepa en el límite</option>
   </select></div>
   <div class="row"><label>Periodicidad del plan</label>
     <input type="number" step="1" id="cvPer" value="${regEsc(C.periodicidad)}"
@@ -433,16 +446,14 @@ function uiCriterioV(){
   <div class="row"><label>Patrón: equipo</label><input id="cvPatT" value="${regEsc(C.patTipo)}"
     placeholder="cinta métrica, medidor láser, flexómetro…"></div>
   <div class="row"><label>Patrón: identificación</label><input id="cvPatI" value="${regEsc(C.patIdent)}"
-    placeholder="código o nº de serie del equipo"></div>
-  <div class="row"><label>Patrón: calibración</label><input id="cvPatR" value="${regEsc(C.patRef)}"
-    placeholder="referencia y fecha de su certificado"></div>`;
+    placeholder="código o nº de serie del equipo"></div>`;
 }
 
 function ataCriterioV(){
   const on=(id,ev,fn)=>{ const x=document.querySelector("#"+id); if(x) x.addEventListener(ev,fn); };
   const campo=(id,k)=>on(id,"change",e=>{ const C=verifCfg(); C[k]=e.target.value; verifCfgGuarda(C); pinta(); });
-  campo("cvTol","tolRef"); campo("cvDiv","div"); campo("cvRegla","regla");
-  campo("cvPer","periodicidad"); campo("cvPatT","patTipo"); campo("cvPatI","patIdent"); campo("cvPatR","patRef");
+  campo("cvTol","tolRef"); campo("cvTolN","tolRefNom"); campo("cvDiv","div"); campo("cvRegla","regla");
+  campo("cvPer","periodicidad"); campo("cvPatT","patTipo"); campo("cvPatI","patIdent");
 }
 
 /* Imprimir en ventana propia, no la página. Imprimir la página dependía de las

@@ -31,11 +31,23 @@
    hay lista de inspección visual copiada de un equipo físico. Lo que sí puede
    invalidar una calibración en silencio son cuatro cosas concretas, y las
    cuatro se comprueban solas: que el objetivo abierto sea el calibrado, que el
-   zoom siga siendo el mismo, que el fotograma coincida con el de la
-   calibración y que la calibración no sea de otra época. Lo demás —que la
+   zoom siga siendo el mismo, que la imagen conserve la proporción con la que
+   se calibró y que la calibración no sea de otra época. Lo demás —que la
    lente esté limpia, que la imagen tenga nitidez para marcar— no hace falta
    preguntarlo: si no se cumple, los cuatro puntos salen mal y el equipo sale
    NO APTO, que es como debe detectarse.
+
+   Y CADA COMPROBACIÓN LLEVA SU CRITERIO ESCRITO. Una fila que solo dice
+   «Mismo campo de visión» no se entiende: el lector no sabe qué se le exigió
+   ni, por tanto, qué significa que esté marcada. Van en tres columnas —qué se
+   comprueba, qué se exige, qué salió— y se nombran con palabras llanas, no con
+   el nombre que tiene la variable por dentro.
+
+   LO QUE NO SE PUDO COMPROBAR NO SE IMPRIME. Antes salía con un guion y la
+   nota «no comprobable», lo cual es sincero pero inútil: una fila que no dice
+   nada ocupa sitio y obliga a leerla para descubrir que no dice nada. Siguen
+   devolviéndose con `ok:null` —el veredicto los necesita para no contarlos
+   como fallo— y el registro las omite al imprimir.
 
    CONTRATO. La página pone `S`, `fmt()`, `perfil()`, `medidas()`, `dHoriz()`,
    `tiltUsado()`, `rollUsado()`, `nombreCamara()`, `camara()`.               */
@@ -55,6 +67,12 @@ const VERIF_KEY = "vpd.verif";
    pedirle más de lo que su propio control necesita. Así que la tolerancia de
    referencia y el divisor se escriben, y los dos quedan en el registro.
 
+   Y SE ESCRIBE TAMBIÉN A QUÉ TOLERANCIA SE REFIERE (`tolRefNom`): «F4», «cat.
+   T», lo que sea. Un registro que solo dice «± 30 % ÷ 5» obliga al lector a
+   adivinar de dónde sale el 30 %; con el nombre delante —«tolerancia máxima F4
+   (30 %) ÷ 5»— la procedencia del criterio se lee en la propia celda y no hace
+   falta el párrafo que la explicaba debajo.
+
    LA PERIODICIDAD SE DEJA VACÍA A PROPÓSITO. No hay ninguna norma que diga
    cada cuánto se verifica una cámara: lo fija el plan de calibraciones de cada
    empresa. Mientras esté vacía, la antigüedad se informa pero no se juzga —
@@ -64,8 +82,12 @@ const VERIF_KEY = "vpd.verif";
 function verifCfg(){
   let C = {};
   try{ C = JSON.parse(localStorage.getItem(VERIF_KEY)||"{}") || {}; }catch(e){ C = {}; }
-  return Object.assign({tolRef:20, div:5, regla:"guarda", periodicidad:"",
-                        patTipo:"", patIdent:"", patRef:""}, C);
+  /* `patRef` —la referencia del certificado del patrón— se quitó: para una
+     verificación interna con cinta o láser, exigirla era inventarse un
+     requisito. El patrón se identifica (qué equipo y cuál), que es lo que hace
+     falta para saber con qué se midió. */
+  return Object.assign({tolRef:20, tolRefNom:"", div:5, regla:"guarda", periodicidad:"",
+                        patTipo:"", patIdent:""}, C);
 }
 function verifCfgGuarda(C){ try{ localStorage.setItem(VERIF_KEY, JSON.stringify(C)); }catch(e){} }
 
@@ -97,16 +119,22 @@ function verifTramoDe(hReal, d){
 function verifEstado(){
   const p = perfil(), c = S.camaraId ? camara(S.camaraId) : null, L = [];
   const vivo = !!(S.src && S.src.kind==='live');
-  /* `clave` es para el código; `titulo` es lo que lee una persona en el
-     registro. Imprimir la clave dejaba filas como «antiguedad» en un
-     documento de calidad. */
-  const add = (clave, titulo, ok, texto) => L.push({clave, titulo, ok, texto});
+  /* `clave` es para el código; `titulo` y `criterio` son lo que lee una persona
+     en el registro. Imprimir la clave dejaba filas como «antiguedad» en un
+     documento de calidad, y un título sin criterio al lado —«Mismo campo de
+     visión»— no dice qué se exigió ni qué significa que esté marcado. */
+  const add = (clave, titulo, criterio, ok, texto) =>
+    L.push({clave, titulo, criterio, ok, texto});
 
-  add("perfil", "Perfil óptico", !!p, p ? "perfil óptico aplicado: "+p.name
-                       : "no hay perfil óptico aplicado: la medida no tiene escala");
+  add("perfil", "Calibración aplicada a la medida",
+    "la medida debe hacerse con un perfil de calibración aplicado", !!p,
+    p ? "calibración aplicada: "+p.name
+      : "no hay calibración aplicada: la medida no tiene escala");
 
   if(p && c){
-    add("objetivo", "El perfil es el de esta cámara", p.camaraId===c.id,
+    add("objetivo", "La calibración es la de este objetivo",
+      "el perfil aplicado debe ser el obtenido calibrando el objetivo con el que se mide",
+      p.camaraId===c.id,
       p.camaraId===c.id ? "el perfil corresponde a la cámara en uso"
         : "el perfil aplicado NO es el de la cámara en uso: la escala no es la de este objetivo");
   }
@@ -118,10 +146,13 @@ function verifEstado(){
      lente que mirar. Decir «correcto» ahí sería dar por comprobado lo que no
      se ha comprobado, que en un registro es peor que no decir nada. */
   if(vivo){
-    add("lente", "Se abrió la lente guardada", S.camDistinta!==true,
+    add("lente", "Objetivo abierto",
+      "el navegador debe abrir el objetivo guardado para esta cámara, no otro",
+      S.camDistinta!==true,
       S.camDistinta===true ? "el navegador abrió una lente distinta de la guardada"
                            : "la lente abierta es la guardada para esta cámara");
-  } else add("lente", "Se abrió la lente guardada", null,
+  } else add("lente", "Objetivo abierto",
+    "el navegador debe abrir el objetivo guardado para esta cámara, no otro", null,
     "no comprobable: la medida no viene de la cámara en vivo");
 
   /* El zoom cambia el campo de visión, y con él la focal: una calibración con
@@ -130,12 +161,13 @@ function verifEstado(){
      que comparar. Importa porque cambia el campo de visión y con él la focal:
      la misma lente con otro zoom es, para el modelo, otro objetivo. */
   if(c && c.zoom!==null && c.zoom!==undefined){
+    const crit = "el aumento debe ser el mismo con el que se calibró (×"+fmt(c.zoom,2)+")";
     if(vivo && S.zoomActual){
       const dif = Math.abs(S.zoomActual - c.zoom) > 0.05;
-      add("zoom", "Zoom igual al de la calibración", !dif,
+      add("zoom", "Aumento (zoom) de la cámara", crit, !dif,
         dif ? "el zoom actual (×"+fmt(S.zoomActual,2)+") no es el guardado (×"+fmt(c.zoom,2)+")"
             : "×"+fmt(c.zoom,2)+", el mismo de la calibración");
-    } else add("zoom", "Zoom igual al de la calibración", null,
+    } else add("zoom", "Aumento (zoom) de la cámara", crit, null,
       "no comprobable: el zoom solo se lee de la cámara abierta");
   }
 
@@ -146,10 +178,12 @@ function verifEstado(){
     /* Lo que importa no es la resolución sino la PROPORCIÓN del fotograma: si
        cambia, el campo de visión es otro y la calibración no sirve. La misma
        escena a 1080×1920 o a 720×1280 es la misma calibración. */
-    add("fotograma", "Mismo campo de visión", ok, ok
-      ? "fotograma "+S.src.w+"×"+S.src.h+" px, de la misma proporción que el de la calibración ("+p.w+"×"+p.h+")"
-      : "el fotograma ("+S.src.w+"×"+S.src.h+") no tiene la proporción del de la calibración ("+p.w+"×"+p.h+"): "
-        +"el campo de visión ha cambiado y la calibración no vale");
+    add("fotograma", "Proporción de la imagen",
+      "la imagen debe guardar la misma proporción ancho:alto que al calibrar ("
+        +p.w+"×"+p.h+"); otra proporción es otro encuadre y la calibración deja de valer", ok, ok
+      ? "imagen "+S.src.w+"×"+S.src.h+" px, de la misma proporción que la de la calibración ("+p.w+"×"+p.h+")"
+      : "la imagen ("+S.src.w+"×"+S.src.h+") no tiene la proporción de la calibración ("+p.w+"×"+p.h+"): "
+        +"el encuadre abarca otra cosa y la calibración no vale");
   }
 
   if(p && p.datos && p.datos.fecha){
@@ -157,7 +191,13 @@ function verifEstado(){
     const meses = (Date.now()-f.getTime())/(1000*60*60*24*30.44);
     const per = +verifCfg().periodicidad;
     const hay = isFinite(per) && per>0;
-    add("antiguedad", "Calibración vigente",
+    /* Sin periodicidad en el plan no hay nada que exigir, así que devuelve
+       `null` y la fila no se imprime: la fecha de la calibración ya consta en
+       la identificación, y una fila que informa de la antigüedad sin juzgarla
+       no es una comprobación. */
+    add("antiguedad", "Antigüedad de la calibración",
+      hay ? "la calibración no debe tener más de "+fmt(per,0)+" meses, según el plan de calibraciones"
+          : "el plan de calibraciones no fija periodicidad: no se juzga",
       hay ? (isFinite(meses) && meses<=per) : null,
       !isFinite(meses) ? "la calibración no registra fecha"
         : "calibrada hace "+fmt(meses,1)+" meses"
@@ -165,7 +205,8 @@ function verifEstado(){
                               : ", por encima de los "+fmt(per,0)+" del plan")
                 : "; sin periodicidad en el plan de calibraciones, no se juzga"));
   } else if(p){
-    add("antiguedad", "Calibración vigente", false,
+    add("antiguedad", "Registro de la calibración",
+      "el perfil debe conservar el registro del ajuste que lo generó", false,
       "el perfil no guarda registro de calibración: no se puede fechar");
   }
   return L;
@@ -298,8 +339,9 @@ function informeVerif(){
     "Un equipo electrónico no se abolla ni se le agarrotan los mandos: funciona o no funciona. Lo que sí puede "
     +"invalidar una calibración sin que se note son las condiciones de abajo, y se comprueban solas. La limpieza "
     +"de la lente y la nitidez no se preguntan aquí porque, si fallan, los puntos del apartado 3 salen mal.","");
-  _vCab(L,"Comprobación","Resultado");
-  V.estado.forEach(e=>_vFila(L, e.titulo, (e.ok?"Correcto — ":"**ATENCIÓN** — ")+e.texto));
+  _vCab(L,"Comprobación","Criterio","Resultado");
+  V.estado.filter(e=>e.ok!==null).forEach(e=>L.push("| "+[
+    e.titulo, e.criterio||"—", e.ok?"Apto":"**No apto**"].join(" | ")+" |"));
   L.push("");
 
   L.push("## 3. Verificación de medidas","",
@@ -322,11 +364,12 @@ function informeVerif(){
   L.push("");
 
   L.push("## 4. Criterio de aceptación",""); _vCab(L,"Campo","Valor");
-  _vFila(L,"Error máximo admisible por punto", "± "+fmt(V.ema,1)+" %");
-  _vFila(L,"Origen del criterio", "tolerancia más estrecha en parámetros de funcionamiento (±20 %, categoría T) "
-    +"dividida entre 5, para que el instrumento no consuma una parte apreciable de la tolerancia que juzga");
-  _vFila(L,"Naturaleza del criterio", "buena práctica metrológica adoptada por quien verifica, **no exigencia reglamentaria**");
-  _vFila(L,"Aplicación", "a cada punto por separado, no a la media");
+  _vFila(L,"Error máximo admisible", "± "+fmt(V.ema,1)+" %");
+  _vFila(L,"Procedencia", "tolerancia máxima "+(V.cfg.tolRefNom?V.cfg.tolRefNom+" ":"")
+    +"("+fmt(+V.cfg.tolRef,0)+" %) ÷ "+fmt(+V.cfg.div,0));
+  _vFila(L,"Cómo se aplica", V.cfg.regla==="simple"
+    ? "a cada punto por separado; se compara su error con el límite y no se le descuenta la U de la medida"
+    : "a cada punto por separado; apto solo si su error más la U de la medida cabe en el límite");
   L.push("");
 
   L.push("## 5. Resultado","");

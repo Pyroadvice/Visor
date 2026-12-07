@@ -384,9 +384,19 @@ documenta el registro.
 pero un cliente que solo hace F4 tiene ±30 % y su criterio es 30/5 = 6 %:
 exigirle un 4 % sería pedirle más de lo que su propio control necesita. Se
 escriben la tolerancia de referencia y el divisor, y los dos constan en el
-registro. La **regla de decisión** también se elige —banda de guarda o
-aceptación simple—, y con aceptación simple la columna de U **no se imprime**,
-porque no decide nada.
+registro. **Y se escribe a qué tolerancia se refiere** (`tolRefNom`: «F4»,
+«cat. T»), porque «± 30 % ÷ 5» a secas obliga al lector a adivinar de dónde
+sale el 30 %. Con el nombre en la celda —«tolerancia máxima F4 (30 %) ÷ 5»— la
+procedencia se lee ahí y sobra el párrafo que la explicaba debajo.
+
+**La regla de decisión se dice haciendo, no nombrando.** La fila se titula
+«Cómo se aplica» y dice lo que se hace —«apto solo si su error más la U de la
+medida cabe en el límite», o «se compara su error con el límite y no se le
+descuenta la U»—. «Banda de guarda» y «aceptación simple» son los nombres del
+oficio metrológico y no se entienden en una hoja que firma un operario, pero la
+regla **sí decide el veredicto**, así que no puede desaparecer del registro:
+con la misma tabla de medidas, una da APTO y la otra NO CONCLUYENTE. Con
+aceptación simple la columna de U **no se imprime**, porque no decide nada.
 
 **La periodicidad del plan se deja vacía a propósito.** Ninguna norma dice cada
 cuánto se verifica una cámara: lo fija el plan de calibraciones de cada
@@ -394,16 +404,40 @@ empresa. Vacía, la antigüedad se informa y no se juzga, igual que el margen
 exigido del cronómetro. Los doce meses que había puestos eran un criterio
 inventado con aspecto de requisito.
 
-**«No comprobable» no es «correcto».** El zoom y la lente abierta solo se leen
-de la cámara en vivo: midiendo desde una foto no hay nada que comparar, y
-marcar la casilla ahí sería dar por comprobado lo que no se comprobó, que en un
-registro es peor que no decir nada. Esas comprobaciones devuelven `ok:null`,
-salen con un guion y no cuentan como fallo.
+**«No comprobable» no es «correcto», pero tampoco se imprime.** El zoom y la
+lente abierta solo se leen de la cámara en vivo: midiendo desde una foto no hay
+nada que comparar, y marcar la casilla ahí sería dar por comprobado lo que no
+se comprobó. Siguen devolviendo `ok:null` y no cuentan como fallo, pero el
+registro **las omite**: una fila cuyo resultado es «no comprobable» no dice
+nada y hay que leerla entera para averiguarlo. Por eso «Antigüedad de la
+calibración» desaparece de la hoja mientras el plan no fije periodicidad, y
+reaparece sola en cuanto se fije — la fecha de la calibración ya consta arriba.
 
-**El patrón se identifica, y no es siempre un flexómetro.** Equipo,
-identificación y referencia de su calibración van en su propio apartado: sin
-eso el registro no es trazable. Puede ser cinta, medidor láser o lo que use
-cada uno.
+**Cada comprobación de estado lleva su criterio al lado.** Tres columnas: qué
+se comprueba, qué se le exige, qué salió (Apto / No apto). Una casilla marcada
+junto a «Mismo campo de visión» no se entiende, y el usuario lo dijo así: no
+sabía qué significaba ni cómo se comprobaba. El nombre que tiene la variable
+por dentro (`fotograma`, `antiguedad`) nunca es el título de la fila, y en los
+títulos no se usa vocabulario de óptica: «Proporción de la imagen», no «campo
+de visión»; «Aumento (zoom)», no «zoom»; «Resolución de imagen», no
+«fotograma».
+
+**«Cámara» y «perfil óptico» eran la misma cosa dicha dos veces.** En la
+práctica el perfil se llama como el objetivo, así que la identificación tenía
+dos filas indistinguibles. El perfil no es otra pieza del equipo: es la
+calibración de ese objetivo, y va en una fila —«Calibración aplicada»— con su
+fecha al lado. Lo que identifica al equipo es el aparato, su nº de serie y el
+objetivo.
+
+**El patrón se identifica, y no es siempre un flexómetro.** Equipo e
+identificación van **dentro del apartado de registros y cálculos**, encabezando
+la tabla de medidas, que es donde se usa; no en un apartado propio. Puede ser
+cinta, medidor láser o lo que use cada uno. **No se pide la referencia de su
+calibración**: para una verificación interna, exigirla era inventarse un
+requisito. Al pie de la tabla queda lo que sí es condición —su incertidumbre
+por debajo del 1 % de la medida— y de dónde sale la U de la medida, que es la
+del propio equipo de alturas y no la del patrón: el usuario preguntó justamente
+eso y la hoja no lo decía en ninguna parte.
 
 **No tomes `crono.css` ni `crono.js` para esto.** Lo que se comparte entre los
 dos mundos es la forma de entender un registro, no el archivo: aquí se imprimen
