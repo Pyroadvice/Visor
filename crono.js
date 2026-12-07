@@ -1253,7 +1253,7 @@ function uiLectura(p){
       style="font-family:ui-monospace,monospace"><span class="u">${txt.indexOf(":")>=0?"":"s"}</span></div>
     <div class="tecl" data-id="${p.id}">
       ${TECLAS.map(k=>`<button type="button" class="tk" data-k="${k}">${k}</button>`).join("")}
-      <button type="button" class="tk" data-k="&lt;">⌫</button>
+      <button type="button" class="tk" data-k="&lt;">←</button>
       <button type="button" class="tk tkok">Listo</button>
     </div>`;
   /* Si lleva «:» se enseña a cuántos segundos equivale: es lo que entra en el
