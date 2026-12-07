@@ -1517,6 +1517,11 @@ function uiMedida(m){
     }
   }
 
+  /* La verificación del equipo va junto a las marcas, no en Ajustes: es ahí
+     donde se escriben las alturas reales y donde hay que ver si falta un
+     tramo. Plegada mientras no haya ninguna, para no estorbar al ensayo. */
+  if (S.src && S.marks.origen) h += uiVerifPlegado();
+
   h += navHTML();
 
   /* --- configuración de ensayo --- */
@@ -1595,7 +1600,6 @@ function uiMedida(m){
     border-radius:6px;padding:8px;font:12.5px inherit">${(S.med.obs||"")}</textarea>
   <div class="btns">
     <button class="p" id="impEns">Imprimir el informe</button>
-    <button id="impVer">Registro de verificación</button>
     <button id="impCal">Registro de calibración</button>
   </div>
   <details style="margin-top:8px"><summary style="cursor:pointer;color:var(--dim);font-size:13px">
@@ -2645,9 +2649,8 @@ function enlaza(){
       +"\n\nLa distancia que vale en un informe es la que midas en campo.")) return;
     S.med.d=+sug.d.toFixed(2); S.med.dModo="horiz"; guarda(); pinta();
   });
-  ataEmisionV(); ataCriterioV();
+  ataEmisionV(); ataCriterioV(); ataVerif();
   on("impEns","click",()=>imprimeDoc(informeEnsayoHtml(),"Informe de verificación de altura"));
-  on("impVer","click",()=>imprimeDoc(registroVerifHtml(),"Registro de verificación de equipo"));
   on("impCal","click",()=>imprimeDoc(registroCalibHtml(),"Registro de calibración de objetivo"));
   on("eInf","click",()=>{ const t=$("#eInfTxt"); if(!t) return;
     t.value=informeEnsayo(); t.select(); navigator.clipboard?.writeText(t.value); });

@@ -26,7 +26,7 @@ Habla en **español**, tono técnico y directo.
 | `pantalla.js` | Pantalla completa, su superposición, y mantener la pantalla encendida mientras se mide |
 | `alta.js` | **El asistente de alta de cámara**, compartido: conduce el recorrido, no calcula nada |
 | `version.js` | `selloVersion()` y la autodetección de versión vieja en caché |
-| `verif.js` | Verificación de funcionamiento: tramos, criterio, estado del equipo y veredicto |
+| `verif.js` | Verificación de funcionamiento: tramos, criterio, estado del equipo, veredicto y **la pantalla de verificar** (`uiVerif()`, `uiVerifPlegado()`, `ataVerif()`), compartida por las dos páginas |
 | `registro.js` | **Los tres registros en hoja**: ensayo, verificación y certificado, más los datos de emisión |
 | `registro.css` | Estilos de los registros impresos de los visores |
 
@@ -378,6 +378,34 @@ ningún equipo. Va en los tres registros.
 **La fecha de la calibración se propone y se puede corregir**, sin hora: la del
 ajuste guardado es la del día en que se pulsó el botón, que no siempre es la que
 documenta el registro.
+
+**Verificar es un procedimiento, y la pantalla lo conduce** (`uiVerif()`,
+`uiVerifPlegado()`, `ataVerif()`, en `verif.js`). El cálculo y el registro
+estaban desde antes, pero para usarlos había que saberse el método de memoria:
+la casilla de altura real existía como diagnóstico de escala y nada decía que
+rellenándola cuatro veces, una por tramo, salía un registro de verificación.
+Ahora el panel da el plan —los cuatro tramos traducidos a metros para la
+distancia actual, con qué marca cubre cada uno—, los errores contra el error
+máximo admisible, el estado del equipo, el veredicto y el botón del registro.
+Es el mismo criterio del registro porque **llama a `verificacion()`**: un panel
+con el suyo propio daría en pantalla un veredicto distinto del que se firma.
+Emite los dos vocabularios de estilo (`VCL_*`) por lo de siempre, y evita
+`res`/`kv`, que solo existen en la completa.
+
+**Va junto a las marcas, no en Ajustes**, porque es ahí donde se escriben las
+alturas reales y donde hace falta ver si queda un tramo sin cubrir. Plegado
+mientras no haya ninguna altura conocida —cerrado lleva el veredicto en el
+resumen— para no estorbar a quien viene a medir un ensayo.
+
+**La distancia la imponen las referencias, no al revés** (`verifDistSugerida()`).
+Los tramos van del 20 % al 140 % de la distancia de observación, así que lo que
+decide dónde ponerse es la altura conocida más alta que uno tenga a mano: un
+edificio, un mástil, una grúa. Se lleva esa altura al 120 % de la distancia
+—dentro del último tramo, no en su borde— y sale d = hMax/1,20. Entonces el
+primer tramo empieza en hMax/6, y eso **se dice antes de que el operador se
+desplace**: si no tiene nada por debajo de la sexta parte de la referencia más
+alta, el primer tramo se va a quedar sin cubrir y la verificación saldrá no
+concluyente después del viaje.
 
 **El criterio de verificación lo escribe quien verifica** (`verifCfg()`,
 `uiCriterioV()`). El 4 % sale de dividir entre cinco el ±20 % de categoría T,

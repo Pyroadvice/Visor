@@ -87,7 +87,7 @@ function verifCfg(){
      requisito. El patrón se identifica (qué equipo y cuál), que es lo que hace
      falta para saber con qué se midió. */
   return Object.assign({tolRef:20, tolRefNom:"", div:5, regla:"guarda", periodicidad:"",
-                        patTipo:"", patIdent:""}, C);
+                        patTipo:"", patIdent:"", hMaxRef:""}, C);
 }
 function verifCfgGuarda(C){ try{ localStorage.setItem(VERIF_KEY, JSON.stringify(C)); }catch(e){} }
 
@@ -261,6 +261,143 @@ function verificacion(){
 
   return {filas, tramos, cubiertos, completa, estado, estadoMal, veredicto, motivo, d, ema, cfg:C,
           conU: guarda};   /* con aceptación simple la U no decide, y entonces no se imprime */
+}
+
+/* ---------------------------------------------------------------------------
+   LA PANTALLA DE VERIFICAR, compartida por las dos páginas.
+
+   POR QUÉ HACÍA FALTA. El cálculo y el registro ya estaban, pero para hacer
+   una verificación había que saberse el método de memoria: a qué distancia
+   ponerse, qué alturas marcar, cuántas y por qué. La casilla de altura real
+   existía desde el principio como diagnóstico de escala, y nada en pantalla
+   decía que rellenándola cuatro veces, una por tramo, salía un registro de
+   verificación. Una herramienta que solo funciona si ya te sabes el
+   procedimiento no sirve para el que tiene que aplicarlo.
+
+   NO CALCULA NADA, igual que `alta.js`: pinta lo que devuelven `verifTramos()`
+   y `verificacion()`. Un panel con su propio criterio serían dos criterios que
+   pueden discrepar, y el que decide el veredicto en pantalla no sería el mismo
+   que firma el registro.
+
+   Y EMITE LOS DOS VOCABULARIOS DE ESTILO (`nota`/`note`, `ver`/`verdict`,
+   `bt`/`btns`), por lo de siempre: escribir solo el de una página la deja sin
+   formato en la otra. `res` y `kv` no se usan, que solo existen en la completa.
+
+   CONTRATO ADICIONAL de la página: `guarda()`, `pinta()`, y de `registro.js`
+   `registroVerifHtml()` e `imprimeDoc()`.                                   */
+
+const VCL_NOTA = "nota note";
+const VCL_OK   = "ver v-ok verdict v-ok";
+const VCL_NO   = "ver v-no verdict v-no";
+const VCL_NA   = "ver v-na verdict v-na";
+const VCL_BTS  = "bt btns";
+
+/* DÓNDE PONERSE. El problema real de verificar una cámara no es el cálculo:
+   es que los tramos van del 20 % al 140 % de la distancia de observación, así
+   que la distancia la imponen las referencias que uno tenga a mano —un
+   edificio, un mástil, una grúa—, no al revés. Se lleva la referencia más alta
+   al 120 % de la distancia, dentro del último tramo y no en su borde, y de ahí
+   sale d = hMax/1,20. Entonces el tramo más bajo empieza en 0,20·d = hMax/6:
+   hace falta además alguna referencia por debajo de la sexta parte de la más
+   alta, y conviene decirlo antes de que el operador se desplace. */
+/* Escape propio: `regEsc()` vive en registro.js, que se carga después, y este
+   panel se pinta desde la página. Etiquetas y motivos los escribe el operario
+   y pueden traer un `<`. */
+const regEsc0 = s => String(s==null?"":s)
+  .replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+
+function verifDistSugerida(hMax){
+  const h = +hMax;
+  return (isFinite(h) && h>0) ? h/1.20 : null;
+}
+
+function uiVerif(){
+  const C = verifCfg(), ema = verifEma(), d = dHoriz();
+  const V = verificacion(), tr = verifTramos(d);
+  const cubre = id => (V ? V.filas.find(f=>f.tramo===id) : null);
+  /* Sin título propio: lo pone el resumen del desplegable, y repetirlo dejaba
+     «Verificación del equipo» dos veces seguidas. */
+  let h = "";
+
+  /* --- 1 · dónde ponerse ------------------------------------------------ */
+  h += `<div class="row"><label>Referencia más alta</label>
+    <input type="number" step="0.1" id="vfHM" value="${C.hMaxRef==null?"":String(C.hMaxRef)}"
+      placeholder="altura del punto más alto que puedas medir"><span class="u">m</span></div>`;
+  const dSug = verifDistSugerida(C.hMaxRef);
+  if(dSug) h += `<div class="${VCL_NOTA}">Sitúa la cámara a <b>${fmt(dSug,1)} m</b> y los cuatro tramos
+    caerán entre ${fmt(0.20*dSug,1)} y ${fmt(1.40*dSug,1)} m. Necesitarás también alguna referencia por
+    debajo de <b>${fmt(+C.hMaxRef/6,1)} m</b>, que es donde empieza el primer tramo. Escribe esa distancia
+    en la distancia de observación.</div>`;
+
+  /* --- 2 · el plan ------------------------------------------------------ */
+  if(!tr){
+    h += `<div class="${VCL_NOTA}">Escribe la distancia de observación y aparecerán las alturas a marcar.</div>`;
+    return h;
+  }
+  h += `<p class="${VCL_NOTA}" style="margin:8px 0 2px">Cuatro referencias de altura conocida, una por tramo.
+  El reparto importa: con todos los puntos a la misma altura, un error de escala no se ve.</p>
+  <table><tr><th>Tramo</th><th>Alturas (m)</th><th>Marca que lo cubre</th></tr>
+  ${tr.map(t=>{ const f = cubre(t.id);
+    return `<tr><td>${fmt(t.pct[0],0)}–${fmt(t.pct[1],0)} %</td>
+      <td>${fmt(t.min,1)} a ${fmt(t.max,1)}</td>
+      <td style="color:${f?"var(--ok)":"var(--dim)"}">${f
+        ? regEsc0(f.lab||"sin etiqueta")+" ("+fmt(f.real,2)+" m)" : "sin cubrir"}</td></tr>`;}).join("")}
+  </table>`;
+
+  /* --- 3 · lo que falta por hacer --------------------------------------- */
+  if(!V) return h + `<div class="${VCL_NOTA}">Marca cada referencia como un punto más y escribe su
+    <b>altura real</b> en la casilla de la marca. En cuanto haya una, aquí aparecen el error y el veredicto.
+    El criterio y el patrón se escriben en «Criterio de verificación y patrón de longitud».</div>`;
+
+  const fuera = V.filas.filter(f=>!f.tramo);
+
+  /* --- 4 · resultados --------------------------------------------------- */
+  h += `<p class="${VCL_NOTA}" style="margin:10px 0 2px">Error máximo admisible
+    <b>± ${fmt(ema,1)} %</b>${C.tolRefNom?" (tolerancia máxima "+regEsc0(C.tolRefNom)+")":""}.</p>
+  <table><tr><th>Marca</th><th>Real</th><th>Medida</th><th>Error</th>${
+    V.conU?"<th>U</th>":""}<th></th></tr>
+  ${V.filas.map(f=>`<tr><td>${regEsc0(f.lab||"—")}</td>
+    <td>${fmt(f.real,2)}</td><td>${fmt(f.med,2)}</td>
+    <td style="color:${f.fuera?"var(--bad)":(f.dudoso?"var(--warn)":"var(--ok)")}">${
+      (f.err>=0?"+":"")+fmt(f.err,2)} %</td>
+    ${V.conU?`<td>± ${f.uRel===null?"—":fmt(f.uRel,2)} %</td>`:""}
+    <td>${f.fuera?"fuera":(f.dudoso?"en el límite":"dentro")}</td></tr>`).join("")}
+  </table>`;
+  if(fuera.length) h += `<div class="${VCL_NOTA}">Fuera de los tramos previstos:
+    ${fuera.map(f=>regEsc0(f.lab||"—")+" ("+fmt(f.real,2)+" m)").join(", ")}. Cuentan para el criterio, pero no
+    cubren ningún tramo.</div>`;
+
+  /* --- 5 · estado del equipo -------------------------------------------- */
+  const vis = V.estado.filter(e=>e.ok!==null);
+  h += `<p class="${VCL_NOTA}" style="margin:10px 0 2px">Estado del equipo:
+    ${vis.length-V.estadoMal.length} de ${vis.length} comprobaciones correctas.</p>`;
+  if(V.estadoMal.length) h += `<div class="${VCL_NO}" style="text-align:left;font-weight:500">
+    ${V.estadoMal.map(e=>"<b>"+regEsc0(e.titulo)+".</b> "+regEsc0(e.texto)).join("<br>")}</div>`;
+
+  /* --- 6 · veredicto y registro ----------------------------------------- */
+  const cl = V.veredicto==="APTO" ? VCL_OK : (V.veredicto==="NO APTO" ? VCL_NO : VCL_NA);
+  h += `<div class="${cl}">${V.veredicto}</div>
+  <div class="${VCL_NOTA}" style="text-align:center">${regEsc0(V.motivo)}.</div>
+  <div class="${VCL_BTS}" style="margin-top:8px">
+    <button class="p" id="vfImp">Registro de verificación</button></div>`;
+  return h;
+}
+
+/* El panel plegado, que es como va en las dos páginas. El resumen lleva el
+   veredicto: cerrado dice dónde estás, abierto dice qué hacer. Se abre solo en
+   cuanto hay un punto con altura conocida, que es cuando la verificación está
+   en marcha; mientras no lo haya, no estorba al que viene a medir un ensayo. */
+function uiVerifPlegado(){
+  const V = verificacion();
+  return `<details${V?" open":""}><summary style="cursor:pointer;color:var(--dim);font-size:13px">
+    Verificación del equipo — ${V ? regEsc0(V.veredicto) : "sin puntos de altura conocida"}</summary>
+    ${uiVerif()}</details>`;
+}
+
+function ataVerif(){
+  const on=(id,ev,fn)=>{ const x=document.querySelector("#"+id); if(x) x.addEventListener(ev,fn); };
+  on("vfHM","change",e=>{ const C=verifCfg(); C.hMaxRef=e.target.value; verifCfgGuarda(C); pinta(); });
+  on("vfImp","click",()=>imprimeDoc(registroVerifHtml(),"Registro de verificación de equipo"));
 }
 
 /* ---------------------------------------------------------------------------
