@@ -346,9 +346,25 @@ el bloqueo solo** al ocultarse la página, así que hay que volver a pedirlo en
 `visibilitychange`; **puede negarlo**, típicamente con poca batería, y eso no es
 una avería; y en iOS de la 16.4 a la 18.3 **no surte efecto dentro de una
 aplicación instalada en la pantalla de inicio** (fallo de WebKit 254545), con la
-18.4 como primera versión completa. Por eso solo se dice algo en pantalla
-cuando **no** se ha conseguido, que es lo único que el operador puede remediar
-subiendo el tiempo de apagado del móvil; conseguido, se calla.
+18.4 como primera versión completa.
+
+**Y una cuarta: pedirlo tarda, y mientras tanto no se sabe nada** (`_despPide0`).
+`navigator.wakeLock.request()` devuelve una promesa y la página se pinta justo
+después de llamarla, así que en ese primer pintado `_despLock` todavía es null.
+Sin esa marca, la pantalla declaraba «no se ha podido mantener la pantalla
+encendida» mientras el navegador aún lo estaba concediendo, y como nada repinta
+al resolverse, **el aviso falso se quedaba puesto**. El usuario lo vio así en un
+S26+ donde el bloqueo sí funcionaba. `despiertaEstado()` devuelve `null`
+mientras la petición está en vuelo: no se sabe, así que no se dice.
+
+**El estado de la pantalla encendida no se pinta en la vista de medir.** Salía
+al abrir la cámara, en amarillo, compitiendo con los avisos que sí obligan a
+hacer algo —lente equivocada, permiso denegado, sin calibrar—, y cuando el
+bloqueo se concede, que es casi siempre, no dice nada que el operador no vea
+solo. «Molesta más de lo que aporta», dijo el usuario, y es el mismo criterio
+que ya se aplicó al enfoque. Vive donde se diagnostica: el pie de Ajustes en la
+reducida, junto al sello de versión, y el bloque técnico en la completa. Ahí se
+dice en los dos sentidos, conseguido o no.
 
 **El aviso de pantalla completa del navegador tapa los botones, así que la
 barra se aparta** (`fsApartaAviso()`, en `pantalla.js`). Chrome para Android

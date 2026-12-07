@@ -871,7 +871,10 @@ function pinta(){
     if(S.camFrontal) h += `<div class="ver v-no">Se ha abierto la cámara <b>frontal</b>, no la trasera: ciérrala,
       comprueba que ninguna otra aplicación la está usando y vuelve a abrirla.</div>`;
     if(esVivo() && enfoqueAviso()) h += `<div class="nota">Enfoque: ${enfoqueAviso()}.</div>`;
-    { const dp=despiertaEstado(); if(dp&&!dp.ok) h += `<div class="ver v-na">${dp.texto}</div>`; }
+    /* Aquí iba el aviso de la pantalla encendida. Fuera: sale al abrir la
+       cámara, compite con los avisos que sí obligan a hacer algo, y además
+       mentía mientras el navegador estaba concediendo el bloqueo. Está en el
+       pie de Ajustes. */
     if(esVivo() && pA && pA.w && (pA.w!==S.src.w || pA.h!==S.src.h))
       h += `<div class="ver v-na">La cámara abre a ${S.src.w}×${S.src.h} y se calibró a ${pA.w}×${pA.h}.</div>`;
   }
@@ -1151,6 +1154,8 @@ function uiAjustes(){
   else if(S.sub==="calib") h+=uiCalibB();
   else if(S.sub==="ensayos") h+=uiEnsayos();
   else h+=uiDatos();
+  { const dp=despiertaEstado();
+    if(dp) h += `<div class="nota" style="opacity:.65;margin-top:18px">Pantalla encendida: ${dp.texto}.</div>`; }
   h += `<div class="nota" style="opacity:.65;margin-top:18px">Versión de esta página:
     <b>${selloVersion()}</b>. Si acabas de publicar un cambio y aquí sigue la fecha vieja, el navegador está
     sirviendo su copia guardada: abre la página añadiendo <b>?v=</b> y un número al final de la dirección.</div>`;

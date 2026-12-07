@@ -1262,7 +1262,9 @@ function uiMedida(m){
       : `<div class="btns"><button class="p" id="bLive">Abrir cámara</button></div>`;
     if (S.liveErr) h += `<div class="err">Cámara: ${S.liveErr}</div>`;
     if (S.src&&S.src.kind==="live"&&enfoqueAviso()) h += `<div class="note">Enfoque: <b>${enfoqueAviso()}</b>.</div>`;
-    { const dp=despiertaEstado(); if(dp&&!dp.ok) h += `<div class="verdict v-na" style="text-align:left;font-weight:500">${dp.texto}</div>`; }
+    /* El aviso de la pantalla encendida se fue al bloque técnico: en la vista
+       de medir salía al abrir la cámara, competía con los avisos que sí
+       obligan a hacer algo, y mentía mientras el navegador concedía. */
   }
   /* Verificando, el objetivo lo elige el perfil (paso 1 del guion): este
      selector sería un segundo control para la misma decisión. */
@@ -1716,6 +1718,8 @@ function uiMedida(m){
       <div class="kv"><span>fotograma</span><b>${S.src.w}×${S.src.h} px</b></div>
       <div class="kv"><span>distancia focal (f)</span><b>${fmt(g.f,1)} px (${fmt(perfil().fRel,5)})</b></div>
       <div class="kv"><span>versión de la página</span><b>${selloVersion()}</b></div>
+      ${(()=>{ const dp=despiertaEstado();
+        return dp?`<div class="kv"><span>pantalla encendida</span><b>${dp.texto}</b></div>`:""; })()}
       <div class="kv"><span>enfoque</span><b>${enfoqueTexto()||"sin cámara abierta"}</b></div>
       ${S.enfoque?`<div class="kv"><span>lo que informa el navegador</span><b style="font:11px ui-monospace,monospace">${
         JSON.stringify(S.enfoque)}</b></div>`:""}

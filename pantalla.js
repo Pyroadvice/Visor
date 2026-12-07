@@ -128,13 +128,20 @@ window.addEventListener("orientationchange", ()=>setTimeout(fsApartaAviso,120));
      sí. Por eso `despiertaEstado()` distingue «no se pudo» de «no existe»: lo
      que se le puede decir al operador es que suba el tiempo de apagado del
      móvil, y eso solo tiene sentido si sabemos que aquí no vamos a poder. */
-let _despLock = null, _despQuiere = false, _despFallo = "";
+let _despLock = null, _despQuiere = false, _despFallo = "", _despPide0 = false;
 
 const despiertaHay = () => typeof navigator!=="undefined" && "wakeLock" in navigator;
 
 async function _despPide(){
   if(!_despQuiere || _despLock || !despiertaHay()) return;
   if(document.visibilityState !== "visible") return;
+  /* PEDIRLO TARDA, Y MIENTRAS TANTO NO SE SABE NADA. `request()` devuelve una
+     promesa y la página se pinta justo después de llamar aquí, así que en ese
+     primer pintado `_despLock` todavía es null: sin esta marca, la pantalla
+     declaraba «no se ha podido» mientras el navegador aún estaba
+     concediéndolo, y como nada repinta al resolverse, el aviso falso se
+     quedaba puesto. Lo vio el usuario en un S26+ donde sí funcionaba. */
+  _despPide0 = true;
   try{
     _despLock = await navigator.wakeLock.request("screen");
     _despFallo = "";
@@ -145,6 +152,7 @@ async function _despPide(){
       ? "el navegador no lo permite ahora mismo (suele ser por batería baja)"
       : ((e && e.message) || "no se ha podido");
   }
+  _despPide0 = false;
 }
 
 /* Pedir que la pantalla no se apague. Idempotente: llamarlo dos veces no
@@ -153,15 +161,21 @@ function despiertaPide(){ _despQuiere = true; _despPide(); }
 
 /* Devolverla a su comportamiento normal. */
 function despiertaSuelta(){
-  _despQuiere = false;
+  _despQuiere = false; _despPide0 = false;
   if(_despLock){ try{ _despLock.release(); }catch(e){} _despLock = null; }
   _despFallo = "";
 }
 
-/* Para que la página pueda decirlo cuando NO se ha conseguido, que es lo único
-   que el operador puede remediar: subir el tiempo de apagado del móvil. */
+/* El estado, para quien quiera consultarlo. NO se pinta en la pantalla de
+   medir: ahí es un cartel amarillo que sale cada vez que se abre la cámara,
+   compite con los avisos que sí obligan a hacer algo y, cuando el bloqueo se
+   concede —que es casi siempre—, no dice nada que el operador no vea solo.
+   Vive donde se diagnostica: el pie de Ajustes en la reducida y el bloque
+   técnico en la completa. Lo pidió el usuario: «molesta más de lo que
+   aporta». */
 function despiertaEstado(){
   if(!_despQuiere) return null;
+  if(_despPide0) return null;   /* todavía pidiéndolo: no se sabe */
   /* Con la página oculta el navegador suelta el bloqueo por diseño, y se vuelve
      a pedir al regresar. Decir ahí que «no se ha podido» sería declarar una
      avería donde solo hay un mecanismo funcionando. */
