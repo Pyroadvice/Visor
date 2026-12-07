@@ -2238,6 +2238,15 @@ function pintaFS(){
   bar.innerHTML =
     `<button class="${S.sel===-1?"p":""}" data-fs="o">Origen</button>`
     + S.marks.puntos.map((q,i)=>`<button class="${S.sel===i?"p":""}" data-fs="p${i}">${i+1}</button>`).join("")
+    /* CAPTURAR DESDE PANTALLA COMPLETA. Midiendo se trabaja a pantalla
+       completa, y hasta ahora para congelar el fotograma había que salir,
+       buscar el botón abajo y volver a entrar: tres pasos en medio de una
+       observación, con la cámara abierta y el artículo en el aire. El botón
+       solo sale con fuente en directo, porque sobre una foto o un vídeo no
+       hay nada que congelar, y llama a `congela()`, la misma función del
+       botón de la página. `pinta()` solo reescribe `#pan`, no `#lienzo`, que
+       es lo que está en pantalla completa: capturar no echa de ella. */
+    + (esVivo() ? `<button data-fs="cap">Capturar</button>` : "")
     + `<button class="g" data-fs="fijar"${dentro()?"":" disabled"}>Fijar</button>`
     + `<button class="x" data-fs="salir">✕</button>`;
   const hechos = R ? R.filter(x=>x.y!==null) : [];
@@ -2249,6 +2258,7 @@ function pintaFS(){
     if(k==="salir") return fsSale();
     if(k==="o"){ S.sel=-1; pinta(); return; }
     if(k[0]==="p"){ S.sel=+k.slice(1); pinta(); return; }
+    if(k==="cap"){ congela(); return; }
     if(k==="fijar"){ fijaAqui(); }
   }));
 }

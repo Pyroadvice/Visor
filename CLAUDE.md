@@ -385,6 +385,19 @@ aviso de cuatro segundos. Se engancha a `fullscreenchange` y a
 `orientationchange`, porque el aviso vuelve a salir al girar el aparato, y al
 salir de pantalla completa se quita la clase para que no se quede subida.
 
+**Y desde pantalla completa también se captura** (`data-fs="cap"` en la barra
+de medir, `ccap` en la de calibrar). Midiendo se trabaja a pantalla completa, y
+para congelar el fotograma había que salir, buscar el botón abajo y volver a
+entrar: tres pasos en mitad de una observación, con la cámara abierta y el
+artículo en el aire. Lo pidió el usuario y costó poco, porque la barra ya
+existía y la función también. Tres cosas que lo hacen seguro: **solo sale con
+fuente en directo**, que es lo único que se puede congelar; llama a `congela()`
+—y a `capturaParaCalib()` en la de calibrar—, **las mismas funciones que los
+botones de la página**, no copias; y **capturar no echa de pantalla completa**,
+porque el elemento que está a pantalla completa es `#lienzo` y `pinta()` solo
+reescribe `#pan` y `#nivel`. La barra lleva `flex-wrap`, así que el botón de
+más no estrecha a los otros: pasa a una segunda fila si no cabe.
+
 **Lo primero es elegir el origen de la imagen, y hasta entonces no se enseña
 nada más** (la reducida, `pinta()`). La pantalla arrancaba con el bloque de
 cámara ya montado —perfil, «Abrir cámara»— y la configuración de ensayo

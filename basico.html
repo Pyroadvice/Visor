@@ -1092,6 +1092,7 @@ function pintaFS(){
     const P=S.calib.puntos;
     bar.innerHTML = P.map((q,i)=>`<button class="${S.selCal===i?"p":""}" data-fs="c${i}">${
       q.h===null||q.h===undefined?(i+1):fmtEtiq(+q.h)}</button>`).join("")
+      + (esVivo() ? `<button data-fs="ccap">Capturar</button>` : "")
       + `<button class="g" data-fs="cfijar"${dentro()?"":" disabled"}>Fijar</button>`
       + `<button class="x" data-fs="salir">✕</button>`;
     const puestas=P.filter(q=>q.y!==null&&q.y!==undefined).length;
@@ -1099,6 +1100,7 @@ function pintaFS(){
     bar.querySelectorAll("[data-fs]").forEach(el=>el.addEventListener("click",ev=>{
       const k=ev.currentTarget.dataset.fs;
       if(k==="salir") return fsSale();
+      if(k==="ccap"){ capturaParaCalib(); return; }
       if(k==="cfijar"){ fijaCalib(S.selCal); return; }
       if(k[0]==="c"){ S.selCal=+k.slice(1); pinta(); }
     }));
@@ -1108,6 +1110,15 @@ function pintaFS(){
   bar.innerHTML =
     `<button class="${S.sel===-1?"p":""}" data-fs="o">Origen</button>`
     + S.marks.puntos.map((q,i)=>`<button class="${S.sel===i?"p":""}" data-fs="p${i}">${i+1}</button>`).join("")
+    /* CAPTURAR DESDE PANTALLA COMPLETA. Midiendo se trabaja a pantalla
+       completa, y hasta ahora para congelar el fotograma había que salir,
+       buscar el botón abajo y volver a entrar: tres pasos en medio de una
+       observación, con la cámara abierta y el artículo en el aire. El botón
+       solo sale con fuente en directo, porque sobre una foto o un vídeo no
+       hay nada que congelar, y llama a `congela()`, la misma función del
+       botón de la página. `pinta()` solo reescribe `#pan`, no `#lienzo`, que
+       es lo que está en pantalla completa: capturar no echa de ella. */
+    + (esVivo() ? `<button data-fs="cap">Capturar</button>` : "")
     + `<button class="g" data-fs="fijar"${dentro()?"":" disabled"}>Fijar</button>`
     + `<button class="x" data-fs="quitar"${puesta(S.sel)?"":" disabled"}>⌫</button>`
     + `<button class="x" data-fs="salir">✕</button>`;
@@ -1120,6 +1131,7 @@ function pintaFS(){
     if(k==="salir") return fsSale();
     if(k==="o"){ S.sel=-1; pinta(); return; }
     if(k[0]==="p"){ S.sel=+k.slice(1); pinta(); return; }
+    if(k==="cap"){ congela(); return; }
     if(k==="fijar") return fijaAqui();
     if(k==="quitar"){
       if(S.sel===-1) S.marks.origen=null;
