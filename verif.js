@@ -417,11 +417,17 @@ function uiVerif(){
   const E = (typeof emiLee==="function") ? emiLee() : {aparato:""};
   const vivoYa = !!(S.src && S.src.kind==="live");
   const cid = verifCamDe(pV);
-  h += `<div class="row"><label>Perfil</label><select id="vfP">
-    ${(S.perfiles||[]).map(q=>`<option value="${q.id}"${q.id===S.perfilId?" selected":""}>${
-      regEsc0(q.name)}${q.camaraId?" · "+regEsc0(nombreCamara(q.camaraId)):" · de archivo"}</option>`
-      ).join("") || '<option value="">— ninguno —</option>'}
-  </select></div>`;
+  /* NO HAY SELECTOR DE PERFIL, y es deliberado. Lo pidió el usuario después de
+     pelearse con él: «para evitar fallos quizás lo mejor es que en la pantalla
+     de verificación no dé opción a seleccionar perfil, directamente se abre el
+     perfil desde el que se lanza». Tiene razón y va más allá de la comodidad:
+     cambiar de perfil aquí obliga a cambiar de objetivo, cerrar el flujo y
+     reabrir otro, y cada uno de esos pasos puede fallar —lente ocupada,
+     permiso, identificador caducado— en mitad de una verificación a medias.
+     El perfil se elige una vez, en su lista, y aquí solo se verifica. Para
+     verificar otro se sale y se entra desde su fila. */
+  h += `<div class="row"><label>Perfil</label>
+    <input value="${regEsc0(pV?pV.name:"— ninguno —")}" readonly style="opacity:.85"></div>`;
   /* ABRIR EL OBJETIVO DEL PERFIL ES PARTE DEL PASO 1, no algo que haya que ir
      a buscar al bloque de imagen. Elegir el perfil elige el objetivo, y el
      botón de aquí abre ese y no otro: abrir «la cámara» sin más reponía el
@@ -444,7 +450,8 @@ function uiVerif(){
     tomados con esa misma cámara, cargados desde el bloque de imagen.</div>`;
   h += `<div class="${VCL_NOTA}">Se verifica el conjunto que va a medir: este perfil${
     cV?", sobre <b>"+regEsc0(cV.nombre)+"</b>":""}${E.aparato?" de <b>"+regEsc0(E.aparato)+"</b>":""}.
-  El perfil lleva las constantes; si cambia el objetivo o el zoom, deja de describir lo que hay.</div>`;
+  El perfil lleva las constantes; si cambia el objetivo o el zoom, deja de describir lo que hay.
+  <br>Para verificar otro perfil, sal de la verificación y entra desde su fila.</div>`;
 
   /* --- 2 · a qué distancia se ha puesto el equipo ----------------------- */
   h += tit("2 · Distancia de observación");
@@ -596,18 +603,9 @@ function ataVerif(){
      repetido en la página solo ata el primero. */
   on("vfDM","change",e=>{ S.med.dModo=e.target.value; guarda(); pinta(); });
   on("vfD","change",e=>{ S.med.d=+e.target.value; guarda(); pinta(); });
-  /* Elegir el perfil elige también el objetivo y lo abre: es el que se calibró
-     para él, y verificando no hay dos decisiones que tomar sino una. Abrirlo
-     aquí evita el camino que daba el fallo —elegir perfil, abrir «la cámara»
-     que hubiera, y que `abreDirecto()` repusiera el perfil de esa cámara—. */
-  on("vfP","change",e=>{
-    S.perfilId = e.target.value;
-    const p = perfil();
-    if(p && p.camaraId) S.camaraId = p.camaraId;
-    guarda();
-    const cid = verifCamDe(p);
-    if(cid && typeof abreCamara==="function"){ pinta(); abreCamara(cid); return; }
-    pinta(); });
+  /* Ya no hay selector de perfil aquí (ver `uiVerif`): el único control que
+     toca la cámara es este botón, y abre el objetivo del perfil con el que se
+     entró, no «la cámara» que hubiera. */
   on("vfAbrir","click",()=>{
     const cid = verifCamDe();
     if(cid && typeof abreCamara==="function") abreCamara(cid);

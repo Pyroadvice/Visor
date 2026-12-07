@@ -317,6 +317,18 @@ aplicación instalada en la pantalla de inicio** (fallo de WebKit 254545), con l
 cuando **no** se ha conseguido, que es lo único que el operador puede remediar
 subiendo el tiempo de apagado del móvil; conseguido, se calla.
 
+**El aviso de pantalla completa del navegador tapa los botones, así que la
+barra se aparta** (`fsApartaAviso()`, en `pantalla.js`). Chrome para Android
+pinta abajo «para salir de la pantalla completa, arrastra desde arriba…», justo
+encima de `.fsbar`: el operador ve los botones medio tapados y no sabe si puede
+pulsarlos. Es interfaz del navegador y **no se puede quitar ni mover desde la
+página**; lo que sí se puede es apartarse. La barra sube 104 px mientras el
+aviso está en pantalla y vuelve a su sitio a los 4,5 s, que es lo que dura el
+cartel. Dejarla subida siempre costaría ese trozo de visor para siempre por un
+aviso de cuatro segundos. Se engancha a `fullscreenchange` y a
+`orientationchange`, porque el aviso vuelve a salir al girar el aparato, y al
+salir de pantalla completa se quita la clase para que no se quede subida.
+
 **Un id en el HTML sale una sola vez.** Congelar y Cerrar se pintaban dos
 veces en la reducida, en Imagen y otra vez en Cámara, con los mismos `bFre` y
 `bCie`: `on()` ata solo al primero, así que el segundo par eran botones muertos
@@ -498,10 +510,16 @@ que es la misma razón por la que en el registro se fundieron en una fila.
 **El orden de la pantalla es el orden del trabajo, y lo fijó el usuario.**
 Cinco apartados numerados, y no se reordenan sin hablarlo:
 
-1. **Perfil que se verifica.** Lo que se somete a prueba es el conjunto que va
-   a medir —un objetivo de un aparato con un perfil aplicado—, pero el perfil
-   es la pieza que lleva las constantes, así que es lo que se elige. Elegirlo
-   elige también el objetivo: es el que se calibró para él.
+1. **Perfil que se verifica, y no se elige aquí.** Lo que se somete a prueba
+   es el conjunto que va a medir —un objetivo de un aparato con un perfil
+   aplicado—, pero el perfil es la pieza que lleva las constantes. **Sale como
+   dato fijo, sin selector**: lo pidió el usuario después de pelearse con él, y
+   va más allá de la comodidad. Cambiar de perfil aquí obliga a cambiar de
+   objetivo, cerrar el flujo y reabrir otro, y cada uno de esos pasos puede
+   fallar —lente ocupada, permiso, identificador caducado— en mitad de una
+   verificación a medias. El perfil se elige una vez, en su lista; para
+   verificar otro se sale y se entra desde su fila. El único control que toca
+   la cámara es el botón de **abrir el objetivo de este perfil**.
 2. **Distancia de observación**, a la superficie de referencia, **en oblicua o
    en horizontal igual que para medir**. En oblicuo la horizontal se deduce de
    la marca de origen y es ella la que manda sobre los tramos, no la oblicua

@@ -48,8 +48,27 @@ function fsAlterna(el){ fsActivo() ? fsSale() : fsEntra(el); }
 
 /* Un cambio de estado puede venir del botón o del gesto del sistema, así
    que el redibujado cuelga del evento y no de quien lo provocó. */
+/* Sube la barra mientras el navegador enseña su aviso de pantalla completa, y
+   la devuelve a su sitio. El aviso sale al entrar y vuelve a salir al girar el
+   aparato, así que se engancha a las dos cosas. Si el navegador no lo enseña
+   —en escritorio no sale—, lo único que pasa es que la barra está cuatro
+   segundos un poco más arriba. */
+let FS_AVISO = 0;
+function fsApartaAviso(){
+  if(!fsActivo()) return;
+  const b = document.querySelector(".fsbar"); if(!b) return;
+  b.classList.add("aparta");
+  clearTimeout(FS_AVISO);
+  FS_AVISO = setTimeout(()=>b.classList.remove("aparta"), 4500);
+}
+
 ["fullscreenchange","webkitfullscreenchange"].forEach(ev=>
-  document.addEventListener(ev, ()=>{ if(!fsActivo()) FS_EL=null; setTimeout(fsRedibuja,60); }));
+  document.addEventListener(ev, ()=>{
+    if(!fsActivo()){ FS_EL=null; clearTimeout(FS_AVISO);
+      document.querySelector(".fsbar")?.classList.remove("aparta"); }
+    else fsApartaAviso();
+    setTimeout(fsRedibuja,60); }));
+window.addEventListener("orientationchange", ()=>setTimeout(fsApartaAviso,120));
 
 /* Estilos de la superposición. Se inyectan desde aquí para que las dos
    páginas no tengan que llevar una copia que se les quede desfasada. */
@@ -60,7 +79,19 @@ function fsAlterna(el){ fsActivo() ? fsSale() : fsEntra(el); }
   :fullscreen .fsbar, :-webkit-full-screen .fsbar{
     display:flex;position:absolute;left:0;right:0;bottom:0;gap:8px;padding:10px 12px
       calc(10px + env(safe-area-inset-bottom));
-    background:linear-gradient(transparent,rgba(13,17,23,.88) 38%);align-items:flex-end;flex-wrap:wrap}
+    background:linear-gradient(transparent,rgba(13,17,23,.88) 38%);align-items:flex-end;flex-wrap:wrap;
+    transition:transform .2s ease}
+  /* EL AVISO DE PANTALLA COMPLETA DEL NAVEGADOR TAPA LOS BOTONES. Chrome para
+     Android pinta abajo, encima de la página, «para salir de la pantalla
+     completa, arrastra desde arriba…», y cae justo sobre esta barra: el
+     operador ve los botones medio tapados y no sabe si puede pulsarlos. Es
+     interfaz del navegador y no se puede quitar ni mover desde la página; lo
+     que sí se puede es apartarse. Se sube la barra mientras el aviso está en
+     pantalla y se devuelve a su sitio cuando se va, que es a los pocos
+     segundos: dejarla subida siempre costaría ese trozo de visor para
+     siempre, por un cartel que dura cuatro segundos. */
+  :fullscreen .fsbar.aparta, :-webkit-full-screen .fsbar.aparta{
+    transform:translateY(-104px)}
   .fsbar button{flex:1;min-width:76px;background:rgba(33,38,45,.92);color:#e6edf3;
     border:1px solid #30363d;border-radius:9px;padding:13px 8px;font:600 15px inherit}
   .fsbar button.p{background:#4493f8;border-color:#4493f8;color:#fff}
