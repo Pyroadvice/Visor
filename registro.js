@@ -159,7 +159,7 @@ function informeEnsayoHtml(){
   <h4>2 · Condiciones y medidas</h4>
   <table>
     <tr><th>Distancia de observación</th><td>${fmt(d,2)} m${
-        dE&&dE.modo==="obl"?" (deducida de "+fmt(dE.L,2)+" m oblicuos)":""}</td>
+        dE&&dE.modo==="obl"?" (deducida de "+fmt(dE.L,2)+" m inclinados)":""}</td>
       <th>u(distancia)</th><td>± ${fmt(+M.ud,2)} %</td></tr>
     <tr><th>Inclinación frontal</th><td>${regEsc(angTxt(tiltLeido(), tiltUsado()))}</td>
       <th>Inclinación lateral</th><td>${regEsc(angTxt(rollLeido(), rollUsado()))}</td></tr>

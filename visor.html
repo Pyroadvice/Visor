@@ -1389,14 +1389,14 @@ function uiMedida(m){
         : "Esta imagen no trae datos de la óptica, así que <b>el perfil se elige a mano</b>: tiene que ser el calibrado para la cámara y el modo con los que se grabó. Las fotos reenviadas por mensajería suelen perder esos datos; usa el archivo original.")}</div>`;
   }
   /* Dos formas de dar la misma cosa. La horizontal es lo que el modelo usa; la
-     oblicua es lo que se puede medir con una cinta o un telémetro. Cuál se
+     inclinada es lo que se puede medir con una cinta o un telémetro. Cuál se
      prefiera es del operador, pero el informe tiene que decir cuál se usó. */
   const dM = S.med.dModo||"horiz", dEf = dEfectiva();
   h += `<div class="row"><label>Distancia medida</label><select id="iDM">
     <option value="horiz"${dM==="horiz"?" selected":""}>horizontal, al plano del origen</option>
-    <option value="obl"${dM==="obl"?" selected":""}>oblicua, de la lente al origen</option>
+    <option value="obl"${dM==="obl"?" selected":""}>inclinada, de la lente al origen</option>
   </select></div>
-  <div class="row"><label>${dM==="obl"?"Oblicua lente→origen":"Distancia horizontal"}</label><input type="number" step="0.01" id="iD" value="${S.med.d}"><span class="u">m</span></div>`;
+  <div class="row"><label>${dM==="obl"?"Inclinada lente→origen":"Distancia horizontal"}</label><input type="number" step="0.01" id="iD" value="${S.med.d}"><span class="u">m</span></div>`;
   h += dM==="obl"
     ? (dEf&&dEf.exacta
         ? `<div class="res">
@@ -1411,17 +1411,17 @@ function uiMedida(m){
              Así desaparecen de golpe el desnivel, la pendiente del terreno y el encuadre lateral. Cambia si
              mueves el origen, y la que consta en el informe es la deducida.<br><br>
              <b>No hace falta que midas el desnivel ni la altura de la lente</b>: el desnivel va dentro de la
-             oblicua y el ángulo de elevación dice en qué proporción. Sale deducido, y por eso sirve de
+             inclinada y el ángulo de elevación dice en qué proporción. Sale deducido, y por eso sirve de
              comprobación: si no se parece a la altura de la lente sobre el origen, lo que está mal es la
              distancia escrita o la inclinación, no el cálculo.</div>`
         : `<div class="verdict v-na" style="text-align:left;font-weight:500">Marca el origen de alturas para
-             poder deducir la horizontal: hace falta su fila y su columna. Hasta entonces la oblicua se usa tal
+             poder deducir la horizontal: hace falta su fila y su columna. Hasta entonces la inclinada se usa tal
              cual, y solo vale para los avisos de ángulo y de encuadre.</div>`)
     : `<div class="note">Perpendicular de la lente al plano vertical que pasa por el origen de alturas, tomada
          con la cinta a nivel. Dos cosas que no son esto: la distancia <b>en planta</b>, que solo coincide si el
          origen está centrado horizontalmente en el fotograma (con 2 m de escorado a 20 m sobra 0,5 %); y la
-         <b>oblicua</b> desde la lente, que sobra ≈Δh²/2d² con Δh el desnivel lente-origen (con 1,5 m: +17 % a
-         2,5 m, +1,1 % a 10 m, 0,007 % a 128 m). Si alguna de las dos te incomoda, usa el modo oblicuo: la
+         <b>inclinada</b> desde la lente, que sobra ≈Δh²/2d² con Δh el desnivel lente-origen (con 1,5 m: +17 % a
+         2,5 m, +1,1 % a 10 m, 0,007 % a 128 m). Si alguna de las dos te incomoda, usa el modo inclinado: la
          altura de la lente no entra al medir, porque la altura sale por diferencia entre origen y punto.</div>`;
 
   /* Lo que se muestra es la LECTURA: desviación respecto al plomo, cero cuando
@@ -1743,7 +1743,7 @@ function uiMedida(m){
 
 function glosario(){
   const t=[
-   ["Distancia de observación, d","Perpendicular de la lente al plano vertical que pasa por el origen de alturas. Todo se mide en proporción a ella, así que un error relativo en d es el mismo error relativo en la altura. No es la oblicua desde la lente, y tampoco es la distancia en planta salvo que el origen esté centrado en el fotograma. Si se da la oblicua L, se despeja exacta: d = L/√(1+r₀²+(a₀/d)²), con r₀ la tangente de elevación del origen y a₀/d su escorado, los dos leídos de la propia marca."],
+   ["Distancia de observación, d","Perpendicular de la lente al plano vertical que pasa por el origen de alturas. Todo se mide en proporción a ella, así que un error relativo en d es el mismo error relativo en la altura. No es la inclinada desde la lente, y tampoco es la distancia en planta salvo que el origen esté centrado en el fotograma. Si se da la inclinada L, se despeja exacta: d = L/√(1+r₀²+(a₀/d)²), con r₀ la tangente de elevación del origen y a₀/d su escorado, los dos leídos de la propia marca."],
    ["Altura en % de la distancia, r","La altura dividida por la distancia. A 100 m de distancia, el 60 % son 60 m. Es el número que no depende de haber medido bien la distancia."],
    ["Fila en la imagen, y","En qué fila de píxeles cae la marca, contando desde el borde superior de la foto. Es la coordenada que lee el modelo."],
    ["Separación lateral, Δx","Cuántos píxeles separan el punto del origen en horizontal. Si vale cero, la inclinación lateral no introduce ningún error."],
@@ -2018,7 +2018,7 @@ function uiCalib(){
   <div class="row"><label>Lectura sensor · lateral</label><input type="text" inputmode="decimal" id="cSenR"
     value="${S.calib.sensorRoll}" placeholder="opcional">
     <button class="mini sg" data-f="cSenR">±</button><span class="u">°</span></div>
-  <div class="note"><b>La distancia es de la lente a la superficie de referencia</b>, perpendicular a ella y tomada a nivel: no en diagonal, y no al pie de la pared. Aquí no vale el truco de la oblicua que ofrece la pantalla de medir, porque la inclinación es justamente lo que resuelve este ajuste y la conversión sería circular. A las distancias cortas de una calibración el error de confundirlas es grande: con la lente 1,5 m por encima de la marca de cero y la pared a 2,5 m, la diagonal sobra un 17 % y se lleva el perfil entero.<br><br>La altura de la lente sobre el suelo es imprescindible: sin ella la inclinación y la altura de cámara son indistinguibles y el ajuste no significa nada.
+  <div class="note"><b>La distancia es de la lente a la superficie de referencia</b>, perpendicular a ella y tomada a nivel: no en diagonal, y no al pie de la pared. Aquí no vale el truco de la inclinada que ofrece la pantalla de medir, porque la inclinación es justamente lo que resuelve este ajuste y la conversión sería circular. A las distancias cortas de una calibración el error de confundirlas es grande: con la lente 1,5 m por encima de la marca de cero y la pared a 2,5 m, la diagonal sobra un 17 % y se lleva el perfil entero.<br><br>La altura de la lente sobre el suelo es imprescindible: sin ella la inclinación y la altura de cámara son indistinguibles y el ajuste no significa nada.
   ${S.calib.origen==="archivo"
     ? `<br><br><b>Esta imagen viene de un archivo: la lectura frontal es recomendable, no obligatoria.</b>
        Si la tienes, se obtiene δ y el perfil queda completo. Una foto no guarda el ángulo del aparato, así que solo
@@ -2307,7 +2307,7 @@ function informeEnsayo(){
   cab("Campo","Valor");
   const dE=dEfectiva();
   if(dE && dE.modo==="obl"){
-    fila("Distancia medida", fmt(dE.L,3)+" m, oblicua de la lente al origen de alturas");
+    fila("Distancia medida", fmt(dE.L,3)+" m, inclinada de la lente al origen de alturas");
     fila("Distancia de observación", fmt(d,3)+" m (horizontal, deducida de la marca de origen)");
     fila("Elevación del origen sobre el eje horizontal", fmt(Math.atan(dE.r0)*180/Math.PI,2)+"\u00b0");
     fila("Escorado del origen", fmt(100*dE.lat,1)+" % de la distancia");

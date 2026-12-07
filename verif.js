@@ -394,7 +394,7 @@ function verifCamDe(p){
 
 /* EL ORDEN DEL PANEL ES EL ORDEN DEL TRABAJO, y lo fijó el usuario: primero
    el perfil que se verifica, después a qué distancia se ha puesto el equipo de
-   la superficie de referencia —en oblicua o en horizontal, igual que para
+   la superficie de referencia —en inclinada o en horizontal, igual que para
    medir—, con qué patrón se miden las alturas reales, y solo entonces los
    cinco puntos. Empezar por otro sitio obliga a volver atrás.
 
@@ -457,15 +457,15 @@ function uiVerif(){
   h += tit("2 · Distancia de observación");
   h += `<div class="row"><label>Distancia medida</label><select id="vfDM">
     <option value="horiz"${dM==="horiz"?" selected":""}>horizontal, al plano de la superficie de referencia</option>
-    <option value="obl"${dM==="obl"?" selected":""}>oblicua, de la lente a la marca de origen</option>
+    <option value="obl"${dM==="obl"?" selected":""}>inclinada, de la lente a la marca de origen</option>
   </select></div>
-  <div class="row"><label>${dM==="obl"?"Oblicua lente→origen":"Distancia horizontal"}</label>
+  <div class="row"><label>${dM==="obl"?"Inclinada lente→origen":"Distancia horizontal"}</label>
     <input type="number" step="0.01" id="vfD" value="${S.med.d}"><span class="u">m</span></div>`;
   if(dM==="obl") h += (dEf && dEf.exacta)
     ? `<div class="${VCL_NOTA}">Horizontal deducida de la marca de origen: <b>${fmt(dEf.d,2)} m</b>.
-       Los tramos se calculan sobre ella, no sobre la oblicua.</div>`
+       Los tramos se calculan sobre ella, no sobre la inclinada.</div>`
     : `<div class="${VCL_NOTA}">Fija la marca de origen al pie de la superficie de referencia y la horizontal
-       se deduce sola. Mientras no esté fijada, los tramos salen de la oblicua y quedan algo largos.</div>`;
+       se deduce sola. Mientras no esté fijada, los tramos salen de la inclinada y quedan algo largos.</div>`;
   h += `<details><summary style="cursor:pointer;color:var(--dim);font-size:12.5px">
     ¿A qué distancia conviene ponerse?</summary>
     <div class="row"><label>Referencia más alta</label>
@@ -516,7 +516,12 @@ function uiVerif(){
   ${S.marks.origen?"":`<div class="${VCL_NA}" style="text-align:left;font-weight:500">Empieza por el origen:
     la cruz al pie de la vertical de referencia, de donde se cuentan las alturas.</div>`}`;
 
-  const cm  = v => isFinite(+v) ? fmt(+v*100,1) : "—";
+  /* METROS, los mismos que el registro y los mismos que el modelo. Estuvo en
+     centímetros una temporada, porque contra una vertical cercana el
+     centímetro es la unidad del patrón; el precio era que la pantalla y la
+     hoja firmada daban las mismas medidas en unidades distintas, y eso en una
+     revisión se paga. Dos decimales, igual que el registro. */
+  const mt  = v => isFinite(+v) ? fmt(+v,2) : "—";
   const fil = i => {
     const q = S.marks.puntos[i], t = tr[i];
     const x = (R && R[i] && R[i].y!==null) ? R[i] : null;
@@ -527,15 +532,15 @@ function uiVerif(){
     return `<tr${S.sel===i?' style="outline:1px solid var(--ok)"':''}>
       <td><button class="mini vfSelP" data-i="${i}">${S.sel===i?"▶ ":""}Tramo ${i+1}</button><br>
         <span style="color:var(--dim)">${fmt(t.min,1)} a ${fmt(t.max,1)} m</span></td>
-      <td><input type="number" step="0.1" class="vfR" data-i="${i}" style="width:100%"
-        value="${hr===null?"":fmt(hr*100,1).replace(",",".")}" placeholder="cm">${
+      <td><input type="number" step="0.01" class="vfR" data-i="${i}" style="width:100%"
+        value="${hr===null?"":fmt(hr,2).replace(",",".")}" placeholder="m">${
         enTramo?"":`<br><span style="color:var(--warn)">fuera del tramo</span>`}</td>
-      <td>${x?cm(x.dH):"<span style='color:var(--dim)'>sin fijar</span>"}</td>
+      <td>${x?mt(x.dH):"<span style='color:var(--dim)'>sin fijar</span>"}</td>
       <td style="color:${col}">${f?((f.err>=0?"+":"")+fmt(f.err,2)+" %"):"—"}</td>
       ${guarda?`<td>${f&&f.uRel!==null?"± "+fmt(f.uRel,2)+" %":"—"}</td>`:""}
       <td>${f?(f.fuera?"NO APTO":(f.dudoso?"NO CONCL.":"APTO")):"—"}</td></tr>`;
   };
-  h += `<table><tr><th>Tramo</th><th>Real (cm)</th><th>Medida (cm)</th><th>Error</th>${
+  h += `<table><tr><th>Tramo</th><th>Real (m)</th><th>Medida (m)</th><th>Error</th>${
     guarda?"<th>U</th>":""}<th>Resultado</th></tr>
     ${S.marks.puntos.map((q,i)=>fil(i)).join("")}</table>`;
 
@@ -618,12 +623,12 @@ function ataVerif(){
   document.querySelectorAll(".vfSelP").forEach(el=>el.addEventListener("click",e=>{
     S.sel = +e.currentTarget.dataset.i; pinta(); }));
   on("vfFijar","click",()=>fijaAqui());
-  /* La altura real se escribe en centímetros y se guarda en metros, que es la
-     unidad del modelo. */
+  /* La altura real se escribe en metros, que es la unidad del modelo y la del
+     registro: ya no hay conversión que equivocarse. */
   document.querySelectorAll(".vfR").forEach(el=>el.addEventListener("change",e=>{
     const i=+e.currentTarget.dataset.i, v=e.currentTarget.value;
     const q=S.marks.puntos[i]; if(!q) return;
-    q.hReal = (v==="" || !isFinite(+v)) ? null : (+v)/100;
+    q.hReal = (v==="" || !isFinite(+v)) ? null : +v;
     guarda(); pinta(); }));
   on("vfImp","click",()=>imprimeDoc(registroVerifHtml(),"Registro de verificación de equipo"));
   on("vfSal","click",()=>{ S.verifAbre=false; pinta(); });

@@ -431,11 +431,17 @@ solo el que esté puesto. Esa nota cierra con **«si hay desnivel o pendiente, u
 el modo Inclinada»**, que es lo único que dice *cuándo* cambiar de modo; estuvo
 fuera una versión y el usuario la pidió de vuelta.
 
-**El modo oblicuo se llama «Inclinada» en la pantalla de la reducida**, pero
-`S.med.dModo` sigue valiendo `"obl"` y **el informe sigue diciendo «oblicua»**.
-Pantalla y registro llaman distinto a lo mismo: está sin igualar a propósito,
-pendiente de decidirlo con el usuario, no es un descuido que haya que arreglar
-por iniciativa propia.
+**Ese modo se llama «Inclinada» en todas partes**: las dos páginas, la pantalla
+de verificar, los dos informes y el registro. `S.med.dModo` sigue valiendo
+`"obl"` por dentro, que es nombre de variable y no se lee en ningún sitio.
+**Si escribes «oblicua» en un texto que ve el usuario, lo has roto.**
+
+Y hay un motivo de más para que no vuelva: **«oblicuas», en plural, es otra cosa
+en esta aplicación** —las líneas que salen del punto de disparo y acotan la
+desviación de trayectoria, `S.med.obliq`, el botón «Oblicuas», la columna de las
+configuraciones de ensayo—. Mientras la distancia también se llamaba oblicua,
+las dos cosas compartían palabra. Ahora no. Ese plural **sí se queda**: no lo
+renombres pensando que se escapó del cambio anterior.
 
 **Una etiqueta que no cabe se pone encima del campo, a lo ancho** (`.row.ancha`,
 `flex-wrap` y `label` al 100 %). La columna de etiquetas son 112 px fijos, a
@@ -658,11 +664,13 @@ Cinco apartados numerados, y no se reordenan sin hablarlo:
    medir)», el mismo criterio del informe de ensayo.
 5. **Estado y resultado de la verificación**, con el botón del registro.
 
-**Real y medida van en centímetros en la pantalla, y en metros en el registro.**
-Lo pidió así el usuario. Con una verificación contra una vertical cercana el
-centímetro es la unidad del patrón y se lee natural; contra un edificio a 40 m
-salen cifras de cinco dígitos (5000,0 cm). Si alguna vez se unifican, que sea
-hablándolo: el registro ya se revisó en metros.
+**Real y medida van en metros, en la pantalla y en el registro.** Estuvieron en
+centímetros en la pantalla una temporada —contra una vertical cercana el
+centímetro es la unidad del patrón—, pero eso dejaba la pantalla y la hoja
+firmada dando las mismas medidas en unidades distintas, y contra un edificio a
+40 m salían cifras de cinco dígitos. Dos decimales en los dos sitios. `q.hReal`
+siempre estuvo guardado en metros, así que el cambio no tocó ningún dato: lo que
+desapareció fue la conversión al escribir y al pintar.
 
 **Va junto a las marcas, no en Ajustes**, porque es ahí donde se escriben las
 alturas reales y donde hace falta ver si queda un tramo sin cubrir. Plegado
