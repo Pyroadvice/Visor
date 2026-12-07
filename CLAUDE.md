@@ -421,6 +421,10 @@ Perfil Cámara Calibrada» partía en tres líneas y era lo más apretado de la
 pantalla. La clase está suelta para poder ponérsela a cualquier fila que se
 quede corta, en vez de ensanchar la columna para todas.
 
+**Y el título «CÁMARA» de ese apartado ya no está.** Lo quitó el usuario: la
+etiqueta de debajo dice «Seleccionar Perfil Cámara Calibrada», así que el título
+repetía la palabra y no separaba nada que no estuviera claro.
+
 **Un id en el HTML sale una sola vez.** Congelar y Cerrar se pintaban dos
 veces en la reducida, en Imagen y otra vez en Cámara, con los mismos `bFre` y
 `bCie`: `on()` ata solo al primero, así que el segundo par eran botones muertos

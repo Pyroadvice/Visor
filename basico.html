@@ -830,7 +830,9 @@ function pinta(){
     ${cand.length?"":`<div class="ver v-no">No hay ningún perfil para ${USOS[usoFuente()]}. Calíbralo en
       Ajustes · Calibrar cargando una imagen de esa misma cámara.</div>`}`;
   }
-  if(!esArchivo() && !S.verifAbre) h += `<h2>Cámara</h2>`;
+  /* Aquí iba un <h2>Cámara</h2>. Lo quitó el usuario: la etiqueta de debajo ya
+     dice «Seleccionar Perfil Cámara Calibrada», así que el título repetía la
+     palabra y no separaba nada que no estuviera claro. */
   if(!S.perfiles.length && !S.camaras.length)
     h += `<div class="nota">Sin cámaras ni calibraciones. Puedes definirlas y calibrarlas aquí, en Ajustes, o
       traerlas de otro aparato desde Ajustes · Datos. También existe la <a href="visor.html"
