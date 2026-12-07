@@ -608,6 +608,18 @@ reaprovechan si ya existen con la misma etiqueta, así que entrar y salir no
 borra lo hecho. Si había marcas de un ensayo, **se pregunta antes de
 sustituirlas**.
 
+**Capturar es parte del procedimiento, y el botón vive en el guion**
+(`vfCap`, paso 1). Al esconder el bloque de imagen durante la verificación se
+fue con él el botón de capturar de la página, y el usuario lo echó en falta:
+«no localizo el botón de hacer una captura». Sin él hay que marcar los cinco
+puntos sobre el directo, y entre marca y marca el móvil se mueve, así que cada
+punto queda referido a una geometría distinta y la verificación no vale.
+Capturar guarda además las inclinaciones de la toma, que son las que entran en
+la columna «medida». El botón llama a **`congela()`, la misma función de la
+página**, no una copia — como `alta.js` con el ajuste. Y la completa esconde su
+propio «Congelar fotograma» mientras se verifica: dos controles para la misma
+acción confunden, igual que pasaba con el selector de cámara.
+
 **El marcado sigue siendo el de la página** (`S.sel`, `fijaAqui()`,
 `dentro()`), no una copia: un panel que fijara marcas por su cuenta sería una
 segunda forma de marcar que podría acabar poniéndolas en otro sitio que el

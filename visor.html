@@ -1256,8 +1256,11 @@ function uiMedida(m){
     <div class="note">Fotograma <b id="vTime">—</b> · paso de 1/50 s.</div>`;
   }
   if (m==="directo"){
+    /* Verificando, el botón de capturar lo pone el guion (`vfCap`): dos
+       controles para la misma acción confunden, igual que pasaba con el
+       selector de cámara. */
     h += S.src&&S.src.kind==="live"
-      ? `<div class="btns"><button class="o" id="bFreeze">Congelar fotograma</button></div>`
+      ? (S.verifAbre ? "" : `<div class="btns"><button class="o" id="bFreeze">Congelar fotograma</button></div>`)
         + `<div class="note">Fuente en directo: <b>${S.src.w}×${S.src.h} px</b>, relación ${fmt(S.src.w/S.src.h,3)}.</div>`
       : `<div class="btns"><button class="p" id="bLive">Abrir cámara</button></div>`;
     if (S.liveErr) h += `<div class="err">Cámara: ${S.liveErr}</div>`;

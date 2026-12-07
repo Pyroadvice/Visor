@@ -432,11 +432,26 @@ function uiVerif(){
      a buscar al bloque de imagen. Elegir el perfil elige el objetivo, y el
      botón de aquí abre ese y no otro: abrir «la cámara» sin más reponía el
      perfil de la cámara que estuviera puesta. */
+  /* CAPTURAR ES PARTE DEL PROCEDIMIENTO, no un extra de la pantalla de medir.
+     Al esconder el bloque de imagen durante la verificación se fue con él el
+     botón de capturar, y sin él hay que marcar los cinco puntos sobre el
+     directo: entre marca y marca el móvil se mueve, así que cada punto queda
+     referido a una geometría distinta y la verificación no vale. Capturar
+     guarda además las inclinaciones de la toma, que es lo que entra en el
+     cálculo de la columna «medida». El botón llama a `congela()`, la misma
+     función que usa la página, no una copia. */
+  const quieto = !!(S.src && S.src.kind!=="live");
   if(cid){
     const mismaCam = cV && cV.id===cid;
+    const listo = vivoYa && mismaCam;
     h += `<div class="${VCL_BTS}">
-      <button class="${vivoYa&&mismaCam?"":"p"}" id="vfAbrir">${
-        vivoYa&&mismaCam ? "Reabrir el objetivo" : "Abrir el objetivo de este perfil"}</button></div>`;
+      <button class="${listo||quieto?"":"p"}" id="vfAbrir">${
+        vivoYa&&mismaCam ? "Reabrir el objetivo" : "Abrir el objetivo de este perfil"}</button>${
+      listo ? `<button class="p" id="vfCap">Capturar instantánea</button>` : ""}</div>`;
+    if(listo) h += `<div class="${VCL_NOTA}">Captura antes de marcar: los cinco puntos tienen que caer
+      sobre el mismo fotograma, y en directo el móvil se mueve entre marca y marca. La captura guarda
+      también las inclinaciones de la toma.</div>`;
+    else if(quieto) h += `<div class="${VCL_NOTA}">Se marca sobre un fotograma fijo.</div>`;
     if(vivoYa && !mismaCam) h += `<div class="${VCL_NO}" style="text-align:left;font-weight:500">
       La cámara abierta no es la de este perfil. Pulsa el botón de arriba antes de marcar nada.</div>`;
     if(S.camFrontal) h += `<div class="${VCL_NO}" style="text-align:left;font-weight:500">
@@ -615,6 +630,10 @@ function ataVerif(){
     const cid = verifCamDe();
     if(cid && typeof abreCamara==="function") abreCamara(cid);
   });
+  /* `congela()` es de la página y se llama igual en las dos. Congela el
+     fotograma, cierra la lente y guarda las inclinaciones de la toma; también
+     hace `guarda()` y `pinta()`, así que aquí no hay que repetirlos. */
+  on("vfCap","click",()=>{ if(typeof congela==="function") congela(); });
   /* Marcado: la selección y el fijado son los de la página (`S.sel`,
      `fijaAqui()`, `dentro()`), no una copia. Un panel que fijara marcas por su
      cuenta sería una segunda forma de marcar que podría acabar poniéndolas en
