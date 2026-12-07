@@ -30,6 +30,13 @@ Habla en **español**, tono técnico y directo.
 | `registro.js` | **Los tres registros en hoja**: ensayo, verificación y certificado, más los datos de emisión |
 | `registro.css` | Estilos de los registros impresos de los visores |
 
+**La que se usa sobre el terreno es la reducida** (`basico.html`). Lo dijo el
+usuario. La completa sigue siendo el banco de trabajo —foto, vídeo, bloque
+técnico, trazabilidad— y donde se audita el método, pero el ensayo se hace con
+la reducida: cuando un arreglo de interfaz valga para las dos, se pone en las
+dos; cuando haya que elegir dónde invertir el cuidado, es ahí. Esto no afecta
+al cálculo, que es el mismo archivo para las dos.
+
 El cronómetro se desarrolla en su propia conversación y no comparte código
 con los visores: si trabajas en los visores, no lo toques, y al revés. Son
 dos mundos, cada uno con su motor (`modelo.js`+`calib.js` por un lado,
