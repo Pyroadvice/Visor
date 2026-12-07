@@ -49,6 +49,21 @@ button{flex:1;min-width:110px;background:#21262d;color:var(--txt);border:1px sol
 button.p{background:var(--acc);border-color:var(--acc);color:#fff}
 button.g{background:var(--ok);border-color:var(--ok);color:#06250f}
 button:disabled{opacity:.45}
+/* ORIGEN DE LAS IMÁGENES. La cámara a un lado, los archivos al otro con su
+   propia etiqueta y los dos botones alineados por abajo con el de cámara. Lo
+   pidió el usuario así y resuelve una confusión real: con los tres botones en
+   fila, «Foto» y «Vídeo» parecían alternativas a «Cámara» dentro de la misma
+   familia, cuando lo que son es la otra manera de traer imágenes. */
+.orig{display:flex;gap:8px;align-items:flex-end;margin:9px 0}
+.orig>button{flex:1;min-width:0;padding:25px 10px}
+.orig .arch{flex:1.25;display:flex;flex-direction:column;gap:5px;min-width:0}
+.orig .arch .lbl{color:var(--dim);font-size:11px;text-transform:uppercase;letter-spacing:.04em}
+.orig .arch .par{display:flex;gap:8px}
+.orig .arch .par button{min-width:0;padding:9px 6px}
+/* La elegida se ve elegida: fondo de acento y un filo claro por dentro, que
+   la distingue del azul de «acción recomendada». */
+button.sel{background:var(--acc);border-color:#fff;color:#fff;
+  box-shadow:inset 0 0 0 2px rgba(255,255,255,.4)}
 table{width:100%;border-collapse:collapse;margin:8px 0;font-size:13.5px}
 th,td{text-align:left;padding:7px 5px;border-bottom:1px solid var(--line);vertical-align:middle}
 th{color:var(--dim);font-weight:600;font-size:11.5px;text-transform:uppercase;letter-spacing:.04em}
@@ -731,16 +746,56 @@ function pinta(){
   const p=perfil(), pA=perfilDeCamara(camaraElegida());
 
   /* --- fuente --- */
-  h += `<h2>Imagen</h2>
-  <div class="bt">
-    ${esVivo()?'<button id="bFre">Congelar</button><button id="bCie">Cerrar</button>'
-              :'<button class="p" id="bAbr">Cámara</button>'}
-    <button id="bImg">Foto</button><button id="bVid">Vídeo</button>
+  /* PRIMERO SE ELIGE DE DÓNDE VIENE LA IMAGEN, y hasta entonces no se enseña
+     nada más. Antes la pantalla arrancaba con el bloque de cámara ya montado
+     —perfil, «Abrir cámara»— junto a los tres botones de origen, y «Abrir
+     cámara» no hacía nada: su id `bAbr` estaba repetido con el del botón
+     «Cámara» de arriba y `on()` ata solo al primero, el mismo fallo que ya
+     tuvieron «Congelar» y «Cerrar». El usuario lo describió exacto: «da la
+     sensación como si la aplicación fallase». Con un solo botón por acción no
+     puede repetirse, y numerando el paso queda claro que eso es lo primero. */
+  const hayFuente = !!S.src;
+  h += `<h2>${hayFuente?"Origen de las imágenes":"1 · Elige el origen de las imágenes"}</h2>
+  <div class="orig">
+    <button class="${esVivo()?"sel":"p"}" id="bAbr">Cámara</button>
+    <div class="arch">
+      <div class="lbl">Imágenes de archivo</div>
+      <div class="par">
+        <button class="${esArchivo()&&!esVideo()?"sel":""}" id="bImg">Foto</button>
+        <button class="${esVideo()?"sel":""}" id="bVid">Vídeo</button>
+      </div>
+    </div>
   </div>
+  ${hayFuente?`<div class="bt">
+    ${esVivo()?'<button id="bFre">Congelar</button>':""}
+    <button id="bCie">Cerrar</button></div>`:""}
   ${esVideo()?`<div class="row"><label>Fotograma</label>
     <input type="range" id="vPos" min="0" max="${($("#vfile").duration||0).toFixed(2)}" step="0.04"
       value="${($("#vfile").currentTime||0).toFixed(2)}"></div>
     <div class="bt"><button class="p" id="vFre">Congelar este fotograma</button></div>`:""}`;
+  /* SIN FUENTE NO HAY NADA QUE CONFIGURAR: ni perfil de cámara, ni ensayo, ni
+     marcas, ni informe. Enseñarlo todo de entrada era lo que hacía creer que
+     la aplicación ya estaba midiendo. Lo único que se deja es lo que explica
+     por qué «Cámara» podría no funcionar: que no haya ninguna definida. */
+  if(!hayFuente){
+    if(!S.camaras.length){
+      h += `<div class="ver v-no">No hay ninguna cámara definida.</div>
+      <div class="nota">Las cámaras y sus calibraciones se crean en la versión completa. Allí se define la
+      cámara, se captura una pared con marcas de altura conocida y se calibra. Aquí solo se elige y se mide.
+      También puedes traerlas de otro aparato desde Ajustes · Datos.</div>
+      <div class="bt"><button class="p" onclick="location.href='visor.html'">Abrir la versión completa</button></div>`;
+    } else {
+      const pc = perfilDeCamara(camaraElegida());
+      h += `<div class="nota">Pulsa <b>Cámara</b> para medir en vivo${
+        pc?" con "+pc.name:""}, o carga una foto o un vídeo tomados con una cámara ya calibrada.</div>`;
+      if(!pc) h += `<div class="ver v-no">La cámara elegida no está calibrada: las alturas serían falsas.
+        Calíbrala en Ajustes · Calibrar.</div>`;
+    }
+    if(S.liveErr)  h += `<div class="ver v-no">${S.liveErr}</div>`;
+    if(S.camFrontal) h += `<div class="ver v-no">Se ha abierto la cámara <b>frontal</b>, no la trasera.</div>`;
+    $("#pan").innerHTML = h; ata(); pintaFS(); return;
+  }
+
   if(esArchivo()){
     const cand=perfilesDe(usoFuente());
     h += `<div class="row"><label>Perfil</label><select id="pSel">
@@ -786,7 +841,9 @@ function pinta(){
       <div class="nota">Calíbrala en Ajustes · Calibrar.</div>`;
     /* Congelar y Cerrar ya están arriba, en Imagen. Repetirlos aquí con el
        mismo id dejaba un par de botones muertos: on() ata solo al primero. */
-    if(!esVivo()) h += `<div class="bt"><button class="p" id="bAbr">Abrir cámara</button></div>`;
+    /* Aquí iba un segundo «Abrir cámara» con el id `bAbr` ya usado arriba:
+       botón muerto. Abrir la cámara es elegir el origen, y eso se hace en el
+       paso 1. */
     if(S.liveErr) h += `<div class="ver v-no">${S.liveErr}</div>`;
     if(S.camDistinta) h += `<div class="ver v-no">El navegador ha abierto otra lente distinta de la guardada. No midas así.</div>`;
     if(S.camFrontal) h += `<div class="ver v-no">Se ha abierto la cámara <b>frontal</b>, no la trasera: ciérrala,

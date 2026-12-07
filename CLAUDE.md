@@ -362,6 +362,24 @@ aviso de cuatro segundos. Se engancha a `fullscreenchange` y a
 `orientationchange`, porque el aviso vuelve a salir al girar el aparato, y al
 salir de pantalla completa se quita la clase para que no se quede subida.
 
+**Lo primero es elegir el origen de la imagen, y hasta entonces no se enseña
+nada más** (la reducida, `pinta()`). La pantalla arrancaba con el bloque de
+cámara ya montado —perfil, «Abrir cámara»— y la configuración de ensayo
+debajo, junto a los tres botones de origen. Y «Abrir cámara» no hacía nada:
+**su id `bAbr` estaba repetido** con el del botón «Cámara» de arriba, y `on()`
+ata solo al primero — el mismo fallo que ya tuvieron «Congelar» y «Cerrar». El
+usuario lo describió exacto: «da la sensación como si la aplicación fallase».
+Ahora el paso 1 va con su número, **«Cámara» a un lado y, bajo la etiqueta
+«Imágenes de archivo», «Foto» y «Vídeo» alineados por abajo con él**: con los
+tres en fila parecían alternativas de la misma familia, cuando lo que son es la
+otra manera de traer imágenes. Con un solo botón por acción el id no puede
+repetirse. Elegida la fuente, los tres botones siguen ahí con **la elegida
+marcada** (`.sel`: fondo de acento y filo claro por dentro, distinto del azul
+de «acción recomendada») y debajo «Congelar» y «Cerrar». Sin fuente no se pinta
+ni perfil, ni ensayo, ni marcas, ni informe: lo único que queda es lo que
+explica por qué «Cámara» podría no funcionar —que no haya ninguna definida, o
+que la elegida esté sin calibrar—.
+
 **Un id en el HTML sale una sola vez.** Congelar y Cerrar se pintaban dos
 veces en la reducida, en Imagen y otra vez en Cámara, con los mismos `bFre` y
 `bCie`: `on()` ata solo al primero, así que el segundo par eran botones muertos
