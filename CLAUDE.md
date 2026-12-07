@@ -911,6 +911,32 @@ pantalla y en el registro.
 
 ## Pendiente
 
+- **Poder usar la aplicación en otro idioma**: inglés y español seguro, y
+  posiblemente italiano y francés. Lo pidió el usuario y conviene pensarlo
+  antes de escribir una línea, porque hoy **todo el texto está incrustado en
+  el HTML y en los `.js`**, mezclado con el cálculo, y una traducción a
+  posteriori es reescribir las cinco páginas. Cosas que decidir, no solo
+  traducir:
+  · **El idioma de la interfaz y el del registro no son el mismo.** El
+    operador puede trabajar en italiano y tener que entregar la hoja en
+    español, o al revés: el registro lo firma alguien y lo archiva una
+    empresa, así que su idioma lo decide el encargo, no el móvil.
+  · **El separador decimal.** `fmt()` escribe coma, y los campos numéricos ya
+    aceptan coma y punto. En inglés la coma decimal se lee mal, y el punto en
+    español también: va con el idioma, no es un detalle de formato.
+  · **Las unidades no cambian**: metros y grados en todos los idiomas. Nada de
+    pies.
+  · **Lo que escribe el usuario no se traduce**: nombres de cámara, de perfil,
+    de configuración de ensayo, observaciones, quién realiza y quién revisa.
+  · **Las referencias normativas tampoco.** EN 16261, EN 15947 y las
+    categorías F1–F4 y T se citan igual en cualquier idioma, y traducir un
+    título de norma inventa una cita que no existe.
+  · Lo barato y lo caro: un diccionario por idioma con los textos sacados a
+    claves es trabajo de una vez; mantener cuatro idiomas mientras los textos
+    siguen cambiando cada semana es el coste real. Mientras la interfaz siga
+    moviéndose tanto, quizá convenga esperar o empezar solo por el registro,
+    que es lo que sale de la empresa.
+
 - Contrastar los dos lectores con los aparatos delante. El de tipografías ya
   está medido contra una foto real; el de siete segmentos, solo contra escenas
   sintéticas, y es el que más se va a usar: hacen falta fotos de un cronómetro
