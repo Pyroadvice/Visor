@@ -95,3 +95,42 @@ function ensayoDesdeEstado(nombre){
     alturas: S.med.horiz ? (S.med.alturas||"") : "",
     d: null, nota:"" };
 }
+
+/* LISTADO DE CONFIGURACIONES. Lo que define cada control, en una tabla que se
+   pueda archivar o enseñar. En pantalla la lista va apretada —nombre, altura y
+   poco más— porque es para elegir; esto es para auditarlo: qué criterio se
+   aplica a cada artículo y con qué líneas se comprueba. */
+function listadoEnsayos(){
+  const L = ensayosLee();
+  if(!L.length) return "No hay ninguna configuración de ensayo guardada.";
+  const O = [];
+  O.push("# Configuraciones de ensayo","",
+    "Criterios de control guardados en este dispositivo. Cada uno define la altura declarada del artículo, la "
+    +"tolerancia que se le admite y las referencias que deben verse en pantalla durante la observación.","",
+    "| Nombre | Categoría | Altura declarada | Tolerancia | Intervalo admisible | Oblicuas | Alturas de referencia | Distancia |",
+    "|---|---|---|---|---|---|---|---|");
+  L.forEach(e=>{
+    const h = (e.hNom!==""&&e.hNom!==null&&e.hNom!==undefined&&isFinite(+e.hNom)) ? +e.hNom : null;
+    const t = isFinite(+e.tol) ? +e.tol : null;
+    const iv = (h!==null&&t!==null) ? fmt(h*(1-t/100),2)+" a "+fmt(h*(1+t/100),2)+" m" : "—";
+    const sug = distanciaSugerida(e);
+    O.push("| "+[
+      e.nombre||"—",
+      e.cat||"—",
+      h!==null ? fmtEtiq(h)+" m" : "sin criterio de altura",
+      t!==null ? "± "+fmt(t,0)+" %" : "—",
+      iv,
+      e.angulos ? e.angulos+"°" : "—",
+      e.alturas ? e.alturas+" m" : "—",
+      sug ? (fmtEtiq(sug.d)+" m"+(sug.origen==="escrita"?" (fija)":" (sugerida)")) : "—"
+    ].join(" | ")+" |");
+  });
+  O.push("",
+    "**Distancia.** «Fija» es la que se escribió en la configuración; «sugerida» la calcula la aplicación para "
+    +"que el artículo quede a un ángulo vertical de "+ANG_OPT+"°, dentro del margen de "+ANG_MAX+"° que marca la "
+    +"práctica de observación. Las dos son horizontales.","",
+    "**Sin criterio de altura.** Una configuración puede no declarar altura: sirve para familias que solo se "
+    +"controlan por líneas, como los voladores, donde lo que se verifica es la oblicua y no una cota.","",
+    "_Listado generado el "+new Date().toLocaleString("es-ES")+"._");
+  return O.join("\n");
+}

@@ -1533,6 +1533,7 @@ function uiMedida(m){
   <div class="btns">
     <button id="enNueva">Guardar la actual como…</button>
     ${eAct?'<button id="enBorra">Borrar la seleccionada</button>':""}
+    ${ENS.length?'<button id="enLis">Listado para archivar</button>':""}
   </div>
   ${sug?`<div class="res">
     <div class="kv"><span>distancia ${sug.origen==="escrita"?"del ensayo":"sugerida"}</span><b>${fmtEtiq(sug.d)} m</b></div>
@@ -2616,6 +2617,7 @@ function enlaza(){
     const L=ensayosLee(); L.push(ensayoDesdeEstado(nom)); ensayosGuarda(L);
     S.med.ensayoId=L[L.length-1].id; S.med.ensayoNom=nom; guarda(); pinta();
   });
+  on("enLis","click",()=>descargaTexto(listadoEnsayos(), "configuraciones-de-ensayo.md"));
   on("enBorra","click",()=>{
     const e=ensayoPorId(S.med.ensayoId); if(!e) return;
     if(!confirm("¿Borrar la configuración «"+e.nombre+"»?\n\nNo afecta a ninguna medida ya hecha.")) return;
