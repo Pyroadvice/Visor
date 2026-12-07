@@ -187,6 +187,39 @@ flujo: por eso el `catch` anula `S.src` solo si era en vivo, para que no quede
 una vista congelada aparentando que mide. Una foto o un vídeo cargados no se
 tocan.
 
+**WebKit (iPhone, iPad) abre la cámara de otra manera** (`ES_IOS`). El usuario
+probó en un iPhone y no abría ninguna cámara. Sin el aparato delante, lo que se
+ha hecho es cerrar los tres caminos conocidos por los que WebKit falla donde
+Android funciona:
+
+- **Parar un flujo y pedir otro seguido falla a menudo** con «Could not start
+  video source» (`AbortError` o `NotReadableError`): el hardware tarda en
+  soltarse. `asegurarPermiso()` hacía exactamente eso —abrir de tanteo para
+  que se concedan los permisos, parar, y volver a abrir la lente buena—, así
+  que **en iOS se salta**. Y tras cerrar se esperan 250 ms antes de pedir.
+- **El `deviceId` de iOS está atado al origen Y a la sesión**: el guardado en
+  otra sesión, o traído de un Android por importación, no existe aquí y
+  `exact` falla. Por eso **en iOS se pide primero por `facingMode`** y el
+  deviceId queda de segundo; en Android, al revés.
+- **`getUserMedia` tiene que salir dentro del gesto del usuario.** Un
+  `setTimeout` por medio rompe esa cadena y en iPhone la petición se rechaza
+  sin preguntar nada. No queda ninguno antes de abrir cámara: si hace falta
+  repintar, se repinta después de pedirla.
+
+Además, **la cascada da dos vueltas**: si todos los intentos fallan con
+`AbortError` o `NotReadableError`, espera 500 ms y repite una vez, que es lo
+que hace falta cuando otra aplicación acaba de soltar la cámara.
+
+**Y el mensaje de error lleva el nombre técnico entre corchetes.** Parece ruido
+y no lo es: sin tener el aparato delante, «[AbortError]» frente a
+«[NotAllowedError]» es la diferencia entre una cámara que no se suelta y un
+permiso denegado, y el operador puede leerlo y decirlo por teléfono. **Esto está
+sin comprobar en un iPhone real**: lo que hay son las tres causas conocidas
+tapadas y el fallo hecho diagnosticable.
+
+iPadOS se declara «Macintosh», así que `ES_IOS` mira también si hay táctil: un
+Mac con pantalla táctil no existe y un iPad sí.
+
 **El permiso de cámara se pide antes de usar un `deviceId` guardado**
 (`asegurarPermiso()`). Mientras no está concedido, `enumerateDevices()` devuelve
 los `deviceId` vacíos y uno guardado en otra sesión puede haber caducado;

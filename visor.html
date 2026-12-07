@@ -233,6 +233,30 @@ const camaraElegida = () => {
    guardado en otra sesión puede haber caducado; pedirlo como «exact» falla y la
    cascada cae a otra lente. Así que si no se ven identificadores, se pide
    permiso con una petición mínima, se cierra, y se vuelve a enumerar. */
+/* ¿IPHONE O IPAD? Hace falta saberlo para abrir la cámara, no por manía:
+   WebKit se comporta distinto en dos cosas concretas y las dos rompen el
+   camino que funciona en Android.
+
+   UNA. Parar un flujo y pedir otro inmediatamente falla a menudo con
+   «Could not start video source» (AbortError o NotReadableError): el hardware
+   tarda en soltarse. `asegurarPermiso()` hacía exactamente eso —abrir para que
+   se concedan los permisos, parar, y volver a abrir la lente buena—, así que
+   en iOS se salta: allí el deviceId guardado no sirve de todos modos (ver
+   abajo) y lo que se usa es `facingMode`.
+
+   DOS. El deviceId de iOS está atado al origen Y a la sesión: el guardado en
+   otra sesión, o traído de un Android por importación, no existe aquí y
+   `exact` falla. Por eso en iOS se pide primero por `facingMode` y el
+   deviceId queda de segundo, en vez de al revés.
+
+   iPadOS se declara «Macintosh», así que no basta con la plataforma: un Mac
+   con pantalla táctil no existe, y un iPad sí. */
+const ES_IOS = /iP(hone|od|ad)/.test(navigator.platform || "")
+  || (/Mac/.test(navigator.userAgent) && "ontouchend" in document);
+
+/* Una espera corta, para dar tiempo a que WebKit suelte la cámara. */
+const esperaMs = ms => new Promise(r=>setTimeout(r,ms));
+
 async function idsVisibles(){
   try{ const l = await navigator.mediaDevices.enumerateDevices();
        return l.filter(d=>d.kind==="videoinput" && d.deviceId).map(d=>d.deviceId); }
@@ -240,11 +264,15 @@ async function idsVisibles(){
 }
 async function asegurarPermiso(){
   if((await idsVisibles()).length) return true;
+  /* En iOS no se hace la apertura de tanteo: parar ese flujo y pedir otro
+     seguido es justo lo que falla, y allí no vamos a usar el deviceId. */
+  if(ES_IOS) return false;
   try{ const st = await navigator.mediaDevices.getUserMedia({video:true,audio:false});
        st.getTracks().forEach(t=>t.stop()); }
   catch(e){ return false; }
   return (await idsVisibles()).length>0;
 }
+
 
 const esExterna = c => !!(c && c.tipo==="externa");
 const nombreCamara = id => { const c=camara(id); return c? c.nombre : "—"; };
@@ -1070,15 +1098,23 @@ async function abreDirecto(devId, zoom){
        facingMode —una webcam de portátil—, van después, y si acaban abriendo
        una frontal se dice en pantalla. */
     cerrarCamara();
-    const intentos=[];
-    if(devId) intentos.push({deviceId:{exact:devId}, width:{ideal:1920}});
-    intentos.push({facingMode:{exact:"environment"}, width:{ideal:1920}});
-    intentos.push({facingMode:{ideal:"environment"}, width:{ideal:1920}});
-    intentos.push({width:{ideal:1920}});
+    if(ES_IOS) await esperaMs(250);   /* WebKit tarda en soltar la lente */
+    const porId = devId ? [{deviceId:{exact:devId}, width:{ideal:1920}}] : [];
+    const porCara = [{facingMode:{exact:"environment"}, width:{ideal:1920}},
+                     {facingMode:{ideal:"environment"}, width:{ideal:1920}}];
+    /* En iOS la cara manda sobre el identificador: ver ES_IOS. */
+    const intentos = (ES_IOS ? porCara.concat(porId) : porId.concat(porCara))
+                     .concat([{width:{ideal:1920}}]);
     let st=null, ultimo=null;
-    for(const v of intentos){
-      try{ st=await navigator.mediaDevices.getUserMedia({video:v, audio:false}); break; }
-      catch(e){ ultimo=e; }
+    /* DOS VUELTAS. Si todos los intentos fallan porque el hardware no estaba
+       libre —AbortError o NotReadableError—, se espera y se repite una vez. */
+    for(let vuelta=0; vuelta<2 && !st; vuelta++){
+      if(vuelta) await esperaMs(500);
+      for(const v of intentos){
+        try{ st=await navigator.mediaDevices.getUserMedia({video:v, audio:false}); break; }
+        catch(e){ ultimo=e; }
+      }
+      if(!st && !/AbortError|NotReadableError/.test(ultimo&&ultimo.name||"")) break;
     }
     if(!st) throw (ultimo||new Error("no se pudo abrir ninguna cámara"));
     await listaCamaras();
@@ -1103,11 +1139,16 @@ async function abreDirecto(devId, zoom){
        congelada aparentando que mide. Una foto o un vídeo cargados no se
        tocan. */
     if(S.src && S.src.kind==="live") S.src=null;
-    S.liveErr = n==="NotAllowedError" ? "permiso denegado: concédelo en el candado de la barra de direcciones"
+    /* El nombre técnico va entre corchetes al final. Parece ruido y no lo es:
+       sin tener el aparato delante, «[AbortError]» frente a «[NotAllowedError]»
+       es la diferencia entre un permiso denegado y una cámara que no se suelta,
+       y el operador puede leerlo y decirlo por teléfono. */
+    S.liveErr = (n==="NotAllowedError" ? "permiso denegado: concédelo en el candado de la barra de direcciones"
       : n==="NotFoundError" ? "este aparato no ofrece ninguna cámara al navegador"
-      : n==="NotReadableError" ? "la cámara está ocupada por otra aplicación: ciérrala y vuelve a intentarlo"
-      : n==="OverconstrainedError" ? "la lente guardada ya no existe para el navegador; vuelve a definir la cámara en la pestaña Cámaras"
-      : (e.message||String(e));
+      : (n==="NotReadableError"||n==="AbortError") ? "el navegador no pudo arrancar la cámara: ciérrala en las "
+          +"demás aplicaciones y pestañas, y si estás en iPhone sal y vuelve a entrar"
+      : n==="OverconstrainedError" ? "la lente guardada ya no existe en este aparato; vuelve a definirla"
+      : (e.message||String(e))) + (n?" ["+n+"]":"");
     pinta();
   }
 }
@@ -2752,8 +2793,11 @@ function enlaza(){
     guarda();
     /* Y se abre su objetivo: entrar a verificar sin cámara dejaba la pantalla
        pidiendo una imagen que no había forma evidente de conseguir. */
+    /* SIN TEMPORIZADOR. WebKit exige que `getUserMedia` salga dentro del gesto
+       del usuario; un `setTimeout` por medio rompe esa cadena y en iPhone la
+       petición se rechaza sin preguntar nada. */
     const cid = verifCamDe();
-    if(cid) setTimeout(()=>abreCamara(cid), 50);
+    if(cid) abreCamara(cid);
     /* A la pestaña donde está la fuente: si ya hay una foto o un vídeo
        cargados se mide sobre ellos; si no, al directo, que es de donde sale
        una verificación hecha con el móvil en la mano. */
