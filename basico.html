@@ -907,11 +907,22 @@ function pinta(){
   <div class="row"><label>${S.med.dModo==="obl"?"Inclinada lente→origen":"Distancia horizontal"}</label><input type="number" step="0.01" id="iD" value="${S.med.d}"><span class="u">m</span></div>
   ${S.med.dModo==="obl"
     ? (dEfD&&dEfD.exacta
-        ? `<div class="nota">Horizontal deducida: <b>${fmt(dEfD.d,3)} m</b>. Apunta la cinta o el telémetro
-             <b>a la marca de origen</b>, no al suelo: la fila y la columna de esa marca dan el resto, y la
-             horizontal sale exacta sin que tengas que medir desnivel ni altura de lente ni proyectar nada.
-             Desnivel lente−origen deducido: <b>${fmt(dEfD.r0*dEfD.d,2)} m</b>; si no se parece a la altura de
-             la lente sobre el origen, revisa la distancia o la inclinación.</div>`
+        /* Tres frases, no un párrafo, y el desnivel en palabras: «−1,50 m» no
+           dice por sí solo si el origen está por encima o por debajo, y el
+           operador tiene que compararlo con lo que ve. Lo de cómo se deduce
+           —la fila y la columna de la marca— justifica el método y no se lee
+           en el campo: eso va en el informe. Redacción del usuario. */
+        ? (()=>{ const dz = dEfD.r0*dEfD.d; return `
+            <div class="nota">Se tomará como distancia en horizontal <b>${fmt(dEfD.d,3)} m</b>. Es la
+              horizontal, deducida de los ${fmt(+S.med.d,2)} m en oblicuo que se ha indicado y del punto
+              de origen marcado.</div>
+            <div class="nota">Si la base de alturas está elevada sobre el terreno, mide con flexómetro,
+              cinta o el telémetro <b>desde la lente hasta la base del origen de alturas</b>, no hasta el
+              suelo que hay bajo ella.</div>
+            <div class="nota"><b>Comprobación:</b> con esos datos, el origen queda
+              <b>${fmt(Math.abs(dz),2)} m ${dz<0?"por debajo":"por encima"}</b> de la lente. Si eso no se
+              parece a la diferencia de altura entre la altura de la cámara y el origen de alturas, puede
+              que haya un error en la distancia inclinada o la inclinación de la pantalla.</div>`; })()
         : `<div class="ver v-na">Marca el origen de alturas para deducir la horizontal.</div>`)
     : ""}
   <div class="nota"><b>Horizontal:</b> Distancia desde la lente, medida en paralelo al suelo, hasta punto
