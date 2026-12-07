@@ -235,9 +235,11 @@ function registroVerifHtml(){
   quien verifica al elegir el equipo.${V.conU?" La U de la medida es la del propio equipo de alturas, obtenida de "
   +"las constantes de su calibración —focal y su incertidumbre, centro óptico, desalineaciones— junto con la "
   +"distancia de observación y las inclinaciones de la toma.":""}</p>
-  ${V.tramos&&!V.completa?`<p class="meta">Tramos sin cubrir: ${V.tramos.filter(t=>
-    !V.cubiertos.includes(t.id)).map(t=>fmt(t.pct[0],0)+"–"+fmt(t.pct[1],0)+" %").join(", ")}. Un error de
-    escala no se detecta si todos los puntos están a la misma altura.</p>`:""}
+  ${V.faltan&&V.faltan.length?`<p class="meta"><b>Tramos sin cubrir:</b> ${V.faltan.map(t=>
+    fmt(t.pct[0],0)+"–"+fmt(t.pct[1],0)+" % ("+fmt(t.min,1)+" a "+fmt(t.max,1)+" m)").join(", ")}. El criterio
+    pide cubrir ${V.nMin} de ${V.tramos.length}; se han cubierto ${V.cubiertos.length}. Un error de escala no
+    se detecta si todos los puntos están a la misma altura, así que esta verificación alcanza solo al intervalo
+    de alturas efectivamente comprobado.</p>`:""}
 
   <h4>3 · Criterio aplicado</h4>
   <table>
@@ -436,6 +438,13 @@ function uiCriterioV(){
     <input type="number" step="1" id="cvDiv" value="${regEsc(C.div)}"></div>
   <div class="row"><label>Error máximo admisible</label>
     <input value="± ${fmt(verifEma(),2)} %" readonly style="opacity:.75"></div>
+  <div class="row"><label>Tramos a cubrir</label>
+    <input type="number" step="1" min="1" max="4" id="cvTrm" value="${regEsc(C.tramosMin)}">
+    <span class="u">de 4</span></div>
+  <div class="note nota" style="margin:2px 0 0">Los cuatro tramos existen para que un error de escala no pase
+  inadvertido, y para eso lo que importa es el margen entre la altura más baja y la más alta. Exigir el de
+  100–140 % obliga a tener una referencia por encima de la distancia de observación, y no siempre la hay; con
+  tres quedan 20–100 %, una relación de 5:1. Los que falten constan igualmente en el registro.</div>
   <div class="row"><label>Cómo se aplica</label><select id="cvRegla">
     <option value="guarda"${C.regla!=="simple"?" selected":""}>el error más su U debe caber en el límite</option>
     <option value="simple"${C.regla==="simple"?" selected":""}>basta que el error quepa en el límite</option>
@@ -452,6 +461,7 @@ function ataCriterioV(){
   const on=(id,ev,fn)=>{ const x=document.querySelector("#"+id); if(x) x.addEventListener(ev,fn); };
   const campo=(id,k)=>on(id,"change",e=>{ const C=verifCfg(); C[k]=e.target.value; verifCfgGuarda(C); pinta(); });
   campo("cvTol","tolRef"); campo("cvTolN","tolRefNom"); campo("cvDiv","div"); campo("cvRegla","regla");
+  campo("cvTrm","tramosMin");
   campo("cvPer","periodicidad");
 }
 

@@ -86,8 +86,19 @@ function verifCfg(){
      verificación interna con cinta o láser, exigirla era inventarse un
      requisito. El patrón se identifica (qué equipo y cuál), que es lo que hace
      falta para saber con qué se midió. */
+  /* CUÁNTOS TRAMOS HAY QUE CUBRIR, y no siempre los cuatro. El reparto en
+     cuatro tramos existe para que un error de escala no pase inadvertido, y
+     para eso lo que importa es el margen entre la altura más baja y la más
+     alta, no que estén las cuatro casillas marcadas. Exigir el tramo de
+     100-140 % obliga a tener una referencia por encima de la distancia de
+     observación, y no siempre la hay: lo dijo el usuario —«en algunas
+     ocasiones no es posible medir en el tramo más alto»—. Con tres de cuatro
+     siguen quedando 20-100 %, una relación de 5:1 entre la más baja y la más
+     alta, de sobra para que una escala equivocada salte. Los que falten se
+     nombran igualmente en pantalla y en el registro: es una limitación de esa
+     verificación, no un detalle que se pueda callar. */
   return Object.assign({tolRef:20, tolRefNom:"", div:5, regla:"guarda", periodicidad:"",
-                        patTipo:"", patIdent:"", hMaxRef:""}, C);
+                        patTipo:"", patIdent:"", hMaxRef:"", tramosMin:3}, C);
 }
 function verifCfgGuarda(C){ try{ localStorage.setItem(VERIF_KEY, JSON.stringify(C)); }catch(e){} }
 
@@ -254,7 +265,10 @@ function verificacion(){
 
   const hayFuera = filas.some(f=>f.fuera);
   const hayDudoso = filas.some(f=>f.dudoso);
-  const completa = tramos ? cubiertos.length===tramos.length : false;
+  const nMin = Math.max(1, Math.min(VERIF_RANGOS.length,
+    isFinite(+C.tramosMin) && +C.tramosMin>0 ? Math.round(+C.tramosMin) : 3));
+  const completa = tramos ? cubiertos.length>=nMin : false;
+  const faltan = tramos ? tramos.filter(t=>!cubiertos.includes(t.id)) : [];
 
   /* El veredicto no se despacha con un «apto». Tres cosas lo pueden impedir:
      que el estado invalide la verificación, que falten tramos por cubrir, o
@@ -262,11 +276,13 @@ function verificacion(){
   let veredicto, motivo;
   if(estadoMal.length){ veredicto="NO CONCLUYENTE"; motivo="hay condiciones del equipo que invalidan esta verificación"; }
   else if(hayFuera){ veredicto="NO APTO"; motivo="al menos un punto supera el error máximo admisible"; }
-  else if(!completa){ veredicto="NO CONCLUYENTE"; motivo="no se han cubierto los cuatro tramos de altura"; }
+  else if(!completa){ veredicto="NO CONCLUYENTE";
+    motivo="solo se han cubierto "+cubiertos.length+" tramos de altura y el criterio pide "+nMin; }
   else if(hayDudoso){ veredicto="NO CONCLUYENTE"; motivo="algún punto queda dentro del límite solo si se ignora su incertidumbre"; }
-  else { veredicto="APTO"; motivo="todos los puntos dentro del error máximo admisible, con los cuatro tramos cubiertos"; }
+  else { veredicto="APTO"; motivo="todos los puntos dentro del error máximo admisible, con "
+    +cubiertos.length+" de "+VERIF_RANGOS.length+" tramos cubiertos"; }
 
-  return {filas, tramos, cubiertos, completa, estado, estadoMal, veredicto, motivo, d, ema, cfg:C,
+  return {filas, tramos, cubiertos, faltan, nMin, completa, estado, estadoMal, veredicto, motivo, d, ema, cfg:C,
           conU: guarda};   /* con aceptación simple la U no decide, y entonces no se imprime */
 }
 
@@ -357,9 +373,23 @@ function verifEntra(perfilId){
   if(hay && !yaEs && !confirm("Preparar los cuatro puntos de la verificación.\n\n"
       + "Se sustituyen las marcas que tienes puestas ahora; el origen se conserva.")) return false;
   if(perfilId) S.perfilId = perfilId;
+  /* Y SE APLICA TAMBIÉN SU OBJETIVO. Faltaba esto: se entraba a verificar con
+     el perfil puesto pero con la cámara que hubiera, así que al abrirla
+     `abreDirecto()` reponía el perfil de ESA cámara y el operador veía que
+     «abre la cámara en otro perfil». El perfil y su objetivo no se separan. */
+  const p = perfil();
+  if(p && p.camaraId) S.camaraId = p.camaraId;
   verifPrepara();
   S.verifAbre = true;
   return true;
+}
+
+/* El objetivo que hay que abrir para verificar este perfil, o null si el
+   perfil no es de cámara en vivo (uno de archivo se verifica sobre la foto o
+   el vídeo que lo generó, no abriendo nada). */
+function verifCamDe(p){
+  p = p || perfil();
+  return (p && p.camaraId && (p.uso||"foto")==="vivo") ? p.camaraId : null;
 }
 
 /* EL ORDEN DEL PANEL ES EL ORDEN DEL TRABAJO, y lo fijó el usuario: primero
@@ -385,11 +415,31 @@ function uiVerif(){
   h += tit("1 · Perfil que se verifica");
   const pV = perfil(), cV = S.camaraId ? camara(S.camaraId) : null;
   const E = (typeof emiLee==="function") ? emiLee() : {aparato:""};
+  const vivoYa = !!(S.src && S.src.kind==="live");
+  const cid = verifCamDe(pV);
   h += `<div class="row"><label>Perfil</label><select id="vfP">
     ${(S.perfiles||[]).map(q=>`<option value="${q.id}"${q.id===S.perfilId?" selected":""}>${
-      regEsc0(q.name)}</option>`).join("") || '<option value="">— ninguno —</option>'}
-  </select></div>
-  <div class="${VCL_NOTA}">Se verifica el conjunto que va a medir: este perfil${
+      regEsc0(q.name)}${q.camaraId?" · "+regEsc0(nombreCamara(q.camaraId)):" · de archivo"}</option>`
+      ).join("") || '<option value="">— ninguno —</option>'}
+  </select></div>`;
+  /* ABRIR EL OBJETIVO DEL PERFIL ES PARTE DEL PASO 1, no algo que haya que ir
+     a buscar al bloque de imagen. Elegir el perfil elige el objetivo, y el
+     botón de aquí abre ese y no otro: abrir «la cámara» sin más reponía el
+     perfil de la cámara que estuviera puesta. */
+  if(cid){
+    const mismaCam = cV && cV.id===cid;
+    h += `<div class="${VCL_BTS}">
+      <button class="${vivoYa&&mismaCam?"":"p"}" id="vfAbrir">${
+        vivoYa&&mismaCam ? "Reabrir el objetivo" : "Abrir el objetivo de este perfil"}</button></div>`;
+    if(vivoYa && !mismaCam) h += `<div class="${VCL_NO}" style="text-align:left;font-weight:500">
+      La cámara abierta no es la de este perfil. Pulsa el botón de arriba antes de marcar nada.</div>`;
+    if(S.camDistinta) h += `<div class="${VCL_NO}" style="text-align:left;font-weight:500">
+      El navegador ha abierto una lente distinta de la guardada para este objetivo. Ciérrala y vuelve a
+      abrirla; si insiste, el identificador guardado ha caducado y hay que recalibrar.</div>`;
+    if(S.liveErr) h += `<div class="${VCL_NO}" style="text-align:left;font-weight:500">${regEsc0(S.liveErr)}</div>`;
+  } else if(pV) h += `<div class="${VCL_NOTA}">Es un perfil de archivo: verifícalo sobre una foto o un vídeo
+    tomados con esa misma cámara, cargados desde el bloque de imagen.</div>`;
+  h += `<div class="${VCL_NOTA}">Se verifica el conjunto que va a medir: este perfil${
     cV?", sobre <b>"+regEsc0(cV.nombre)+"</b>":""}${E.aparato?" de <b>"+regEsc0(E.aparato)+"</b>":""}.
   El perfil lleva las constantes; si cambia el objetivo o el zoom, deja de describir lo que hay.</div>`;
 
@@ -485,7 +535,14 @@ function uiVerif(){
     real escrita.</div>` + vSalir();
   const vis = V.estado.filter(e=>e.ok!==null);
   h += `<div class="${VCL_NOTA}">${vis.length-V.estadoMal.length} de ${vis.length} comprobaciones de estado
-    correctas.</div>`;
+    correctas. Tramos cubiertos: ${V.cubiertos.length} de ${V.tramos.length}; el criterio pide
+    ${V.nMin}.</div>`;
+  /* Los tramos que faltan se dicen aunque el veredicto sea APTO: la
+     verificación alcanza solo al intervalo de alturas comprobado, y eso es una
+     limitación del ensayo, no un detalle que se pueda callar. */
+  if(V.faltan && V.faltan.length) h += `<div class="${VCL_NA}" style="text-align:left;font-weight:500">
+    Sin cubrir: ${V.faltan.map(t=>fmt(t.pct[0],0)+"–"+fmt(t.pct[1],0)+" % ("+fmt(t.min,1)+" a "
+    +fmt(t.max,1)+" m)").join(", ")}.</div>`;
   if(V.estadoMal.length) h += `<div class="${VCL_NO}" style="text-align:left;font-weight:500">
     ${V.estadoMal.map(e=>"<b>"+regEsc0(e.titulo)+".</b> "+regEsc0(e.texto)).join("<br>")}</div>`;
   const cl = V.veredicto==="APTO" ? VCL_OK : (V.veredicto==="NO APTO" ? VCL_NO : VCL_NA);
@@ -536,19 +593,22 @@ function ataVerif(){
      repetido en la página solo ata el primero. */
   on("vfDM","change",e=>{ S.med.dModo=e.target.value; guarda(); pinta(); });
   on("vfD","change",e=>{ S.med.d=+e.target.value; guarda(); pinta(); });
-  /* Elegir el perfil elige también el objetivo: es el que se calibró para él,
-     y verificando no hay dos decisiones que tomar sino una. Si el perfil no
-     está atado a ninguna cámara —uno de archivo—, la cámara no se toca. */
+  /* Elegir el perfil elige también el objetivo y lo abre: es el que se calibró
+     para él, y verificando no hay dos decisiones que tomar sino una. Abrirlo
+     aquí evita el camino que daba el fallo —elegir perfil, abrir «la cámara»
+     que hubiera, y que `abreDirecto()` repusiera el perfil de esa cámara—. */
   on("vfP","change",e=>{
     S.perfilId = e.target.value;
     const p = perfil();
-    if(p && p.camaraId && p.camaraId!==S.camaraId){
-      S.camaraId = p.camaraId;
-      if(typeof abreCamara==="function" && S.src && S.src.kind==="live"){
-        guarda(); abreCamara(S.camaraId); return;
-      }
-    }
-    guarda(); pinta(); });
+    if(p && p.camaraId) S.camaraId = p.camaraId;
+    guarda();
+    const cid = verifCamDe(p);
+    if(cid && typeof abreCamara==="function"){ pinta(); abreCamara(cid); return; }
+    pinta(); });
+  on("vfAbrir","click",()=>{
+    const cid = verifCamDe();
+    if(cid && typeof abreCamara==="function") abreCamara(cid);
+  });
   /* Marcado: la selección y el fijado son los de la página (`S.sel`,
      `fijaAqui()`, `dentro()`), no una copia. Un panel que fijara marcas por su
      cuenta sería una segunda forma de marcar que podría acabar poniéndolas en

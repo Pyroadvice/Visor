@@ -1248,7 +1248,11 @@ function ataAjustes(){
      eso se hacía en la pantalla de medir rellenando alturas reales. */
   $$(".pVer").forEach(el=>el.addEventListener("click",e=>{
     if(!verifEntra(e.target.dataset.id)) return;
-    guarda(); S.vista="medir"; pinta(); }));
+    guarda(); S.vista="medir"; pinta();
+    /* Y se abre su objetivo: entrar a verificar sin cámara dejaba la pantalla
+       pidiendo una imagen que no había forma evidente de conseguir. */
+    const cid = verifCamDe();
+    if(cid) setTimeout(()=>abreCamara(cid), 50); }));
   $$(".pbor").forEach(el=>el.addEventListener("click",e=>{
     const id=e.currentTarget.dataset.id, q=S.perfiles.find(z=>z.id===id); if(!q) return;
     if(!confirm("¿Borrar el perfil «"+q.name+"»?\n\n"

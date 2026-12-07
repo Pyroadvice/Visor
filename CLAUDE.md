@@ -417,6 +417,31 @@ desaparece, porque el objetivo lo elige el perfil en el paso 1 y dos controles
 para una decisión confunden. Hay botón de **salir de la verificación**, que no
 borra ninguna medida.
 
+**El perfil y su objetivo no se separan nunca** (`verifEntra()`,
+`verifCamDe()`). Faltaba esto y daba un fallo desconcertante: se entraba a
+verificar con el perfil puesto pero con la cámara que hubiera, y al abrirla
+`abreDirecto()` reponía el perfil de ESA cámara. El usuario lo vio así: «al
+seleccionar un perfil determinado abre la cámara en otro perfil». Ahora
+`verifEntra()` aplica también `p.camaraId`, el paso 1 lleva su propio botón de
+**abrir el objetivo de este perfil** —no «abrir la cámara», que es lo que
+reponía el perfil equivocado—, el selector de perfil abre el objetivo al
+cambiar, y si la lente abierta no es la del perfil se dice en rojo antes de que
+se marque nada. Los avisos de `S.camDistinta` y `S.liveErr` también salen aquí,
+porque durante la verificación el bloque que los enseñaba no se pinta.
+
+**Cuántos tramos hay que cubrir lo escribe quien verifica** (`tramosMin`, tres
+por omisión). El reparto en cuatro tramos existe para que un error de escala no
+pase inadvertido, y para eso lo que importa es el margen entre la altura más
+baja y la más alta, no que estén las cuatro casillas marcadas. Exigir el de
+100–140 % obliga a tener una referencia **por encima de la distancia de
+observación**, y no siempre la hay: lo dijo el usuario, «en algunas ocasiones no
+es posible medir en el tramo más alto». Con tres de cuatro quedan 20–100 %, una
+relación de 5:1 entre la más baja y la más alta, de sobra para que una escala
+equivocada salte. **Los que falten se nombran igualmente**, en pantalla y en el
+registro, aunque el veredicto sea APTO: la verificación alcanza solo al
+intervalo de alturas comprobado, y eso es una limitación del ensayo, no un
+detalle que se pueda callar.
+
 **Los cinco puntos se preparan, no se añaden a mano** (`VERIF_LABS`,
 `verifPrepara()`, `verifEntra()`). Verificar no es medir: no se marca lo que
 haya salido, se marcan cuatro referencias concretas, una por tramo, más el

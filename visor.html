@@ -2728,6 +2728,10 @@ function enlaza(){
   $$(".pVer").forEach(el=>el.addEventListener("click",e=>{
     if(!verifEntra(e.target.dataset.id)) return;
     guarda();
+    /* Y se abre su objetivo: entrar a verificar sin cámara dejaba la pantalla
+       pidiendo una imagen que no había forma evidente de conseguir. */
+    const cid = verifCamDe();
+    if(cid) setTimeout(()=>abreCamara(cid), 50);
     /* A la pestaña donde está la fuente: si ya hay una foto o un vídeo
        cargados se mide sobre ellos; si no, al directo, que es de donde sale
        una verificación hecha con el móvil en la mano. */
