@@ -24,6 +24,7 @@ Habla en **español**, tono técnico y directo.
 | `ensayos.js` | Configuraciones de ensayo guardadas y distancia sugerida |
 | `datos.js` | Exportar e importar perfiles, cámaras y configuraciones |
 | `pantalla.js` | Pantalla completa y su superposición |
+| `alta.js` | **El asistente de alta de cámara**, compartido: conduce el recorrido, no calcula nada |
 
 El cronómetro se desarrolla en su propia conversación y no comparte código
 con los visores: si trabajas en los visores, no lo toques, y al revés. Son
@@ -109,6 +110,34 @@ suelo a nivel y no hace falta.
 Todo lo que solo necesita el número usa `dHoriz()`: dibujo de referencias,
 ángulo vertical, encuadre, diagnóstico de escala, informe. **No leas `S.med.d`
 directamente**: en modo oblicuo no es la distancia del modelo.
+
+**El alta de cámara es un recorrido, no tres pestañas** (`alta.js`). Antes
+había que ir a Cámaras a detectar y añadir, a Calibrar a capturar, marcar,
+ajustar y guardar, y el resultado aparecía en Perfiles, una cuarta pantalla
+donde no habías estado; y la lista de cámaras ponía «sin calibrar» mientras la
+única acción de la fila era «borrar», o sea decía lo que faltaba sin dejar
+hacerlo. Ahora: un botón «Añadir una cámara», cinco pasos con banda de progreso
+—objetivo, apuntar, marcar, ajustar, lista— y cada fila con su acción siguiente,
+«calibrar» o «recalibrar», que entra en el asistente por el paso 2.
+
+`alta.js` **no calcula**: conduce. El marcado y el ajuste siguen siendo los de
+`calib.js` y la pantalla de calibrar de cada página, con `altaBanda()` encima en
+los pasos 3 y 4. Un asistente con su propio ajuste serían dos calibraciones que
+pueden discrepar. La página pone los ganchos, porque las dos navegan distinto
+(`S.modo` en la completa, `S.vista`/`S.sub` en la reducida): `altaIr()`,
+`altaCierraCam()` y `capturaParaCalib()`, que es **la misma función que usa el
+botón de capturar de esa página**, no una copia.
+
+La cámara se crea al terminar el paso 1, no al final: a partir de ahí la captura
+tiene a qué atarse, y un alta interrumpida deja el objetivo hecho en vez de nada.
+Cancelar la conserva, marcada «sin calibrar», que es la verdad; «Atrás» desde el
+paso 2 sí la deshace, porque aún no se ha capturado y dejarla sembraría
+duplicados cada vez que alguien corrige el nombre.
+
+Comprobado en jsdom el recorrido entero en las dos páginas, con escena
+sintética: el ajuste recupera f = 1500,0 px con rms 0,000 px, el perfil queda
+atado a la cámara, la cámara queda elegida y la fila pasa a ofrecer
+«recalibrar».
 
 **Lo que está resaltado en el selector de cámara es lo que abre el botón.** Se
 lee con `camaraElegida()`, nunca con `S.camaraId` a pelo. El `<option>` solo

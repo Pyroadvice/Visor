@@ -1,0 +1,229 @@
+/* alta.js — Asistente de alta de cámara, compartido por visor.html y basico.html
+
+   POR QUÉ EXISTE. Dejar una cámara lista exigía recorrer tres pestañas sin que
+   nada dijera en qué orden: Cámaras para detectar y añadir, Calibrar para
+   capturar, marcar, ajustar y guardar, y el resultado aparecía en Perfiles, una
+   cuarta pantalla donde no habías estado. Peor: la lista de cámaras ponía «sin
+   calibrar» y la única acción de la fila era «borrar», así que decía lo que
+   faltaba y no dejaba hacerlo. Aquí el alta es un solo recorrido que empieza en
+   «no tengo nada» y termina en «esta cámara mide».
+
+   QUÉ NO HACE. No calcula. El marcado y el ajuste siguen siendo los de
+   `calib.js` y la pantalla de calibrar de cada página: el asistente los
+   conduce, no los reimplementa. Duplicar el ajuste para el asistente sería
+   tener dos calibraciones que pueden discrepar, que es justo lo que este
+   proyecto evita teniendo un solo `modelo.js`.
+
+   CONTRATO. La página que lo usa pone: `S`, `fmt()`, `camara()`,
+   `perfilDeCamara()`, `nombreCamara()`, `abreCamara()`, `esVivo()`, `guarda()`,
+   `pinta()`, y dos ganchos de navegación propios, porque las dos páginas se
+   mueven distinto (`S.modo` en la completa, `S.vista`/`S.sub` en la reducida):
+
+     altaIr(destino)   "paso"  → repinta donde esté el asistente
+                       "calib" → lleva a la pantalla de calibrar
+                       "medir" → lleva a medir
+     altaCierraCam()   cierra la cámara si la página la tiene abierta
+
+   Los pasos 3 y 4 ocurren en la pantalla de calibrar de la página, con
+   `altaBanda()` encima diciendo dónde estás. `guardaCalib()` de cada página
+   llama a `altaTrasGuardar()` cuando el asistente está en marcha.           */
+
+const ALTA_PASOS = [
+  "Elegir el objetivo",
+  "Apuntar a la pared",
+  "Marcar las alturas",
+  "Ajustar",
+  "Lista para medir"
+];
+
+function altaEstado(){
+  if(!S.alta) S.alta = {on:false, paso:1, devId:"", nombre:"", zoom:"", camaraId:""};
+  return S.alta;
+}
+const altaEnMarcha = () => altaEstado().on;
+
+function altaEmpieza(){
+  S.alta = {on:true, paso:1, devId:"", nombre:"", zoom:"", camaraId:""};
+  altaIr("paso");
+}
+
+/* Cancelar no borra la cámara ya creada: si el asistente murió en el paso 3,
+   el objetivo con su nombre y su zoom sigue siendo trabajo hecho y se queda en
+   la lista, marcado «sin calibrar», que es la verdad. Borrarlo por haber
+   cancelado obligaría a teclearlo otra vez. */
+function altaCancela(){
+  const c = altaEstado().camaraId;
+  S.alta = {on:false, paso:1, devId:"", nombre:"", zoom:"", camaraId:""};
+  guarda();
+  if(typeof altaCierraCam==="function") altaCierraCam();
+  altaIr(c ? "camaras" : "camaras");
+}
+
+/* La banda de progreso. Sale en todos los pasos, incluidos los que ocurren en
+   la pantalla de calibrar, porque si no, en mitad del marcado no hay forma de
+   saber que estás dentro de un recorrido ni cuánto queda. */
+function altaBanda(){
+  const a = altaEstado(); if(!a.on) return "";
+  const p = a.paso;
+  return `<div class="nota" style="border-left:3px solid var(--ac);padding-left:10px">
+    <b>Alta de cámara · paso ${p} de ${ALTA_PASOS.length}: ${ALTA_PASOS[p-1]}</b>
+    ${a.camaraId?` · <b>${nombreCamara(a.camaraId)}</b>`:""}
+    <br><span style="color:var(--dim)">${ALTA_PASOS.map((t,i)=>
+      (i+1===p?"<b>"+(i+1)+"</b>":(i+1<p?"✓":(i+1)))).join(" — ")}</span>
+    <button class="mini" id="altaCan" style="float:right">Cancelar</button></div>`;
+}
+
+/* ------------------------------------------------- paso 1: el objetivo */
+function altaPaso1(){
+  const a = altaEstado();
+  let h = `<h2>¿Con qué objetivo vas a medir?</h2>`;
+  if(!S.cams || !S.cams.length){
+    h += `<div class="nota">Hace falta el permiso de cámara para que el navegador dé los nombres de las lentes.
+      Al pulsar, lo pedirá.</div>
+      <div class="bt"><button class="p" id="altaDet">Detectar objetivos</button></div>`;
+    return h;
+  }
+  h += `<div class="row"><label>Objetivo</label><select id="altaDev">
+      ${S.cams.map((d,i)=>`<option value="${d.deviceId}"${d.deviceId===a.devId?" selected":""}>${
+        d.label||("objetivo "+(i+1))}</option>`).join("")}
+    </select></div>
+    <div class="row"><label>Nombre</label><input type="text" id="altaNom" value="${a.nombre}"
+      placeholder="p. ej. S26+ principal ×1"></div>
+    <div class="row"><label>Zoom</label><input type="number" step="0.1" id="altaZoom" value="${a.zoom}"
+      placeholder="opcional"><span class="u">×</span></div>
+    <div class="nota">El zoom solo se aplica si el navegador lo permite en ese objetivo, y queda atado a esta
+      cámara: cambiarlo después invalida la calibración, porque cambia el campo de visión.</div>
+    <div class="bt"><button class="p" id="altaN1">Siguiente</button></div>`;
+  return h;
+}
+
+/* ------------------------------------------- paso 2: apuntar y capturar */
+function altaPaso2(){
+  const a = altaEstado();
+  let h = `<h2>Apunta a la pared y captura</h2>
+  <div class="nota">Hacen falta <b>marcas de altura conocida sobre una misma vertical</b>, bien repartidas: con
+    menos de cuatro el ajuste no se sostiene. Pon el móvil <b>a plomo</b> —la insignia de arriba debe marcar cerca
+    de 0,00° en las dos— y captura. Las lecturas del inclinómetro se guardan con la toma y de ahí salen δ y δρ.
+    <br><br><b>Captura lo más lejos que te permitan las marcas.</b> El <b>f</b> que sale del ajuste no es la focal
+    nominal: es la distancia imagen, y depende de dónde estuviera enfocado. Calibrar a 2,5 m para medir al
+    infinito desplaza la escala un 0,24 % con una principal de 6 mm.</div>`;
+  if(!esVivo()){
+    h += `<div class="bt"><button class="p" id="altaAbre">Abrir ${nombreCamara(a.camaraId)}</button></div>
+      <div class="bt"><button id="altaV1">Atrás</button></div>`;
+  } else {
+    h += `<div class="bt"><button class="p" id="altaCap">Capturar la pared</button></div>
+      <div class="bt"><button id="altaV1">Atrás</button></div>`;
+  }
+  return h;
+}
+
+/* --------------------------------------------------- paso 5: terminado */
+function altaPaso5(){
+  const a = altaEstado();
+  const pf = a.camaraId ? perfilDeCamara(a.camaraId) : null;
+  let h = `<h2>Lista para medir</h2>`;
+  if(!pf) return h + `<div class="nota">No encuentro la calibración de esta cámara. Algo ha fallado al guardar:
+    vuelve a Calibrar antes de medir con ella.</div>
+    <div class="bt"><button class="p" id="altaFin">Terminar</button></div>`;
+  h += `<div class="res">
+      <div class="kv"><span>cámara</span><b>${nombreCamara(a.camaraId)}</b></div>
+      <div class="kv"><span>perfil</span><b>${pf.name}</b></div>
+      <div class="kv"><span>fotograma</span><b>${pf.w?pf.w+"×"+pf.h+" px":"—"}</b></div>
+      <div class="kv"><span>error del ajuste</span><b>${pf.datos?fmt(pf.datos.rms,2)+" px":"—"}</b></div>
+    </div>
+    <div class="nota">Queda seleccionada para medir en vivo. Si algún día cambias el zoom de este objetivo, o el
+      navegador abre otra lente, la calibración deja de valer y hay que rehacerla: la propia pantalla avisa.</div>
+    <div class="bt"><button class="p" id="altaMedir">Medir con ella</button>
+      <button id="altaFin">Volver a Cámaras</button></div>`;
+  return h;
+}
+
+function altaUI(){
+  const a = altaEstado();
+  let h = altaBanda();
+  if(a.paso===1) h += altaPaso1();
+  else if(a.paso===2) h += altaPaso2();
+  else if(a.paso===5) h += altaPaso5();
+  else h += `<div class="nota">Sigue en la pantalla de calibrar.</div>
+    <div class="bt"><button class="p" id="altaCalib">Ir a calibrar</button></div>`;
+  return h;
+}
+
+/* Los pasos 3 y 4 los lleva la pantalla de calibrar, y quién decide en cuál de
+   los dos estás es si ya hay ajuste hecho. Así la banda no miente aunque el
+   operador vaya y venga. */
+function altaSincPaso(){
+  const a = altaEstado(); if(!a.on) return;
+  if(a.paso===3 || a.paso===4) a.paso = (S.calib && S.calib.out && !S.calib.out.err) ? 4 : 3;
+}
+
+/* Llamada por guardaCalib() de cada página cuando el asistente está en marcha.
+   El perfil ya está guardado y atado a la cámara; aquí solo se avanza y se deja
+   esa cámara elegida, que es lo que el operador espera después de calibrarla. */
+function altaTrasGuardar(){
+  const a = altaEstado(); if(!a.on) return false;
+  a.paso = 5;
+  if(a.camaraId) S.camaraId = a.camaraId;
+  guarda();
+  altaIr("paso");
+  return true;
+}
+
+function altaAta(){
+  const el = id => document.querySelector("#"+id);
+  const on = (id,ev,fn)=>{ const e=el(id); if(e) e.addEventListener(ev,fn); };
+  const a = altaEstado();
+
+  on("altaCan","click",()=>{ if(confirm("¿Dejar el alta a medias?\n\nLa cámara que hayas creado se queda en la "
+    +"lista, sin calibrar.")) altaCancela(); });
+
+  on("altaDet","click",async()=>{
+    try{ const st=await navigator.mediaDevices.getUserMedia({video:true}); st.getTracks().forEach(t=>t.stop()); }
+    catch(e){}
+    try{ S.cams=(await navigator.mediaDevices.enumerateDevices()).filter(d=>d.kind==="videoinput"); }
+    catch(e){ S.cams=[]; }
+    if(!S.cams.length) alert("El navegador no ha dado ningún objetivo. Sin permiso de cámara no los enumera.");
+    altaIr("paso");
+  });
+
+  on("altaN1","click",()=>{
+    const nom=(el("altaNom").value||"").trim();
+    if(!nom){ alert("Ponle un nombre: es lo que verás en el selector al medir."); return; }
+    const z=el("altaZoom").value;
+    a.devId = el("altaDev").value;
+    a.nombre = nom;
+    a.zoom = z;
+    /* La cámara se crea aquí, no al final: a partir de ahora la captura y el
+       ajuste tienen a qué atarse, y si el alta se interrumpe queda el objetivo
+       hecho en vez de nada. */
+    const c = {id:"cm"+Date.now(), nombre:nom, tipo:"disp", deviceId:a.devId, zoom:z===""?null:+z};
+    S.camaras.push(c);
+    a.camaraId = c.id;
+    S.camaraId = c.id;
+    a.paso = 2;
+    guarda();
+    altaIr("paso");
+  });
+
+  on("altaV1","click",()=>{
+    /* Atrás desde el paso 2 deshace la cámara recién creada: todavía no se ha
+       capturado nada con ella, así que no hay trabajo que perder y dejarla
+       sembraría duplicados cada vez que alguien corrige el nombre. */
+    if(a.camaraId){
+      S.camaras = S.camaras.filter(q=>q.id!==a.camaraId);
+      if(S.camaraId===a.camaraId) S.camaraId="";
+      a.camaraId="";
+    }
+    a.paso = 1; guarda(); altaIr("paso");
+  });
+
+  on("altaAbre","click",async()=>{ await abreCamara(a.camaraId); altaIr("paso"); });
+  /* `capturaParaCalib()` la pone la página: es la misma que usa su botón de
+     capturar, no una copia. Si cambia lo que se guarda con la toma —las
+     lecturas del inclinómetro, el enfoque del instante— cambia para las dos
+     vías a la vez. */
+  on("altaCap","click",()=>{ if(typeof capturaParaCalib==="function") capturaParaCalib(); });
+  on("altaCalib","click",()=>altaIr("calib"));
+  on("altaMedir","click",()=>{ S.alta.on=false; guarda(); altaIr("medir"); });
+  on("altaFin","click",()=>{ S.alta.on=false; guarda(); altaIr("camaras"); });
+}

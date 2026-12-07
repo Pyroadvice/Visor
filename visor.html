@@ -138,6 +138,7 @@ a{color:var(--acc)}
 <script src="calib.js"></script>
 <script src="datos.js"></script>
 <script src="pantalla.js"></script>
+<script src="alta.js"></script>
 <script>
 "use strict";
 const $ = s => document.querySelector(s);
@@ -878,6 +879,27 @@ async function cargaCapturas(){
   try{ S.capturas=(await idbAll()).sort((a,b)=>b.ts-a.ts); }catch(e){ S.capturas=[]; }
   pinta();
 }
+/* Ganchos que pide alta.js. La navegación de esta página va por S.modo. */
+function altaIr(destino){
+  S.modo = destino==="medir" ? "directo" : (destino==="calib" ? "calib" : "camaras");
+  if(typeof sincTabs==="function") sincTabs();
+  pinta();
+}
+function altaCierraCam(){ try{ if(S.src&&S.src.kind==="live") cerrarCamara(); }catch(e){} }
+
+/* El paso 2 del asistente captura y pasa directo a calibrar con ese fotograma.
+   Aquí la captura va a IndexedDB y luego se carga, que es como funciona esta
+   página: se reutiliza su cadena entera en vez de abrir una segunda. */
+async function capturaParaCalib(){
+  if(!S.src || S.src.kind!=="live") return;
+  await capturaCalib();
+  const ult = S.capturas && S.capturas.length ? S.capturas[0] : null;
+  if(!ult){ alert("No se pudo guardar la captura."); return; }
+  if(altaEnMarcha()) S.alta.paso=3;
+  await usaCaptura(ult.id);
+  altaIr("calib");
+}
+
 async function capturaCalib(){
   if(!S.src||S.src.kind!=="live") return;
   S.calib.uso="vivo";
@@ -1708,7 +1730,11 @@ function estadoCalib(){
           listo: geom && fij>=min};
 }
 function uiCamaras(){
-  let h=`<div class="note">Aquí defines las cámaras con las que vas a medir. Una cámara es una
+  if(altaEnMarcha()) return altaUI();
+  let h=`<div class="btns"><button class="p" id="altaNueva">Añadir una cámara</button></div>
+  <div class="note">El alta va guiada de principio a fin: elegir el objetivo, apuntar a la pared, marcar las
+  alturas y ajustar. Termina con la cámara calibrada y elegida para medir.</div>`;
+  h+=`<div class="note">Aquí defines las cámaras con las que vas a medir. Una cámara es una
   <b>configuración con nombre</b>: el objetivo más el zoom. Eso importa porque el ×2 del objetivo principal
   no es otra cámara para el navegador, sino la misma con otro zoom, y sin embargo <b>ve distinto y necesita su
   propia calibración</b>. Cada cámara que definas aquí se calibra una vez y queda lista para usar en vivo.</div>`;
@@ -1725,7 +1751,9 @@ function uiCamaras(){
           <td style="font-size:11.5px">${esExterna(c)?"de otros":"este aparato"+(c.zoom?" ×"+fmt(c.zoom,1):"")}</td>
           <td style="font-size:11.5px;color:${us.length?"var(--ok)":"var(--bad)"}">${
             us.length? us.map(u=>USOS[u]).join(", ") : "nada"}</td>
-          <td>${esExterna(c)?"":`<button class="mini cmUsa" data-id="${c.id}">abrir</button>`}
+          <td>${esExterna(c)?"":`<button class="mini cmCal" data-id="${c.id}">${
+              us.length?"recalibrar":"calibrar"}</button>
+            <button class="mini cmUsa" data-id="${c.id}">abrir</button>`}
               <button class="mini cmDel" data-id="${c.id}">×</button></td></tr>`;}).join("")}
     </table>
     <div class="note">Escribe el nombre que quieras en cada fila: «Principal ×1», «Principal ×2», «Gran angular»…
@@ -1787,6 +1815,7 @@ function uiCamaras(){
 }
 
 function uiCalib(){
+  altaSincPaso();
   const o = S.calib.out, esPhi = S.calib.tipo==="phi";
   let h = `<div class="seg">
     <button class="${esPhi?"":"on"}" id="kFull">Calibrar el objetivo</button>
@@ -1797,6 +1826,7 @@ function uiCalib(){
   <div class="note">${esPhi
     ? "Corrige el pequeño desfase entre el sensor de inclinación del móvil y hacia dónde mira realmente la lente. <b>Solo sirve si el objetivo ya está calibrado</b>, y no crea perfiles nuevos. Para fiarte del resultado, repítelo en dos o tres fotos tomadas con inclinaciones distintas y comprueba que sale casi lo mismo."
     : "<b>Esta es la calibración normal.</b> Mide cómo ve esta cámara, que es lo que hace falta para que las alturas salgan bien. Se hace una vez por cada objetivo y cada modo de captura.<br><br>Conviene repetirla sobre una segunda toma y comprobar que sale lo mismo: con todas las marcas en una sola vertical, un resultado puede parecer bueno sin serlo."}</div>
+  ${altaBanda()}
   <div class="note"><b>¿Qué vas a calibrar?</b> Cada uso necesita su propio perfil, porque el mismo aparato da
   otra focal en vivo, en foto y en vídeo.</div>
   <div class="btns">
@@ -2505,6 +2535,16 @@ function enlaza(){
     alert("Cámara «"+nom+"» guardada. Ahora captúrala y calíbrala en Calibración.");});
   document.querySelectorAll(".cmNom").forEach(x=>x.addEventListener("change",e=>{
     const c=camara(e.target.dataset.id); if(c){ c.nombre=e.target.value; guardaCam(); pinta(); }}));
+  altaAta();
+  on("altaNueva","click",altaEmpieza);
+  /* Calibrar desde la propia fila: antes decía para qué estaba calibrada y no
+     dejaba calibrarla. */
+  document.querySelectorAll(".cmCal").forEach(b=>b.addEventListener("click",e=>{
+    const c=camara(e.currentTarget.dataset.id); if(!c) return;
+    S.camaraId=c.id; S.calib.camaraId=c.id; S.calib.uso="vivo"; S.calib.out=null;
+    S.alta={on:true, paso:2, devId:c.deviceId||"", nombre:c.nombre, zoom:c.zoom??"", camaraId:c.id};
+    guarda(); pinta();
+  }));
   document.querySelectorAll(".cmUsa").forEach(b=>b.addEventListener("click",e=>{
     cerrarCamara(); abreCamara(e.currentTarget.dataset.id);}));
   document.querySelectorAll(".cmDel").forEach(b=>b.addEventListener("click",e=>{
@@ -2707,7 +2747,9 @@ function enlaza(){
     let id;
     if(sustituir){ id=previo.id; Object.assign(previo, datos, {id, name}); }
     else { id="p"+Date.now(); S.perfiles.push(Object.assign({id,name}, datos)); }
-    S.perfilId=id; guarda(); pinta();
+    S.perfilId=id; guarda();
+    if(altaTrasGuardar()) return;
+    pinta();
     alert(sustituir
       ? "Calibración de «"+nombreCamara(S.calib.camaraId)+"» sustituida."
       : (S.calib.camaraId

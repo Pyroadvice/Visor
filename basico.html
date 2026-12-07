@@ -91,6 +91,7 @@ textarea{width:100%;min-height:80px;background:#0d1117;color:var(--txt);border:1
 <script src="calib.js"></script>
 <script src="datos.js"></script>
 <script src="pantalla.js"></script>
+<script src="alta.js"></script>
 <script>
 "use strict";
 /* ====================================================================
@@ -977,8 +978,17 @@ function uiAjustes(){
   return h;
 }
 
+/* Ganchos que pide alta.js: la navegación es propia de cada página. */
+function altaIr(destino){
+  if(destino==="medir") S.vista="medir";
+  else { S.vista="ajustes"; S.sub = destino==="calib" ? "calib" : "camaras"; }
+  pinta();
+}
+function altaCierraCam(){ try{ if(esVivo()) cierraCamara(); }catch(e){} }
+
 /* ------------------------------------------------------------ cámaras */
 function uiCamaras(){
+  if(altaEnMarcha()) return altaUI();
   let h = `<h2>Cámaras definidas</h2>`;
   const sueltos=S.perfiles.filter(q=>!q.camaraId).length;
   if(!S.camaras.length) h += `<div class="nota">Ninguna. Una «cámara» es un objetivo de <b>este</b> móvil con un
@@ -989,24 +999,15 @@ function uiCamaras(){
       <td>${c.zoom===null||c.zoom===undefined?"—":"×"+fmt(c.zoom,1)}</td>
       <td style="color:${perfilDeCamara(c.id)?"var(--ok)":"var(--warn)"}">${
         perfilDeCamara(c.id)?"calibrada":"sin calibrar"}</td>
-      <td><button class="mini bor" data-id="${c.id}">borrar</button></td>
+      <td><button class="mini cal" data-id="${c.id}">${perfilDeCamara(c.id)?"recalibrar":"calibrar"}</button>
+        <button class="mini bor" data-id="${c.id}">borrar</button></td>
     </tr>`).join("")}</table>`;
-  h += `<div class="nota">Aquí solo salen los objetivos de este móvil. Lo que calibres a partir de una foto o un
-  vídeo no es una cámara sino un <b>perfil</b>, y vive en la pestaña Perfiles${
-    sueltos?" — ahora mismo tienes "+sueltos+" sin cámara asociada":""}.</div>
-  <h2>Añadir</h2>
-  <div class="bt"><button id="det">Detectar objetivos</button></div>`;
-  h += `
-  ${S.cams.length?`<div class="row"><label>Objetivo</label><select id="nDev">
-      ${S.cams.map((d,i)=>`<option value="${d.deviceId}">${d.label||("objetivo "+(i+1))}</option>`).join("")}
-    </select></div>
-    <div class="row"><label>Nombre</label><input type="text" id="nNom" placeholder="p. ej. S26+ principal ×1"></div>
-    <div class="row"><label>Zoom</label><input type="number" step="0.1" id="nZoom" placeholder="opcional"></div>
-    <div class="bt"><button class="p" id="nAdd">Añadir cámara</button></div>
-    <div class="nota">El zoom solo se aplica si el navegador lo permite en ese objetivo. Si lo usas, calíbrala con
-    ese mismo zoom: el campo de visión cambia y la calibración deja de valer.</div>`
-   :`<div class="nota">Pulsa «Detectar objetivos». El navegador pedirá permiso de cámara, que hace falta para que
-     dé los nombres de las lentes.</div>`}`;
+  h += `<div class="bt"><button class="p" id="altaNueva">Añadir una cámara</button></div>
+  <div class="nota">El alta va guiada de principio a fin: elegir el objetivo, apuntar a la pared, marcar las
+  alturas y ajustar. Termina con la cámara calibrada y elegida para medir.
+  <br><br>Aquí solo salen los objetivos de este móvil. Lo que calibres a partir de una foto o un vídeo no es una
+  cámara sino un <b>perfil</b>, y vive en la pestaña Perfiles${
+    sueltos?" — ahora mismo tienes "+sueltos+" sin cámara asociada":""}.</div>`;
   return h;
 }
 
@@ -1041,7 +1042,8 @@ function uiPerfiles(){
 /* ---------------------------------------------------------- calibración */
 function uiCalibB(){
   const C=S.calib, o=C.out;
-  let h = `<h2>Calibrar un objetivo</h2>`;
+  altaSincPaso();
+  let h = altaBanda() + `<h2>Calibrar un objetivo</h2>`;
   if(!S.src || esVivo()){
     h += `<div class="nota">Hacen falta marcas de altura conocida sobre una misma vertical, bien repartidas: con
       menos de cuatro el ajuste no se sostiene.
@@ -1178,19 +1180,19 @@ function ataAjustes(){
   const on=(id,ev,fn)=>{ const el=$("#"+id); if(el) el.addEventListener(ev,fn); };
   $$(".sub").forEach(el=>el.addEventListener("click",e=>{ S.sub=e.target.dataset.k; pinta(); }));
 
-  /* cámaras */
-  on("det","click",async()=>{
-    try{ const st=await navigator.mediaDevices.getUserMedia({video:true}); st.getTracks().forEach(t=>t.stop()); }catch(e){}
-    try{ S.cams=(await navigator.mediaDevices.enumerateDevices()).filter(d=>d.kind==="videoinput"); }catch(e){ S.cams=[]; }
-    pinta();
-  });
-  on("nAdd","click",()=>{
-    const nom=($("#nNom").value||"").trim(); if(!nom){ alert("Ponle un nombre."); return; }
-    const z=$("#nZoom").value;
-    S.camaras.push({id:"cm"+Date.now(), nombre:nom, tipo:"disp",
-      deviceId:$("#nDev").value, zoom:z===""?null:+z});
+  altaAta();
+  on("altaNueva","click",altaEmpieza);
+
+  /* Calibrar desde la propia fila. Antes la lista decía «sin calibrar» y la
+     única acción era «borrar»: informaba de lo que faltaba sin dejar hacerlo. */
+  $$(".cal").forEach(el=>el.addEventListener("click",async e=>{
+    const c=camara(e.currentTarget.dataset.id); if(!c) return;
+    S.camaraId=c.id; S.calib.camaraId=c.id; S.calib.out=null;
+    if(!S.calib.puntos.length) S.calib.puntos=[{h:null,y:null,x:null},{h:null,y:null,x:null},
+      {h:null,y:null,x:null},{h:null,y:null,x:null}];
+    S.alta={on:true, paso:2, devId:c.deviceId||"", nombre:c.nombre, zoom:c.zoom??"", camaraId:c.id};
     guarda(); pinta();
-  });
+  }));
   $$(".bor").forEach(el=>el.addEventListener("click",e=>{
     const c=camara(e.target.dataset.id); if(!c) return;
     const pf=perfilDeCamara(c.id);
@@ -1218,20 +1220,7 @@ function ataAjustes(){
   on("cAbr","click",()=>{ S.vista="medir"; pinta(); setTimeout(()=>abreCamara(camaraElegida()),50); });
   on("cImg","click",()=>{ S.pendCal=true; $("#fImg").click(); });
   on("cVid","click",()=>{ S.pendCal=true; $("#fVid").click(); });
-  on("cCap","click",()=>{
-    enfoqueAhora();
-    const v=S.src.el, c=document.createElement("canvas");
-    c.width=S.src.w; c.height=S.src.h; c.getContext("2d").drawImage(v,0,0);
-    const t=tiltLeido(), r=rollLeido();
-    S.calib.sensor = t===null?"":+t.toFixed(2);
-    S.calib.sensorRoll = r===null?"":+r.toFixed(2);
-    S.calib.camaraId = S.camaraId||"";
-    if(!S.calib.puntos.length) S.calib.puntos=[{h:null,y:null,x:null},{h:null,y:null,x:null},
-      {h:null,y:null,x:null},{h:null,y:null,x:null}];
-    cierraCamara();
-    S.src={kind:"img", el:c, w:c.width, h:c.height};
-    S.calib.out=null; encaja(); pinta();
-  });
+  on("cCap","click",capturaParaCalib);
   on("cOtra","click",()=>{ S.src=null; S.calib.out=null; pinta(); });
   const numC=(id,k)=>on(id,"change",e=>{ S.calib[k]=numDe(e.target.value); pinta(); });
   numC("cD","d"); numC("cH","hCam"); numC("cS","sensor"); numC("cSR","sensorRoll");
@@ -1317,6 +1306,28 @@ function ataAjustes(){
    un objetivo que ya tenía calibración la SUSTITUYE, preguntando antes, en
    vez de dejar dos perfiles de la misma cámara de los que el modelo tomaría
    el primero que encontrase, que es el viejo. */
+/* La captura de calibración, en una función: la usan el botón de la pantalla
+   de calibrar y el paso 2 del asistente de alta. Con dos copias, cualquier
+   arreglo aquí —como el de releer el enfoque en el instante de la toma— se
+   aplicaría solo a una de las dos vías. */
+function capturaParaCalib(){
+  if(!S.src || !esVivo()) return;
+  enfoqueAhora();
+  const v=S.src.el, c=document.createElement("canvas");
+  c.width=S.src.w; c.height=S.src.h; c.getContext("2d").drawImage(v,0,0);
+  const t=tiltLeido(), r=rollLeido();
+  S.calib.sensor = t===null?"":+t.toFixed(2);
+  S.calib.sensorRoll = r===null?"":+r.toFixed(2);
+  S.calib.camaraId = S.camaraId||"";
+  if(!S.calib.puntos.length) S.calib.puntos=[{h:null,y:null,x:null},{h:null,y:null,x:null},
+    {h:null,y:null,x:null},{h:null,y:null,x:null}];
+  cierraCamara();
+  S.src={kind:"img", el:c, w:c.width, h:c.height};
+  S.calib.out=null;
+  if(altaEnMarcha()){ S.alta.paso=3; S.vista="ajustes"; S.sub="calib"; }
+  encaja(); pinta();
+}
+
 function guardaCalib(){
   const o=S.calib.out; if(!o||o.err) return;
   const aj = esArchivo(), uso = aj ? (S.calib.uso||"foto") : "vivo";
@@ -1346,10 +1357,14 @@ function guardaCalib(){
   if(sustituir){ id=previo.id; Object.assign(previo, d, {id, name}); }
   else { id="p"+Date.now(); S.perfiles.push(Object.assign({id,name}, d)); }
   S.perfilId=id; guarda();
+  cierraVideo(); S.src=null; S.calib.out=null;
+  /* Dentro del asistente no se avisa con un alert: el paso 5 ya dice lo que ha
+     quedado guardado, y una ventana de por medio solo añade un toque más. */
+  if(altaTrasGuardar()) return;
   alert(sustituir ? "Calibración sustituida."
     : (aj ? "Perfil guardado para "+USOS[uso]+". Al cargar una foto o un vídeo de esa cámara, elígelo en la lista."
           : "Calibración guardada."));
-  cierraVideo(); S.src=null; S.calib.out=null; pinta();
+  pinta();
 }
 
 /* Importación: nunca borra. Ante coincidencia se pregunta, y por omisión se
