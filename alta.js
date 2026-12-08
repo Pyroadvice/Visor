@@ -38,7 +38,7 @@ const CL_MAL  = "ver v-no verdict v-no";
 
 const ALTA_PASOS = [
   "Elegir el objetivo",
-  "Apuntar a la pared",
+  "Apuntar a la superficie de referencia",
   "Marcar las alturas",
   "Calibrar",
   "Lista para medir"
@@ -185,7 +185,7 @@ function altaPaso1(){
 /* ------------------------------------------- paso 2: apuntar y capturar */
 function altaPaso2(){
   const a = altaEstado();
-  let h = `<h2>Apunta a la pared y captura</h2>
+  let h = `<h2>Apunta a la superficie de referencia y captura</h2>
   <div class="${CL_NOTA}">Hacen falta <b>marcas de altura conocida sobre una misma vertical</b>, bien repartidas: con
     menos de cuatro el ajuste no se sostiene. Pon el móvil <b>a plomo</b> —la insignia de arriba debe marcar cerca
     de 0,00° en las dos— y captura. Las lecturas del inclinómetro se guardan con la toma y de ahí salen δ y δρ.
