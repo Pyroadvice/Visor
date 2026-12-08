@@ -195,6 +195,16 @@ la cámara; si no lo declara, se dice que esa lente va tal cual y la cámara se
 guarda con `zoom:null`. Textos del usuario: «Selección de Cámara» como título y
 como etiqueta, y «Detectar Cámaras del Dispositivo».
 
+**La pantalla de calibrar no deja cambiar de cámara** (reducida). A ella se
+llega desde el alta o desde la fila de la cámara, así que la cámara ya está
+decidida y la toma va atada a ella: sale como dato fijo, y el selector solo
+aparece si no hay ninguna asociada. Lo señaló el usuario: «no tiene mucho
+sentido si ya estás en el proceso de calibración de una cámara en particular».
+Textos suyos en esa pantalla: «Cámara → superficie de referencia», «Altura del
+objetivo de la cámara», «Inclinación frontal», «Inclinación lateral», «Marcas
+de referencia» y el botón **«Calibrar»** (antes «Ajustar»; el paso 4 de la
+banda sigue llamándose «Ajustar» en `ALTA_PASOS`).
+
 La cámara se crea al terminar el paso 1, no al final: a partir de ahí la captura
 tiene a qué atarse, y un alta interrumpida deja el objetivo hecho en vez de nada.
 Cancelar la conserva, marcada «sin calibrar», que es la verdad; «Atrás» desde el
