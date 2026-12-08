@@ -127,8 +127,8 @@ function altaPaso2(){
   } else {
     h += `<div class="${CL_NOTA}">En directo: <b>${S.src.w}×${S.src.h} px</b>${
       S.zoomActual?` · zoom ×${fmt(S.zoomActual,1)}`:""}. Si la imagen se ve negra, cierra y vuelve a abrir.</div>
-      <div class="bt"><button class="p" id="altaCap">Capturar la pared</button></div>
-      <div class="bt"><button id="altaAbre">Reabrir</button><button id="altaV1">Atrás</button></div>`;
+      <div class="bt"><button class="p" id="altaCap">Capturar Imagen con Marcas de Calibración</button></div>
+      <div class="bt"><button id="altaAbre">Recargar Cámara</button><button id="altaV1">Atrás</button></div>`;
   }
   return h;
 }
