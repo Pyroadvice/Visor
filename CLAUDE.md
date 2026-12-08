@@ -174,6 +174,16 @@ lente, al pulsar Siguiente, al cancelar, al pintar cualquier paso que no sea el
 1 y al principio de `abreCamara()` de las dos páginas. Con dos flujos vivos
 Android da `NotReadableError` y la cascada acaba en la frontal.
 
+**En la reducida la vista previa es el visor de arriba**, no un vídeo aparte:
+lo pidió el usuario. La página pone el gancho `altaVistaPrevia(devId)`, que
+abre exactamente esa lente —sin la cascada de `abreCamara()`, que podría caer
+en otra y enseñar una imagen que no es la del nombre elegido— como fuente en
+vivo de la página, sin perfil. Ese flujo **se queda abierto para el paso 2**:
+elegir y apuntar son la misma lente, y cerrarla y reabrirla entre medias era un
+punto más donde fallar. Lo cierran la página al cancelar (`altaCierraCam()`) o
+al abrir otra lente. La completa no pone el gancho y sigue con el `<video>` del
+paso; `altaPrevCierra()` solo cierra ese.
+
 **Y el zoom se elige viéndolo.** Era una casilla donde teclear un número sin
 saber si la lente lo admitía; el usuario dudaba de que tuviera sentido, y en esa
 forma no lo tenía. Ahora, si la pista declara `zoom` en `getCapabilities()`,

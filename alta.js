@@ -94,21 +94,43 @@ function altaBanda(){
    principio de abreCamara() de cada página. Con dos flujos vivos Android
    devuelve NotReadableError y la cascada acaba en la frontal.
 
+   DÓNDE SE VE. Si la página pone el gancho `altaVistaPrevia(devId)`, la lente
+   se abre en el visor principal de arriba, el mismo de medir, y no en un vídeo
+   aparte: lo pidió el usuario para la reducida. Además ese flujo es el que
+   sigue abierto en el paso 2, así que no hay que cerrar y volver a abrir la
+   lente entre «elegir» y «apuntar». Sin gancho —la completa— se usa el
+   <video> propio del paso.
+
    El ZOOM se decide aquí, viéndolo. Antes era una casilla donde escribir un
    número sin saber si el objetivo lo admitía ni qué daba; ahora, si la pista
    declara `zoom` en sus capacidades, sale un deslizador con su rango que se
    aplica en directo, y si no lo declara se dice que esa lente va tal cual. */
 let _altaPrev = null, _altaPrevCap = null, _altaPrevErr = "";
 function altaPrevCierra(){
-  if(_altaPrev){ try{ _altaPrev.getTracks().forEach(t=>t.stop()); }catch(e){} }
-  _altaPrev = null; _altaPrevCap = null;
+  /* Solo cierra el vídeo propio del paso. En la reducida la vista previa es el
+     flujo de la página, que se queda abierto para el paso 2 (y que cierra la
+     propia página al cancelar o al abrir otra lente). */
+  if(_altaPrev){ try{ _altaPrev.getTracks().forEach(t=>t.stop()); }catch(e){}
+    _altaPrev = null; _altaPrevCap = null; }
+}
+const altaPrevEnPagina = () => typeof altaVistaPrevia === "function";
+function altaPrevPista(){
+  if(altaPrevEnPagina()){
+    const v = document.querySelector("#vid"), s = v && v.srcObject;
+    return (s && s.getVideoTracks && esVivo()) ? s.getVideoTracks()[0] : null;
+  }
+  return _altaPrev ? _altaPrev.getVideoTracks()[0] : null;
 }
 async function altaPrevAbre(devId){
-  altaPrevCierra(); _altaPrevErr = "";
+  altaPrevCierra(); _altaPrevErr = ""; _altaPrevCap = null;
   if(!devId) return;
   try{
-    _altaPrev = await navigator.mediaDevices.getUserMedia({video:{deviceId:{exact:devId}}});
-    const t = _altaPrev.getVideoTracks()[0];
+    let t;
+    if(altaPrevEnPagina()) t = await altaVistaPrevia(devId);
+    else {
+      _altaPrev = await navigator.mediaDevices.getUserMedia({video:{deviceId:{exact:devId}}});
+      t = _altaPrev.getVideoTracks()[0];
+    }
     const cap = t && t.getCapabilities ? t.getCapabilities() : {};
     _altaPrevCap = (cap && cap.zoom && cap.zoom.max > cap.zoom.min) ? cap.zoom : null;
     const a = altaEstado();
@@ -117,8 +139,9 @@ async function altaPrevAbre(devId){
       a.zoom = String(Math.min(_altaPrevCap.max, Math.max(_altaPrevCap.min, z)));
       try{ await t.applyConstraints({advanced:[{zoom:+a.zoom}]}); }catch(e){}
     } else a.zoom = "";
+    if(typeof S==="object" && altaPrevEnPagina()) S.zoomActual = a.zoom!=="" ? +a.zoom : null;
   }catch(e){
-    _altaPrev = null; _altaPrevCap = null;
+    altaPrevCierra();
     _altaPrevErr = (e&&e.message||"no se ha podido abrir")+(e&&e.name?" ["+e.name+"]":"");
   }
 }
@@ -139,7 +162,8 @@ function altaPaso1(){
     </select></div>`;
   if(a.devId){
     if(_altaPrevErr) h += `<div class="${CL_MAL}">No se ha podido abrir esta cámara: ${_altaPrevErr}</div>`;
-    h += `<video id="altaVid" autoplay playsinline muted
+    else if(altaPrevEnPagina()) h += `<div class="${CL_NOTA}">Lo que ves arriba es lo que toma esta cámara.</div>`;
+    else h += `<video id="altaVid" autoplay playsinline muted
       style="display:block;width:100%;max-height:38vh;object-fit:contain;background:#000;border-radius:8px;margin:6px 0"></video>`;
     if(_altaPrevCap){
       const st = _altaPrevCap.step || 0.1;
@@ -148,7 +172,7 @@ function altaPaso1(){
         <span class="u" id="altaZoomV">×${fmt(+a.zoom,1)}</span></div>
       <div class="${CL_NOTA}">Este zoom queda atado a la cámara: cambiarlo después invalida la calibración,
         porque cambia el campo de visión.</div>`;
-    } else if(_altaPrev){
+    } else if(altaPrevPista()){
       h += `<div class="${CL_NOTA}">Esta cámara no deja cambiar el zoom desde el navegador: se usa tal cual.</div>`;
     }
   }
@@ -274,7 +298,8 @@ function altaAta(){
   on("altaZoom","input",e=>{
     a.zoom = e.target.value;
     const v = el("altaZoomV"); if(v) v.textContent = "×"+fmt(+a.zoom,1);
-    const t = _altaPrev && _altaPrev.getVideoTracks()[0];
+    if(typeof S==="object" && altaPrevEnPagina()) S.zoomActual = +a.zoom;
+    const t = altaPrevPista();
     if(t) t.applyConstraints({advanced:[{zoom:+a.zoom}]}).catch(()=>{});
   });
 

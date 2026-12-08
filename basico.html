@@ -1258,6 +1258,29 @@ function altaIr(destino){
   pinta();
 }
 function altaCierraCam(){ try{ if(esVivo()) cierraCamara(); }catch(e){} }
+/* Gancho de alta.js: la vista previa del paso 1 se ve en el visor de arriba, no
+   en un vídeo aparte (lo pidió el usuario). Abre EXACTAMENTE esa lente, sin la
+   cascada de abreCamara(): aquí se está eligiendo cuál es cuál, y caer en otra
+   sería enseñar una imagen que no es la del nombre elegido. No hay perfil: es
+   una cámara que aún no está calibrada, así que no se mide nada con ella. */
+async function altaVistaPrevia(devId){
+  cierraCamara();
+  if(ES_IOS) await esperaMs(250);
+  const st = await navigator.mediaDevices.getUserMedia({video:{deviceId:{exact:devId}, width:{ideal:1920}}, audio:false});
+  const tr = st.getVideoTracks()[0];
+  S.zoomActual = null; S.enfoque = leeEnfoque(tr);
+  const v = $("#vid"); v.srcObject = st; await v.play();
+  S.src = {kind:"live", el:v, w:v.videoWidth, h:v.videoHeight};
+  S.srcCamId = devId; S.camDistinta = false; S.liveErr = "";
+  S.camFrontal = (tr && tr.getSettings && tr.getSettings().facingMode === "user");
+  S.perfilId = "";
+  limpiaMarcas(); encaja();
+  if(!SENS.on) activaSensores();
+  despiertaPide();
+  const bucle=()=>{ if(esVivo()){ dibuja(); raf=requestAnimationFrame(bucle); } };
+  cancelAnimationFrame(raf); bucle();
+  return tr;
+}
 
 /* ------------------------------------------------------------ equipos
 
