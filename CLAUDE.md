@@ -591,6 +591,17 @@ solo el que esté puesto. Esa nota cierra con **«si hay desnivel o pendiente, u
 el modo Inclinada»**, que es lo único que dice *cuándo* cambiar de modo; estuvo
 fuera una versión y el usuario la pidió de vuelta.
 
+**Más textos del usuario en la pantalla de medir**: el selector de ensayo abre
+con «— ninguno seleccionado —» y lleva debajo **«Crear Perfil de Ensayo»**, que
+abre Ajustes · Ensayos con el editor de uno nuevo ya abierto; el apartado de
+marcas se titula «Marcas en Pantalla», con una nota fija que explica cómo poner
+la cruz y qué es el Origen de Alturas (antes solo salía mientras no hubiera
+origen); los botones dicen «Origen de Alturas» y **«Capturar Origen Alturas»**
+—los de los puntos siguen «Fijar el punto N»—. **«Capturar Instantánea» va en
+naranja**, como el de la barra de pantalla completa: es la misma acción y el
+naranja ya significa «capturar». La regla `button.n` está en la hoja de la
+página; la de `pantalla.js` solo cubre `.fsbar`.
+
 **Ese modo se llama «Inclinada» en todas partes**: las dos páginas, la pantalla
 de verificar, los dos informes y el registro. `S.med.dModo` sigue valiendo
 `"obl"` por dentro, que es nombre de variable y no se lee en ningún sitio.

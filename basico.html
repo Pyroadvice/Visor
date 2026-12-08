@@ -84,6 +84,7 @@ button:disabled{opacity:.45}
 /* La opción activa se marca con FILO VERDE Y FONDO OSCURO, no con fondo verde:
    el verde lleno es el de «Fijar el origen», que dice «pulsa aquí ahora». Dos
    verdes llenos con significados distintos en la misma pantalla confunden. */
+button.n{background:#db6d28;border-color:#db6d28;color:#fff}
 button.sel{background:rgba(63,185,80,.16);border-color:var(--ok);color:var(--ok);font-weight:600}
 table{width:100%;border-collapse:collapse;margin:8px 0;font-size:13.5px}
 th,td{text-align:left;padding:7px 5px;border-bottom:1px solid var(--line);vertical-align:middle}
@@ -911,7 +912,7 @@ function pinta(){
     /* Congelar y Cerrar, debajo del perfil: primero se dice con qué se mide y
        después se gobierna la imagen. */
     if(esVivo() && !S.verifAbre) h += `<div class="bt">
-      <button id="bFre">Capturar Instantánea</button><button id="bCie">Cerrar</button></div>`;
+      <button class="n" id="bFre">Capturar Instantánea</button><button id="bCie">Cerrar</button></div>`;
     if(!pA) h += `<div class="ver v-no">Esta cámara no está calibrada: las alturas serían falsas.</div>
       <div class="nota">Calíbrala en Ajustes · Cámaras.</div>`;
     /* Congelar y Cerrar ya están arriba, en Imagen. Repetirlos aquí con el
@@ -949,10 +950,11 @@ function pinta(){
   const angV=anguloVertical(Hn,dAct), dEnc=distanciaEncuadre(Hn, p?p.fRel:null);
   h += `<h2>Configuración y Perfil de Ensayo</h2>
   <div class="row"><label>Perfil Ensayo</label><select id="ens">
-    <option value="">— ninguna —</option>
+    <option value="">— ninguno seleccionado —</option>
     ${ENS.map(e=>`<option value="${e.id}"${e.id===S.med.ensayoId?" selected":""}>${e.nombre}${
       e.hNom?" · "+fmtEtiq(+e.hNom)+" m ±"+fmt(+e.tol,0)+" %":""}</option>`).join("")}
   </select></div>
+  <div class="bt"><button class="mini" id="ensCrea">Crear Perfil de Ensayo</button></div>
   <div class="row"><label>Distancia Observación</label><select id="iDM">
     <option value="horiz"${(S.med.dModo||"horiz")==="horiz"?" selected":""}>Horizontal sobre Origen</option>
     <option value="obl"${S.med.dModo==="obl"?" selected":""}>Inclinada Lente-Origen</option>
@@ -991,18 +993,21 @@ function pinta(){
   /* --- marcas --- */
   if(S.src){
     const R=medidas();
-    h += `<h2>Marcas</h2>
+    h += `<h2>Marcas en Pantalla</h2>
+    <div class="nota">Mueve la pantalla hasta poner la cruz sobre el punto de origen de alturas o la marca a
+      seleccionar (se puede utilizar pantalla completa y hacer zoom en la imagen). El Origen de Alturas es el
+      punto desde donde se miden las alturas y desde donde nacen las líneas de referencia de desviación de
+      trayectoria.</div>
     <div class="bt">
-      <button class="${S.sel===-1?"p":""}" id="selO">Origen</button>
+      <button class="${S.sel===-1?"p":""}" id="selO">Origen de Alturas</button>
       ${S.marks.puntos.map((q,i)=>`<button class="mini ${S.sel===i?"p":""} selP" data-i="${i}">${i+1}</button>`).join("")}
       <button class="mini" id="masP">+</button>
     </div>
-    <div class="bt"><button class="g" id="fijar" ${dentro()?"":"disabled"}>Fijar ${
-      S.sel===-1?"el origen":"el punto "+(S.sel+1)}</button>
+    <div class="bt"><button class="g" id="fijar" ${dentro()?"":"disabled"}>${
+      S.sel===-1?"Capturar Origen Alturas":"Fijar el punto "+(S.sel+1)}</button>
       <button id="quitar" ${puesta(S.sel)?"":"disabled"}>Quitar</button>
       ${(S.marks.origen||S.marks.puntos.some(q=>q.y!==null))?'<button class="mini" id="limpiar">Quitar todas</button>':""}
 </div>
-    ${S.marks.origen?"":'<div class="nota">Pon la cruz sobre el punto de disparo y fija el origen. El Origen es el punto desde donde se miden las alturas y desde donde nacen las líneas de referencia de desviación de trayectoria.</div>'}
     <table><tr><th>Marca</th><th style="text-align:right">Altura</th><th style="text-align:right">±</th></tr>
     ${S.marks.puntos.map((q,i)=>{
       const x=R?R[i]:null;
@@ -1082,6 +1087,10 @@ function ata(){
   on("bCie","click",()=>{ cierraCamara(); S.src=null; pinta(); });
   on("iD","change",e=>{ S.med.d=+e.target.value||0; guarda(); pinta(); });
   on("iDM","change",e=>{ S.med.dModo=e.target.value; guarda(); pinta(); });
+  /* Crear un perfil de ensayo sin salir a buscarlo: abre Ajustes · Ensayos con
+     el editor de uno nuevo ya abierto, el mismo que pinta el botón de allí. */
+  on("ensCrea","click",()=>{ S.vista="ajustes"; S.sub="ensayos";
+    S.edEns={id:"", nombre:"", cat:"", hNom:null, tol:20, angulos:"", alturas:"", d:null}; pinta(); });
   on("ens","change",e=>{
     const id=e.target.value;
     /* Quitar la configuración tiene que quitar lo que trajo. Antes solo se
