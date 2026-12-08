@@ -181,7 +181,10 @@ en otra y enseñar una imagen que no es la del nombre elegido— como fuente en
 vivo de la página, sin perfil. Ese flujo **se queda abierto para el paso 2**:
 elegir y apuntar son la misma lente, y cerrarla y reabrirla entre medias era un
 punto más donde fallar. Lo cierran la página al cancelar (`altaCierraCam()`) o
-al abrir otra lente. La completa no pone el gancho y sigue con el `<video>` del
+al abrir otra lente. **En el paso 2 no hay «Recargar Cámara»**: lo quitó el
+usuario por redundante. Para una imagen negra o congelada se pulsa Atrás, que
+vuelve al paso 1 con la lente cerrada y el desplegable sin elegir —si quedara
+elegida, volver a escoger la misma opción no dispararía ningún cambio—. La completa no pone el gancho y sigue con el `<video>` del
 paso; `altaPrevCierra()` solo cierra ese.
 
 **Y el zoom se elige viéndolo.** Era una casilla donde teclear un número sin

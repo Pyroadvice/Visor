@@ -203,9 +203,12 @@ function altaPaso2(){
       <div class="bt"><button id="altaV1">Atrás</button></div>`;
   } else {
     h += `<div class="${CL_NOTA}">En directo: <b>${S.src.w}×${S.src.h} px</b>${
-      S.zoomActual?` · zoom ×${fmt(S.zoomActual,1)}`:""}. Si la imagen se ve negra, cierra y vuelve a abrir.</div>
+      S.zoomActual?` · zoom ×${fmt(S.zoomActual,1)}`:""}. Si la imagen se ve negra, pulsa Atrás y vuelve a elegir la cámara.</div>
       <div class="bt"><button class="p" id="altaCap">Capturar Imagen con Marcas de Calibración</button></div>
-      <div class="bt"><button id="altaAbre">Recargar Cámara</button><button id="altaV1">Atrás</button></div>`;
+      <div class="bt"><button id="altaV1">Atrás</button></div>`;
+    /* Aquí hubo un «Recargar Cámara» (cerrar y volver a abrir la misma lente).
+       Lo quitó el usuario: con la vista previa del paso 1 la lente ya llega
+       abierta, y para una imagen negra basta Atrás y volver a elegirla. */
   }
   return h;
 }
@@ -333,6 +336,13 @@ function altaAta(){
       if(S.camaraId===a.camaraId) S.camaraId="";
       a.camaraId="";
     }
+    /* Y se vuelve con el desplegable sin elegir y la lente cerrada. Es el
+       remedio para una imagen negra o congelada, ahora que no hay botón de
+       recargar: si la lente se quedara abierta y elegida, volver a escoger la
+       misma opción no dispara ningún cambio y no habría forma de reabrirla. */
+    a.devId = ""; a.zoom = "";
+    altaPrevCierra();
+    if(typeof altaCierraCam==="function") altaCierraCam();
     a.paso = 1; guarda(); altaIr("paso");
   });
 
