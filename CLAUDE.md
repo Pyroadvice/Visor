@@ -205,6 +205,13 @@ objetivo de la cámara», «Inclinación frontal», «Inclinación lateral», «
 de referencia» y el botón **«Calibrar»** (antes «Ajustar»), y el paso 4 de la
 banda del alta se llama igual (`ALTA_PASOS`).
 
+**«Otra captura», dentro del alta, vuelve al paso 2** con la misma lente
+abierta en el visor (reducida). Antes vaciaba la imagen y dejaba la pantalla
+genérica de calibrar —«Abrir la cámara · Cargar foto · Cargar vídeo»—, que en
+mitad del alta parecía otro sitio y ofrecía cosas que ahí no tocan; lo vio el
+usuario. Se conservan las alturas escritas y se borran las posiciones, que eran
+de la toma anterior. Fuera del alta, o con una cámara ajena, hace lo de antes.
+
 La cámara se crea al terminar el paso 1, no al final: a partir de ahí la captura
 tiene a qué atarse, y un alta interrumpida deja el objetivo hecho en vez de nada.
 Cancelar la conserva, marcada «sin calibrar», que es la verdad; «Atrás» desde el

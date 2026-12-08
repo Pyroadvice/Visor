@@ -1609,7 +1609,22 @@ function ataAjustes(){
   on("cImg","click",()=>{ S.pendCal=true; $("#fImg").click(); });
   on("cVid","click",()=>{ S.pendCal=true; $("#fVid").click(); });
   on("cCap","click",capturaParaCalib);
-  on("cOtra","click",()=>{ S.src=null; S.calib.out=null; pinta(); });
+  /* OTRA CAPTURA. Dentro del alta, con la cámara del móvil, vuelve al paso 2
+     con esa misma lente abierta en el visor: antes dejaba la pantalla genérica
+     de calibrar («Abrir la cámara · Cargar foto · Cargar vídeo»), que en mitad
+     del alta parecía otro sitio y ofrecía cosas que ahí no tocan. Lo vio el
+     usuario. Las alturas escritas se conservan; las posiciones no, porque eran
+     de la toma anterior y en la nueva las marcas caen en otro sitio. */
+  on("cOtra","click",()=>{
+    S.calib.out=null;
+    (S.calib.puntos||[]).forEach(q=>{ q.y=null; q.x=null; });
+    if(altaEnMarcha() && !esArchivo() && S.alta.camaraId){
+      S.src=null; S.alta.paso=2; guarda(); altaIr("paso");
+      abreCamara(S.alta.camaraId);   // dentro del gesto: sin temporizador, por WebKit
+      return;
+    }
+    S.src=null; pinta();
+  });
   const numC=(id,k)=>on(id,"change",e=>{ S.calib[k]=numDe(e.target.value); pinta(); });
   numC("cD","d"); numC("cH","hCam"); numC("cS","sensor"); numC("cSR","sensorRoll");
   on("cCam","change",e=>{ S.calib.camaraId=e.target.value; pinta(); });
