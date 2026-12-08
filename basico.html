@@ -468,8 +468,7 @@ async function abreCamara(camId){
     S.srcCamId = tr?.getSettings?.().deviceId || (typeof devId==="string"?devId:"");
     S.camDistinta = caduco || !!(typeof devId==="string" && S.srcCamId && S.srcCamId!==devId);
     S.camFrontal = (tr?.getSettings?.().facingMode === "user");
-    const acorde = perfilDeCamara(S.camaraId);
-    if(acorde){ S.perfilId=acorde.id; guarda(); }
+    perfilParaFuente("vivo");
     limpiaMarcas(); encaja();
     if(!SENS.on) activaSensores();
     despiertaPide();   /* observación directa: la pantalla no se apaga mientras mide */
@@ -529,6 +528,34 @@ const puesta = i => i===-1 ? !!S.marks.origen
 const esArchivo = () => !!(S.src && S.src.origen==="archivo");
 const esVideo   = () => !!(S.src && S.src.kind==="video");
 const usoFuente = () => esArchivo() ? (esVideo()?"video":"foto") : "vivo";
+
+/* EL PERFIL DEL CÁLCULO DESCRIBE LA IMAGEN EN PANTALLA, O NO HAY PERFIL.
+   La página lleva dos punteros —qué lente se abre (`S.camaraId`) y qué
+   constantes usa el modelo (`S.perfilId`)— y se mantenían a la par con
+   parches sueltos. Tenían tres agujeros, comprobados en jsdom:
+   · abrir una cámara SIN calibrar dejaba puesto el perfil de la anterior:
+     gran angular en pantalla, constantes de la principal en el cálculo;
+   · cargar una foto sin ningún perfil de foto dejaba el perfil en vivo;
+   · verificar el segundo de dos perfiles de foto y cargar la foto cambiaba
+     en silencio al primero, y la hoja firmada habría llevado constantes de
+     otra cámara.
+   La regla es una y está aquí: en vivo, el perfil es el de la lente abierta o
+   ninguno; con archivo, se respeta el elegido si vale para ese uso, se toma
+   el único si solo hay uno, y si hay varios no se adivina: se pide. Sin
+   perfil `geom()` devuelve null y no se mide, que es lo honrado. La captura
+   de calibrar lee el inclinómetro en crudo, así que no le afecta. */
+function perfilParaFuente(uso){
+  uso = uso || usoFuente();
+  if(uso==="vivo"){
+    const p = perfilDeCamara(S.camaraId);
+    S.perfilId = p ? p.id : "";
+  } else {
+    const cand = perfilesDe(uso), act = perfil();
+    if(!(act && cand.some(q=>q.id===act.id)))
+      S.perfilId = cand.length===1 ? cand[0].id : "";
+  }
+  guarda();
+}
 const perfilesDe = u => S.perfiles.filter(q=>(q.uso||"foto")===u);
 
 function cargaImagen(file, aCalibrar){
@@ -573,7 +600,7 @@ function tras(aCalibrar, uso){
     S.vista="ajustes"; S.sub="calib";
   } else {
     S.vista="medir";
-    const c=perfilesDe(uso); if(c.length) S.perfilId=c[0].id;
+    perfilParaFuente(uso);
   }
   guarda(); pinta();
 }
@@ -823,9 +850,14 @@ function pinta(){
 
   if(esArchivo()){
     const cand=perfilesDe(usoFuente());
+    /* Con varios perfiles para este uso y ninguno elegido, la primera opción
+       dice que falta elegir. Sin ella el navegador resaltaría el primero por su
+       cuenta y la pantalla enseñaría una cámara que el cálculo no está usando:
+       el mismo fallo que ya tuvo el selector de cámaras. */
     h += `<div class="row"><label>Perfil</label><select id="pSel">
-      ${cand.length?cand.map(q=>`<option value="${q.id}"${q.id===S.perfilId?" selected":""}>${q.name}</option>`).join("")
-       :'<option value="">— ninguno calibrado para '+USOS[usoFuente()]+' —</option>'}
+      ${!cand.length ? '<option value="">— ninguno calibrado para '+USOS[usoFuente()]+' —</option>'
+        : (perfil()&&cand.some(q=>q.id===S.perfilId) ? "" : '<option value="" selected>— elige con qué cámara se tomó —</option>')
+          + cand.map(q=>`<option value="${q.id}"${q.id===S.perfilId?" selected":""}>${q.name}</option>`).join("")}
     </select></div>
     <div class="row"><label>Inclin. frontal</label><input type="text" inputmode="decimal" id="iPhi"
       value="${S.med.phiManual??""}" placeholder="ángulo de la toma">
@@ -1010,8 +1042,8 @@ function pinta(){
 function ata(){
   const on=(id,ev,fn)=>{ const el=$("#"+id); if(el) el.addEventListener(ev,fn); };
 
-  on("cam","change",async e=>{ cierraCamara(); S.camaraId=e.target.value; guarda();
-    const a=perfilDeCamara(S.camaraId); if(a){ S.perfilId=a.id; guarda(); } await abreCamara(S.camaraId); });
+  on("cam","change",async e=>{ cierraCamara(); S.camaraId=e.target.value;
+    perfilParaFuente("vivo"); await abreCamara(S.camaraId); });
   on("bAbr","click",()=>{ cierraVideo(); abreCamara(camaraElegida()); });
   /* Sin ninguna cámara definida, el único paso posible es darla de alta, y eso
      está en Ajustes · Cámaras («Añadir una cámara»). Antes este botón mandaba a

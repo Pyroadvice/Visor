@@ -676,6 +676,31 @@ la comparación punto a punto, para enseñar el error en cuanto se fija uno, sin
 esperar a tener los cuatro. Dos copias de esa aritmética acabarían discrepando
 en el redondeo.
 
+**El perfil del cálculo describe la imagen en pantalla, o no hay perfil**
+(`perfilParaFuente()`, en las dos páginas). Hay dos punteros —qué lente se abre,
+`S.camaraId`, y qué constantes usa el modelo, `S.perfilId`— y se mantenían a la
+par con parches sueltos. El usuario preguntó si podía haber «rupturas de
+selección de cámara o perfiles», y las había, tres, comprobadas en jsdom:
+
+- abrir una cámara **sin calibrar** dejaba puesto el perfil de la anterior:
+  gran angular en pantalla, constantes de la principal en el cálculo;
+- cargar una foto **sin ningún perfil de foto** dejaba el perfil en vivo;
+- verificar el **segundo** de dos perfiles de foto y cargar la foto cambiaba
+  en silencio al **primero**, y la hoja firmada habría llevado las constantes
+  de otra cámara.
+
+La regla es una y vive en una función: en vivo, el perfil es el de la lente
+abierta o ninguno; con archivo, se respeta el elegido si vale para ese uso, se
+toma el único si solo hay uno, y **con varios no se adivina**: el selector
+abre con «— elige con qué cámara se tomó —». Sin perfil `geom()` devuelve
+null y no se mide. Doce casos (seis por página) comprobados.
+
+La completa daba por hecho en `uiMedida()` que siempre había perfil —y como el
+puntero nunca se vaciaba, nunca falló—. Ahora corta después del bloque de
+fuente si no lo hay: el bloque de fuente ya dice por qué falta y deja cambiar
+de cámara. **Si añades algo que lea `perfil().x` sin comprobar, piensa en ese
+caso**: ahora sí ocurre.
+
 **Al medir se elige un perfil de cámara, no una cámara.** Lo dijo el usuario y
 es exacto: una cámara sin calibrar no mide, y lo que fija el resultado son las
 constantes del perfil. El selector de la pantalla de medir se llama **«Perfil

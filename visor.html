@@ -305,6 +305,25 @@ const USOS={vivo:"en vivo", foto:"foto", video:"vídeo"};
 const usoDeModo = m => m==="directo" ? "vivo" : (m==="video" ? "video" : "foto");
 const perfilesDe = u => S.perfiles.filter(q=>(q.uso||"foto")===u);
 const perfil = () => S.perfiles.find(p=>p.id===S.perfilId) || null;
+
+/* EL PERFIL DEL CÁLCULO DESCRIBE LA IMAGEN EN PANTALLA, O NO HAY PERFIL.
+   Misma regla que la reducida, y por el mismo motivo: abrir una cámara sin
+   calibrar dejaba puesto el perfil de la anterior, y cargar un archivo sin
+   perfil de ese uso dejaba el que hubiera. En vivo, el de la lente abierta o
+   ninguno; con archivo, se respeta el elegido si vale para ese uso, se toma el
+   único si solo hay uno, y con varios no se adivina. Sin perfil `geom()`
+   devuelve null y no se mide. */
+function perfilParaFuente(uso){
+  if(uso==="vivo"){
+    const p = perfilDeCamara(S.camaraId);
+    S.perfilId = p ? p.id : "";
+  } else {
+    const cand = perfilesDe(uso), act = perfil();
+    if(!(act && cand.some(q=>q.id===act.id)))
+      S.perfilId = cand.length===1 ? cand[0].id : "";
+  }
+  guarda();
+}
 /* Factor de zoom del objetivo, deducido de la focal calibrada. Ninguna API lo
    facilita, pero f dividida por la diagonal del fotograma es invariante frente
    al recorte y comparable entre fuentes de distinta relación de aspecto.
@@ -1136,8 +1155,7 @@ async function abreDirecto(devId, zoom){
     S.srcCamId = tr?.getSettings?.().deviceId || devId || "";
     S.camDistinta = !!(devId && S.srcCamId && S.srcCamId!==devId);
     S.camFrontal = (tr?.getSettings?.().facingMode === "user");
-    const acorde = perfilDeCamara(S.camaraId);
-    if(acorde){ S.perfilId=acorde.id; guarda(); }     // perfil propio de esa configuración
+    perfilParaFuente("vivo");
     limpiaMarcas(); encaja(); $("#hint").classList.add("hide");
     const bucle=()=>{ if(S.src&&S.src.kind==="live"){dibuja(); vidRAF=requestAnimationFrame(bucle);} };
     cancelAnimationFrame(vidRAF); bucle(); pinta();
@@ -1302,7 +1320,7 @@ function uiMedida(m){
   if (!S.perfiles.length) return h + `<div class="verdict v-no" style="text-align:left;font-weight:500">
     <b>No hay ningún perfil de cámara.</b><br>Sin él no se puede convertir lo que se ve en alturas, así que la
     aplicación no va a dar ninguna cifra. Ve a <b>Calibración</b>.</div>` + tecBoton();
-  if (!S.src) return h + `<div class="note">Perfil activo: <b>${perfil().name}</b>.</div>` + tecBoton();
+  if (!S.src) return h + (perfil() ? `<div class="note">Perfil activo: <b>${perfil().name}</b>.</div>` : "") + tecBoton();
 
   const des = desajustePerfil();
   if (des) h += `<div class="verdict v-no" style="text-align:left;font-weight:500">
@@ -1379,13 +1397,14 @@ function uiMedida(m){
     }
   } else {
     const uso=usoDeModo(m), lista=perfilesDe(uso);
+    perfilParaFuente(uso);
     if(!lista.length) return h + `<div class="verdict v-no" style="text-align:left;font-weight:500">
       <b>No hay ningún perfil de ${USOS[uso]}.</b><br>Un perfil de otro uso no sirve aquí: el mismo aparato da
       otra focal en vivo, en foto y en vídeo. Ve a <b>Calibración</b> y calibra ${uso==="video"
       ? "a partir de un vídeo grabado con esa cámara" : "una foto tomada con esa cámara"}.</div>` + tecBoton();
-    if(!lista.some(q=>q.id===S.perfilId)){ S.perfilId=lista[0].id; guarda(); }
     h += `<div class="row"><label>Perfil de ${USOS[uso]}</label><select id="iPerf">
-      ${lista.map(q=>`<option value="${q.id}"${q.id===S.perfilId?" selected":""}>${q.name}${
+      ${(perfil() ? "" : '<option value="" selected>— elige con qué cámara se tomó —</option>')
+      + lista.map(q=>`<option value="${q.id}"${q.id===S.perfilId?" selected":""}>${q.name}${
         zoomDe(q)!==null?"  ·  ×"+fmt(zoomDe(q),2):""}</option>`).join("")}
     </select></div>
     <div class="note">${des
@@ -1400,6 +1419,15 @@ function uiMedida(m){
            usarlo para medir daría cerca del 2 % de error en cada altura.`
         : "Esta imagen no trae datos de la óptica, así que <b>el perfil se elige a mano</b>: tiene que ser el calibrado para la cámara y el modo con los que se grabó. Las fotos reenviadas por mensajería suelen perder esos datos; usa el archivo original.")}</div>`;
   }
+  /* SIN PERFIL NO SE PINTA NADA DE MEDIR. Hasta ahora no pasaba porque el
+     puntero del perfil nunca se vaciaba: al abrir una lente sin calibrar se
+     quedaba el de la anterior y la página medía con él. Ahora se vacía cuando
+     toca (`perfilParaFuente()`), y lo que hay de aquí abajo —distancia,
+     marcas, informe, trazabilidad— lee `perfil()` y `geom()` dando por hecho
+     que existen. El bloque de fuente, que es lo de arriba, ya ha dicho por qué
+     falta y deja cambiar de cámara o elegir perfil. */
+  if (!perfil()) return h + tecBoton();
+
   /* Dos formas de dar la misma cosa. La horizontal es lo que el modelo usa; la
      inclinada es lo que se puede medir con una cinta o un telémetro. Cuál se
      prefiera es del operador, pero el informe tiene que decir cuál se usó. */
