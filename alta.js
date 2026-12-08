@@ -156,7 +156,7 @@ function altaPaso1(){
     return h;
   }
   h += `<div class="row ancha"><label>Selección de Cámara</label><select id="altaDev">
-      <option value=""${a.devId?"":" selected"}>— elige una para verla —</option>
+      <option value=""${a.devId?"":" selected"}>— selecciona cámara del dispositivo —</option>
       ${S.cams.map((d,i)=>`<option value="${d.deviceId}"${d.deviceId===a.devId?" selected":""}>${
         d.label||("cámara "+(i+1))}</option>`).join("")}
     </select></div>`;
