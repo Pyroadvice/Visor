@@ -729,6 +729,18 @@ El markdown sigue existiendo (`informeEnsayo()`, `informeVerif()`,
 `certificadoCalib()`, `listadoEnsayos()`) para pegar en otro sistema, pero ya
 no es lo que se ofrece primero.
 
+**Cada registro dice con qué versión se calculó** (`regVersionApp()`, línea bajo
+las firmas, «Calculado con la aplicación Verificación de Alturas, versión
+dd/mm/aaaa hh:mm»). La aplicación se publica y se recarga sola, así que sin esa
+línea una hoja firmada no dice con qué cálculo se hizo y en una auditoría no hay
+forma de saberlo ni de repetirlo. Es `document.lastModified`, la misma fecha del
+pie de Ajustes, y basta porque con `VIS_V` los `.js` van en bloque con el HTML:
+esa fecha identifica también el modelo y el ajuste. Va en `regFirmas()`, que la
+llevan los tres registros, y se calcula al montar el HTML, no en la ventana de
+impresión. Es el primer paso del control de versiones; los otros dos —copias
+congeladas `/vN/` y que el cliente apruebe el paso de una versión a otra— siguen
+en Pendiente.
+
 **No se llama certificado, se llama registro** (`registroCalibHtml()`). Un
 certificado lo emite un laboratorio acreditado; esto lo emite quien calibra su
 propio equipo. Llamarlo certificado invita a archivarlo como si acreditara

@@ -71,3 +71,6 @@
   .doc tr{ break-inside:avoid; }
   .doc .nota{ break-before:auto; }
 }
+
+/* Versión de la aplicación con que se calculó, bajo las firmas: discreta pero impresa. */
+.doc .verapp{ font-size:8.5px; color:#555; text-align:right; margin-top:4px; }

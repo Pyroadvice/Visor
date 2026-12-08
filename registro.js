@@ -62,7 +62,20 @@ function regFirmas(){
     <td><div class="rot">Revisado y aprobado por</div><div class="qui">${regEsc(E.revisor||"")}</div>
         <div class="fec">${E.revisor?"Fecha: "+regEsc(regFechaEs(fr)):"Fecha:"}</div>
         <div class="fir2">Firma:</div></td>
-  </tr></table>`;
+  </tr></table>
+  <div class="verapp">Calculado con la aplicación Verificación de Alturas, versión ${regEsc(regVersionApp())}.</div>`;
+}
+
+/* LA VERSIÓN CON LA QUE SE CALCULÓ, EN CADA HOJA. La aplicación se publica
+   y se recarga sola, así que sin esto un registro no dice con qué cálculo se
+   hizo, y en una auditoría no habría forma de saberlo ni de repetirlo. Es la
+   fecha del documento que se está usando: con la marca VIS_V los .js van en
+   bloque con el HTML, de modo que esa fecha identifica también el modelo y el
+   ajuste. Va en regFirmas() porque la llevan los tres registros. */
+function regVersionApp(){
+  const d = new Date(document.lastModified), z = n => String(n).padStart(2,"0");
+  return isFinite(d) ? z(d.getDate())+"/"+z(d.getMonth()+1)+"/"+d.getFullYear()+" "+z(d.getHours())+":"+z(d.getMinutes())
+                     : "desconocida";
 }
 
 function regObs(){
