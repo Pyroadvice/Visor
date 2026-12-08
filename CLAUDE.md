@@ -164,6 +164,24 @@ otra**, que es lo que le pasó a la banda del asistente. `alta.js` emite los dos
 nombres (`CL_NOTA`, `CL_MAL`) y evita `res`/`kv`. Si añades interfaz compartida,
 haz lo mismo o unifica los estilos, pero no escribas uno solo.
 
+**El paso 1 enseña la imagen de la cámara elegida** (`altaPrevAbre()`,
+`altaPrevCierra()`, `_altaPrev`). El navegador nombra las lentes a su manera
+—«camera2 0, facing back»— y con el nombre no se sabe cuál es la gran angular;
+el usuario: «si no, no se sabe qué cámara es». El desplegable arranca sin
+elegir y, al elegir, se abre esa lente en un `<video>` del propio paso. Es un
+flujo aparte y **se cierra siempre antes de que se abra otro**: al cambiar de
+lente, al pulsar Siguiente, al cancelar, al pintar cualquier paso que no sea el
+1 y al principio de `abreCamara()` de las dos páginas. Con dos flujos vivos
+Android da `NotReadableError` y la cascada acaba en la frontal.
+
+**Y el zoom se elige viéndolo.** Era una casilla donde teclear un número sin
+saber si la lente lo admitía; el usuario dudaba de que tuviera sentido, y en esa
+forma no lo tenía. Ahora, si la pista declara `zoom` en `getCapabilities()`,
+sale un deslizador con su rango aplicado en directo y lo elegido se guarda con
+la cámara; si no lo declara, se dice que esa lente va tal cual y la cámara se
+guarda con `zoom:null`. Textos del usuario: «Selección de Cámara» como título y
+como etiqueta, y «Detectar Cámaras del Dispositivo».
+
 La cámara se crea al terminar el paso 1, no al final: a partir de ahí la captura
 tiene a qué atarse, y un alta interrumpida deja el objetivo hecho en vez de nada.
 Cancelar la conserva, marcada «sin calibrar», que es la verdad; «Atrás» desde el

@@ -1012,6 +1012,7 @@ async function listaCamaras(){
 }
 /* Abre una CONFIGURACIÓN guardada: dispositivo más zoom. */
 async function abreCamara(camId){
+  if(typeof altaPrevCierra==="function") altaPrevCierra();   // la vista previa del alta, si quedó abierta
   const c=camara(camId); if(!c) return abreDirecto();
   S.camaraId=camId; guardaCam();
   await asegurarPermiso();

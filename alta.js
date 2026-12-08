@@ -61,6 +61,7 @@ function altaEmpieza(){
    cancelado obligaría a teclearlo otra vez. */
 function altaCancela(){
   const c = altaEstado().camaraId;
+  altaPrevCierra();
   S.alta = {on:false, paso:1, devId:"", nombre:"", zoom:"", camaraId:""};
   guarda();
   if(typeof altaCierraCam==="function") altaCierraCam();
@@ -82,25 +83,77 @@ function altaBanda(){
 }
 
 /* ------------------------------------------------- paso 1: el objetivo */
+/* VISTA PREVIA DEL PASO 1. El navegador nombra las lentes como quiere —«camera2
+   0, facing back», «camera2 2»— y con eso no se sabe cuál es la gran angular y
+   cuál el tele. Lo pidió el usuario: «al seleccionarla, que se vea la imagen
+   que toma, si no, no se sabe qué cámara es». Así que al elegir en el
+   desplegable se abre esa lente en un <video> propio del paso.
+
+   Es un flujo aparte del de medir, y por eso se cierra siempre antes de que
+   nadie abra otro: al pasar al paso 2, al cancelar, al salir del paso 1 y al
+   principio de abreCamara() de cada página. Con dos flujos vivos Android
+   devuelve NotReadableError y la cascada acaba en la frontal.
+
+   El ZOOM se decide aquí, viéndolo. Antes era una casilla donde escribir un
+   número sin saber si el objetivo lo admitía ni qué daba; ahora, si la pista
+   declara `zoom` en sus capacidades, sale un deslizador con su rango que se
+   aplica en directo, y si no lo declara se dice que esa lente va tal cual. */
+let _altaPrev = null, _altaPrevCap = null, _altaPrevErr = "";
+function altaPrevCierra(){
+  if(_altaPrev){ try{ _altaPrev.getTracks().forEach(t=>t.stop()); }catch(e){} }
+  _altaPrev = null; _altaPrevCap = null;
+}
+async function altaPrevAbre(devId){
+  altaPrevCierra(); _altaPrevErr = "";
+  if(!devId) return;
+  try{
+    _altaPrev = await navigator.mediaDevices.getUserMedia({video:{deviceId:{exact:devId}}});
+    const t = _altaPrev.getVideoTracks()[0];
+    const cap = t && t.getCapabilities ? t.getCapabilities() : {};
+    _altaPrevCap = (cap && cap.zoom && cap.zoom.max > cap.zoom.min) ? cap.zoom : null;
+    const a = altaEstado();
+    if(_altaPrevCap){
+      const z = a.zoom!=="" && a.zoom!=null ? +a.zoom : (t.getSettings().zoom || _altaPrevCap.min);
+      a.zoom = String(Math.min(_altaPrevCap.max, Math.max(_altaPrevCap.min, z)));
+      try{ await t.applyConstraints({advanced:[{zoom:+a.zoom}]}); }catch(e){}
+    } else a.zoom = "";
+  }catch(e){
+    _altaPrev = null; _altaPrevCap = null;
+    _altaPrevErr = (e&&e.message||"no se ha podido abrir")+(e&&e.name?" ["+e.name+"]":"");
+  }
+}
+
 function altaPaso1(){
   const a = altaEstado();
-  let h = `<h2>¿Con qué objetivo vas a medir?</h2>`;
+  let h = `<h2>Selección de Cámara</h2>`;
   if(!S.cams || !S.cams.length){
     h += `<div class="${CL_NOTA}">Hace falta el permiso de cámara para que el navegador dé los nombres de las lentes.
       Al pulsar, lo pedirá.</div>
-      <div class="bt"><button class="p" id="altaDet">Detectar objetivos</button></div>`;
+      <div class="bt"><button class="p" id="altaDet">Detectar Cámaras del Dispositivo</button></div>`;
     return h;
   }
-  h += `<div class="row"><label>Objetivo</label><select id="altaDev">
+  h += `<div class="row ancha"><label>Selección de Cámara</label><select id="altaDev">
+      <option value=""${a.devId?"":" selected"}>— elige una para verla —</option>
       ${S.cams.map((d,i)=>`<option value="${d.deviceId}"${d.deviceId===a.devId?" selected":""}>${
-        d.label||("objetivo "+(i+1))}</option>`).join("")}
-    </select></div>
-    <div class="row"><label>Nombre</label><input type="text" id="altaNom" value="${a.nombre}"
+        d.label||("cámara "+(i+1))}</option>`).join("")}
+    </select></div>`;
+  if(a.devId){
+    if(_altaPrevErr) h += `<div class="${CL_MAL}">No se ha podido abrir esta cámara: ${_altaPrevErr}</div>`;
+    h += `<video id="altaVid" autoplay playsinline muted
+      style="display:block;width:100%;max-height:38vh;object-fit:contain;background:#000;border-radius:8px;margin:6px 0"></video>`;
+    if(_altaPrevCap){
+      const st = _altaPrevCap.step || 0.1;
+      h += `<div class="row"><label>Zoom</label><input type="range" id="altaZoom" min="${_altaPrevCap.min}"
+        max="${_altaPrevCap.max}" step="${st}" value="${a.zoom}" style="flex:1">
+        <span class="u" id="altaZoomV">×${fmt(+a.zoom,1)}</span></div>
+      <div class="${CL_NOTA}">Este zoom queda atado a la cámara: cambiarlo después invalida la calibración,
+        porque cambia el campo de visión.</div>`;
+    } else if(_altaPrev){
+      h += `<div class="${CL_NOTA}">Esta cámara no deja cambiar el zoom desde el navegador: se usa tal cual.</div>`;
+    }
+  }
+  h += `<div class="row"><label>Nombre</label><input type="text" id="altaNom" value="${a.nombre}"
       placeholder="p. ej. S26+ principal ×1"></div>
-    <div class="row"><label>Zoom</label><input type="number" step="0.1" id="altaZoom" value="${a.zoom}"
-      placeholder="opcional"><span class="u">×</span></div>
-    <div class="${CL_NOTA}">El zoom solo se aplica si el navegador lo permite en ese objetivo, y queda atado a esta
-      cámara: cambiarlo después invalida la calibración, porque cambia el campo de visión.</div>
     <div class="bt"><button class="p" id="altaN1">Siguiente</button></div>`;
   return h;
 }
@@ -163,6 +216,7 @@ function altaPaso5(){
 function altaUI(){
   const a = altaEstado();
   let h = altaBanda();
+  if(a.paso!==1) altaPrevCierra();
   if(a.paso===1) h += altaPaso1();
   else if(a.paso===2) h += altaPaso2();
   else if(a.paso===5) h += altaPaso5();
@@ -204,15 +258,33 @@ function altaAta(){
     catch(e){}
     try{ S.cams=(await navigator.mediaDevices.enumerateDevices()).filter(d=>d.kind==="videoinput"); }
     catch(e){ S.cams=[]; }
-    if(!S.cams.length) alert("El navegador no ha dado ningún objetivo. Sin permiso de cámara no los enumera.");
+    if(!S.cams.length) alert("El navegador no ha dado ninguna cámara. Sin permiso de cámara no las enumera.");
     altaIr("paso");
+  });
+
+  /* La vista previa se engancha al <video> recién pintado: repintar el panel
+     lo sustituye, pero el flujo sigue vivo en _altaPrev. */
+  const vid = el("altaVid");
+  if(vid && _altaPrev){ vid.srcObject = _altaPrev; const p = vid.play && vid.play(); if(p&&p.catch) p.catch(()=>{}); }
+  on("altaDev","change",async e=>{
+    a.devId = e.target.value; a.zoom = "";
+    await altaPrevAbre(a.devId);   // dentro del gesto: sin temporizador, por WebKit
+    altaIr("paso");
+  });
+  on("altaZoom","input",e=>{
+    a.zoom = e.target.value;
+    const v = el("altaZoomV"); if(v) v.textContent = "×"+fmt(+a.zoom,1);
+    const t = _altaPrev && _altaPrev.getVideoTracks()[0];
+    if(t) t.applyConstraints({advanced:[{zoom:+a.zoom}]}).catch(()=>{});
   });
 
   on("altaN1","click",()=>{
     const nom=(el("altaNom").value||"").trim();
     if(!nom){ alert("Ponle un nombre: es lo que verás en el selector al medir."); return; }
-    const z=el("altaZoom").value;
+    if(!el("altaDev").value){ alert("Elige una cámara en el desplegable."); return; }
+    const z = _altaPrevCap ? String(a.zoom) : "";
     a.devId = el("altaDev").value;
+    altaPrevCierra();
     a.nombre = nom;
     a.zoom = z;
     /* La cámara se crea aquí, no al final: a partir de ahora la captura y el

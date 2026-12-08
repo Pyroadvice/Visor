@@ -423,6 +423,7 @@ async function aplicaZoom(track,z){
   return track.getSettings ? (track.getSettings().zoom ?? null) : null;
 }
 async function abreCamara(camId){
+  if(typeof altaPrevCierra==="function") altaPrevCierra();   // la vista previa del alta, si quedó abierta
   const c=camara(camId);
   if(c){ S.camaraId=camId; guarda(); }
   S.liveErr="";
