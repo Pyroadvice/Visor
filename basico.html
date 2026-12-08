@@ -1004,7 +1004,7 @@ function pinta(){
       <button class="mini" id="masP">+</button>
     </div>
     <div class="bt"><button class="g" id="fijar" ${dentro()?"":"disabled"}>${
-      S.sel===-1?"Capturar Origen Alturas":"Fijar el punto "+(S.sel+1)}</button>
+      S.sel===-1?"Fijar Origen Alturas":"Fijar el punto "+(S.sel+1)}</button>
       <button id="quitar" ${puesta(S.sel)?"":"disabled"}>Quitar</button>
       ${(S.marks.origen||S.marks.puntos.some(q=>q.y!==null))?'<button class="mini" id="limpiar">Quitar todas</button>':""}
 </div>

@@ -596,8 +596,9 @@ con «— ninguno seleccionado —» y lleva debajo **«Crear Perfil de Ensayo»
 abre Ajustes · Ensayos con el editor de uno nuevo ya abierto; el apartado de
 marcas se titula «Marcas en Pantalla», con una nota fija que explica cómo poner
 la cruz y qué es el Origen de Alturas (antes solo salía mientras no hubiera
-origen); los botones dicen «Origen de Alturas» y **«Capturar Origen Alturas»**
-—los de los puntos siguen «Fijar el punto N»—. **«Capturar Instantánea» va en
+origen); los botones dicen «Origen de Alturas» y **«Fijar Origen Alturas»**
+—y los de los puntos, «Fijar el punto N»—. Se probó «Capturar Origen Alturas» y
+el usuario prefirió «Fijar»: «capturar» ya es congelar la imagen. **«Capturar Instantánea» va en
 naranja**, como el de la barra de pantalla completa: es la misma acción y el
 naranja ya significa «capturar». La regla `button.n` está en la hoja de la
 página; la de `pantalla.js` solo cubre `.fsbar`.
