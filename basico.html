@@ -1248,11 +1248,20 @@ function uiAjustes(){
   else if(S.sub==="ensayos") h+=uiEnsayos();
   else if(S.sub==="datos") h+=uiDatos();
   else h+=uiEquipos();
+  /* PIE PARA EL CLIENTE, NO PARA QUIEN DESARROLLA. Lo pidió el usuario: la
+     reducida es la que usan los clientes, y la explicación de la caché y del
+     «?v=» era para nosotros —quien usa la aplicación instalada ni tiene barra
+     de direcciones—. De la versión queda solo la fecha: es lo que se le pide
+     por teléfono para saber si tiene la última (la recarga ya es automática,
+     `compruebaVersion()`). Y la pantalla encendida solo se menciona cuando
+     falla, con lo que hay que hacer. */
   { const dp=despiertaEstado();
-    if(dp) h += `<div class="nota" style="opacity:.65;margin-top:18px">Pantalla encendida: ${dp.texto}.</div>`; }
-  h += `<div class="nota" style="opacity:.65;margin-top:18px">Versión de esta página:
-    <b>${selloVersion()}</b>. Si acabas de publicar un cambio y aquí sigue la fecha vieja, el navegador está
-    sirviendo su copia guardada: abre la página añadiendo <b>?v=</b> y un número al final de la dirección.</div>`;
+    if(dp && !dp.ok) h += `<div class="nota" style="margin-top:18px">La pantalla puede apagarse sola
+      mientras mides: sube el tiempo de apagado del móvil antes de observar.</div>`; }
+  { const d=new Date(document.lastModified), z=n=>String(n).padStart(2,"0");
+    h += `<div class="nota" style="opacity:.55;margin-top:18px;text-align:center">Versión ${isFinite(d)
+      ? z(d.getDate())+"/"+z(d.getMonth()+1)+"/"+d.getFullYear()+" · "+z(d.getHours())+":"+z(d.getMinutes())
+      : "desconocida"}</div>`; }
   return h;
 }
 

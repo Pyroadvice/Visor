@@ -660,6 +660,13 @@ documento que el navegador está usando de verdad, venga de la red o de la
 caché: al pie de Ajustes en la reducida y en el bloque técnico de la completa.
 **Antes de diagnosticar que un cambio no surte efecto, comprueba esa fecha.**
 
+**En la reducida el pie de Ajustes es para el cliente**: solo «Versión
+dd/mm/aaaa · hh:mm», centrada y discreta, sin la explicación del «?v=», que era
+para quien desarrolla —en la aplicación instalada ni hay barra de direcciones— y
+que sobra desde que la recarga es automática. La fecha se queda porque es lo
+que se pregunta por teléfono. La pantalla encendida solo se menciona si falla.
+En la completa el sello sigue en el bloque técnico con su explicación.
+
 **Y eso vale para el HTML, no para los `.js`: cada archivo es una entrada de
 caché independiente.** El navegador puede quedarse con el **HTML nuevo y un
 `.js` viejo**, y entonces la página enseña lo que pide el HTML nuevo con el
