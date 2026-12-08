@@ -40,7 +40,7 @@ const ALTA_PASOS = [
   "Elegir el objetivo",
   "Apuntar a la pared",
   "Marcar las alturas",
-  "Ajustar",
+  "Calibrar",
   "Lista para medir"
 ];
 
