@@ -139,14 +139,24 @@ function altaPaso5(){
   const pf = a.camaraId ? perfilDeCamara(a.camaraId) : null;
   let h = `<h2>Lista para medir</h2>`;
   if(!pf) return h + `<div class="${CL_MAL}">No encuentro la calibración de esta cámara. Algo ha fallado al
-    guardar: vuelve a Calibrar antes de medir con ella.</div>
+    guardar: vuelve a calibrarla antes de medir con ella.</div>
     <div class="bt"><button class="p" id="altaFin">Terminar</button></div>`;
   h += `<div class="${CL_NOTA}"><b>${nombreCamara(a.camaraId)}</b> · perfil «${pf.name}»<br>
       ${pf.w?pf.w+"×"+pf.h+" px":"sin tamaño"}${pf.datos?" · error del ajuste "+fmt(pf.datos.rms,2)+" px":""}</div>
     <div class="${CL_NOTA}">Queda seleccionada para medir en vivo. Si algún día cambias el zoom de este objetivo, o el
       navegador abre otra lente, la calibración deja de valer y hay que rehacerla: la propia pantalla avisa.</div>
-    <div class="bt"><button class="p" id="altaMedir">Medir con ella</button>
-      <button id="altaFin">Volver a Cámaras</button></div>`;
+    <div class="${CL_NOTA}"><b>Recomendado: verificarla</b> utilizando referencias <b>distintas</b> de las que se han
+      utilizado en la calibración: con las mismas marcas sale bien por construcción, porque el ajuste se ha hecho
+      para que encaje con ellas, y no comprobaría nada. Mejor otra pared/superficie u otra distancia; si no hay otra
+      opción que usar las mismas, anótalo en las observaciones del registro.</div>
+    <div class="bt"><button class="p" id="altaVerif">Verificar ahora</button>
+      <button id="altaMedir">Medir con ella</button>
+      <button id="altaFin">Volver a la lista</button></div>`;
+  /* VERIFICAR SE OFRECE, NO SE EXIGE. Lo decidió el usuario: es recomendada,
+     y se repite cada cierto tiempo según el criterio del cliente. Y la
+     condición de arriba no es un adorno: encadenar la verificación justo
+     detrás del ajuste, en el mismo sitio, invita a verificar contra las mismas
+     marcas, que es una comprobación circular con aspecto de APTO. */
   return h;
 }
 
@@ -237,5 +247,15 @@ function altaAta(){
   on("altaCap","click",()=>{ if(typeof capturaParaCalib==="function") capturaParaCalib(); });
   on("altaCalib","click",()=>altaIr("calib"));
   on("altaMedir","click",()=>{ S.alta.on=false; guarda(); altaIr("medir"); });
+  /* Mismo camino que el botón «verificar» de la lista: `verifEntra()` aplica
+     el perfil y su objetivo, y se abre la lente dentro del gesto —sin
+     temporizador, por WebKit—. */
+  on("altaVerif","click",()=>{
+    const pf = a.camaraId ? perfilDeCamara(a.camaraId) : null;
+    S.alta.on=false; guarda();
+    if(!pf || !verifEntra(pf.id)){ altaIr("medir"); return; }
+    guarda(); altaIr("medir");
+    const cid = verifCamDe(); if(cid) abreCamara(cid);
+  });
   on("altaFin","click",()=>{ S.alta.on=false; guarda(); altaIr("camaras"); });
 }

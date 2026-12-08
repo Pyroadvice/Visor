@@ -449,9 +449,19 @@ function uiCriterioV(){
     <option value="guarda"${C.regla!=="simple"?" selected":""}>el error más su U debe caber en el límite</option>
     <option value="simple"${C.regla==="simple"?" selected":""}>basta que el error quepa en el límite</option>
   </select></div>
-  <div class="row"><label>Periodicidad del plan</label>
+  <div class="row"><label>Recalibrar cada</label>
     <input type="number" step="1" id="cvPer" value="${regEsc(C.periodicidad)}"
-      placeholder="vacío = no se juzga"><span class="u">meses</span></div>`;
+      placeholder="vacío = no se juzga"><span class="u">meses</span></div>
+  <div class="row"><label>Repetir la verificación cada</label>
+    <input type="number" step="1" id="cvPerV" value="${regEsc(C.periodicidadVerif)}"
+      placeholder="vacío = no se avisa"><span class="u">meses</span></div>`;
+  /* SON DOS PLAZOS Y NO SE MEZCLAN. Uno es el de la calibración —el plan de
+     calibraciones— y sale en el registro como «Antigüedad de la calibración».
+     El otro es cada cuánto se repite la verificación, que el usuario pidió
+     recomendar según el criterio del cliente y el uso del equipo: solo lo lee
+     la lista de equipos, para avisar de que toca. Ninguna norma fija ninguno
+     de los dos, así que vacíos informan y no juzgan. «Periodicidad del plan»
+     a secas, al lado del otro, no decía de qué plan. */
   /* El patrón ya no se escribe aquí: va en el paso 2 de la pantalla de
      verificar, que es donde se usa. Aquí queda solo la regla con la que se
      juzga, que es otra cosa y se fija una vez por cliente. */
@@ -463,6 +473,7 @@ function ataCriterioV(){
   campo("cvTol","tolRef"); campo("cvTolN","tolRefNom"); campo("cvDiv","div"); campo("cvRegla","regla");
   campo("cvTrm","tramosMin");
   campo("cvPer","periodicidad");
+  campo("cvPerV","periodicidadVerif");
 }
 
 /* Imprimir en ventana propia, no la página. Imprimir la página dependía de las

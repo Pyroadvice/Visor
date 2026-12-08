@@ -11,7 +11,7 @@ Habla en **español**, tono técnico y directo.
 |---|---|
 | `index.html` | Portal: elige herramienta |
 | `visor.html` | Verificación de alturas, versión completa: foto, vídeo, en vivo, cámaras, calibración, bloque técnico |
-| `basico.html` | Lo mismo en versión reducida: medir y, tras la pestaña Ajustes, cámaras, perfiles, calibrar, ensayos y datos |
+| `basico.html` | Lo mismo en versión reducida: medir y, tras la pestaña Ajustes, equipos, ensayos y datos |
 | `cronometro.html` | Verificación de cronómetros contra UTC, versión completa: criterio por tramos, regla de decisión, presupuesto de incertidumbre, servidores de tiempo |
 | `crono-basico.html` | Lo mismo en versión reducida: identificar el equipo, tomar los puntos y emitir el registro, y tras el botón Ajustes los intervalos y el error máximo admisible |
 | `crono.js` | **El motor del cronómetro**: fuentes UTC, incertidumbre, criterio, regla de decisión, resultados, registro, el editor de criterio e intervalos (`uiCriterio`/`ataCriterio`) y el lector del display (`leeDisplay`) |
@@ -36,6 +36,13 @@ técnico, trazabilidad— y donde se audita el método, pero el ensayo se hace c
 la reducida: cuando un arreglo de interfaz valga para las dos, se pone en las
 dos; cuando haya que elegir dónde invertir el cuidado, es ahí. Esto no afecta
 al cálculo, que es el mismo archivo para las dos.
+
+**Y la completa va camino de quedarse obsoleta**, también dicho por el usuario
+(diciembre de 2026): «no es la que se va a utilizar». Mientras exista, lo que se
+toque en un `.js` compartido tiene que seguir funcionando en ella —se carga en
+las dos y un fallo ahí rompe el banco de trabajo—, pero las mejoras de interfaz
+van a la reducida y **no se trasladan a la completa por sistema**. Retirarla o
+congelarla es decisión suya: no la borres ni la dejes de cargar sin hablarlo.
 
 El cronómetro se desarrolla en su propia conversación y no comparte código
 con los visores: si trabajas en los visores, no lo toques, y al revés. Son
@@ -167,6 +174,79 @@ Comprobado en jsdom el recorrido entero en las dos páginas, con escena
 sintética: el ajuste recupera f = 1500,0 px con rms 0,000 px, el perfil queda
 atado a la cámara, la cámara queda elegida y la fila pasa a ofrecer
 «recalibrar».
+
+**En la reducida, Ajustes son tres pestañas: Cámaras · Ensayos · Datos.** Eran
+cinco —Cámaras, Perfiles, Calibrar, Ensayos, Datos— y el usuario lo dijo así:
+«se repiten acciones y hay demasiadas pestañas». Tenía razón en lo concreto:
+
+- **Cámaras y Perfiles eran la misma lista dicha dos veces.** Para un objetivo
+  de este móvil había una fila en cada pestaña con el mismo nombre, una con
+  «calibrar» y otra con «verificar». Como un objetivo tiene una sola
+  calibración y su zoom es fijo, cámara y perfil son **una sola fila**.
+- **Calibrar ya no era una pestaña de verdad**: `uiCalibB()` pintaba la banda
+  del asistente, así que la mitad de las veces *era* el paso 3-4 del alta. Ahora
+  no tiene botón de pestaña: se llega desde la fila del equipo («calibrar»,
+  «recalibrar») o desde «Añadir». Mientras se calibra, la pestaña resaltada es
+  Cámaras. Tras guardar una calibración fuera del asistente **se vuelve a la
+  lista**: quedarse en la pantalla de calibrar, ya vacía, era un callejón.
+- **El ciclo de vida de un objetivo estaba en tres sitios**: se añadía en
+  Cámaras, se verificaba en Perfiles y se usaba en Medir.
+
+**Cada fila es una cámara** (`equipos()`): una cámara (lente) de este
+dispositivo con su calibración, o una cámara ajena calibrada desde foto o vídeo.
+
+**La pestaña y la lista se llaman «Cámaras», y todo va en femenino**
+(«calibrada», «verificada»), por decisión del usuario: se habla de cámaras. Se
+llamaron «Equipos» una versión y por dentro siguen así —`S.sub="equipos"`,
+`equipos()`, `estadoEquipo()`, `uiEquipos()`—, que son nombres de código y no se
+leen. **«Equipo» sí se queda en los registros y en la verificación**: allí es el
+término metrológico —equipo de medida, equipo patrón, estado del equipo— y
+significa el conjunto que mide, no una fila de esta lista. **Todo perfil sale
+una vez**: el que no es la calibración de ninguna cámara existente aparece como
+fila propia —cámara ajena, objetivo borrado o calibración que no se usa—, así
+que nada queda escondido sin poder verse ni borrarse.
+
+**Y cada fila lleva una acción, la siguiente que toca** (`estadoEquipo()`): sin
+calibrar → «calibrar»; calibrada sin verificar → «verificar»; verificada APTO y
+en plazo → «medir»; verificada con otro veredicto, o fuera de plazo →
+«verificar». El resto va detrás de «⋯». Verificar es **recomendado, no
+obligatorio** —decisión del usuario—, por eso «medir» sigue a mano en «⋯» y en el
+selector de la pantalla de medir.
+
+**La verificación se anota en el perfil al emitir su registro** (`p.verif`,
+desde `vfImp` en `verif.js`): fecha y veredicto, el que sea. Un NO CONCLUYENTE
+también es una verificación hecha, y la lista tiene que decirlo así en vez de
+seguir enseñando la anterior. Emitir el registro es lo que deja constancia, por
+eso es ahí y no al marcar puntos.
+
+**Repetir la verificación tiene su propio plazo** (`periodicidadVerif`, «Repetir
+la verificación cada», en el editor de criterio), vacío por omisión. El usuario
+pidió recomendarla «según criterio del cliente atendiendo al uso». **No es el
+mismo plazo que `periodicidad`**, que es el de la calibración y sale en el
+registro como «Antigüedad de la calibración»; por eso esa etiqueta pasó de
+«Periodicidad del plan» a «Recalibrar cada»: al lado de la otra no decía de qué
+plan. Vacío, la lista informa la fecha y no juzga; fijado y vencido, la fila
+dice «repetir antes del …», con la fecha límite, en ámbar y su acción vuelve a ser
+«verificar».
+
+**El asistente termina ofreciendo verificar**, en las dos páginas porque
+`alta.js` es compartido: «Verificar ahora · Medir con ella · Volver a la
+lista». Con una condición escrita que no es adorno: **contra referencias
+distintas de las que calibraron**. Con las mismas marcas sale bien por
+construcción, porque el ajuste se hizo para encajar con ellas, y encadenar la
+verificación justo detrás del ajuste, en el mismo sitio, invita a hacer
+exactamente eso. Si no hay más remedio, que se anote en observaciones.
+
+La completa **conserva sus pestañas de siempre**: el usuario pidió la
+reorganización solo para la reducida, que es la de campo, y la completa navega
+distinto (`S.modo`). Las dos comparten almacén, así que lo que se crea en una
+sale en la otra.
+
+Comprobado en jsdom con un almacén realista —objetivo verificado, objetivo sin
+calibrar, cámara ajena, una calibración duplicada de las de antes y una huérfana
+de un objetivo borrado—: las cinco filas con su estado y su acción, el plazo de
+verificación, el menú «⋯», las cuatro acciones, la anotación al emitir el
+registro y la recalibración que sustituye y borra la verificación.
 
 **Lo que está resaltado en el selector de cámara es lo que abre el botón.** Se
 lee con `camaraElegida()`, nunca con `S.camaraId` a pelo. El `<option>` solo
@@ -335,10 +415,23 @@ lo que no se admite es callarlo.
 pequeña que se haya marcado de paso: en alturas pequeñas la incertidumbre
 relativa se dispara sin que nada vaya mal.
 
-**Calibrar una cámara en vivo sustituye su calibración anterior**, preguntando
-antes. Dos perfiles del mismo uso y la misma cámara no se eligen: el modelo
-toma el primero que encuentra, que es el viejo, y una recalibración podía no
-surtir efecto sin que nada lo dijera.
+**Un objetivo tiene una sola calibración: recalibrar la sustituye o no se
+guarda.** Lo decidió el usuario: el zoom de un objetivo es fijo y no se toca
+desde la aplicación, así que no hay dos calibraciones legítimas del mismo. Antes
+se ofrecía «conservar las dos», y con dos el modelo seguía usando la **vieja**
+(`perfilDeCamara()` toma la primera que encuentra): la recalibración no surtía
+efecto y nada lo decía. La completa además prometía «tendrás que elegir a mano
+cuál usas», y tampoco era verdad: al abrir la lente se reponía la primera.
+Ahora, en las dos páginas, se sustituye o no se guarda. En la reducida vale
+también para una **cámara ajena** que se recalibra desde su fila
+(`S.calib.sustituyeId`), que antes creaba un perfil nuevo al lado. Y al
+sustituir **se borra la verificación** anotada: una verificación vale para la
+calibración que verificó.
+
+Los duplicados que ya existan de antes salen en la lista de equipos como
+«no se usa (del …): X mide con la del …», con las dos fechas y en ámbar.
+**No se dice cuál es la vieja**: las creadas con el antiguo «conservar las dos»
+son justamente las nuevas, y la que se usa es la primera.
 
 **La pantalla no se apaga mientras hay una fuente en vivo** (`despiertaPide()`
 y `despiertaSuelta()`, en `pantalla.js`). Midiendo se mira por la pantalla sin
@@ -593,8 +686,9 @@ usuario y la respuesta es que sí y que no: lo que se somete a prueba es el
 conjunto que va a medir —un objetivo de un aparato con un perfil aplicado—,
 pero el perfil es la pieza que lleva las constantes. Así que la verificación se
 lanza desde donde se elige el perfil: en la reducida, la acción «verificar» de
-su fila en Ajustes·Perfiles; en la completa, el botón «Verificar este perfil»
-junto al selector de Ajustes. **En la completa no va en la lista de Calibrar**,
+su fila en Ajustes·Cámaras; en la completa, el botón «Verificar este perfil»
+junto al selector de Ajustes. Y desde el final del asistente de alta, que la
+ofrece sin obligar. **En la completa no va en la lista de Calibrar**,
 aunque sea donde están los perfiles: esa pantalla hace `return` en cuanto hay
 cámara en vivo, y una verificación con el móvil en la mano es precisamente lo
 que no lo tendría a la vista. El botón aplica el perfil, lleva a la pantalla

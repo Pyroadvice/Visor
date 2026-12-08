@@ -2900,12 +2900,18 @@ function enlaza(){
        antes de sustituir, y quien quiera conservar la anterior puede. */
     const previo = enVivo ? perfilDe(S.calib.camaraId,"vivo") : null;
     let sustituir=false;
+    /* UN OBJETIVO, UNA CALIBRACIÓN, igual que en la reducida y por decisión
+       del usuario: el zoom de un objetivo es fijo. «Conservar las dos»
+       prometía elegir a mano cuál usar, y no era verdad: al abrir la lente se
+       reponía siempre la primera, que es la vieja, y la nueva no surtía
+       efecto. Ahora se sustituye o no se guarda. */
     if(previo){
-      sustituir = confirm("«"+nombreCamara(S.calib.camaraId)+"» ya tiene una calibración en vivo"
+      if(!confirm("«"+nombreCamara(S.calib.camaraId)+"» ya tiene una calibración en vivo"
         +(previo.datos?" del "+new Date(previo.datos.fecha).toLocaleDateString("es-ES"):"")
         +(previo.datos?", con "+fmt(previo.datos.rms,2)+" px de error de ajuste":"")+".\n\n"
-        +"Aceptar: sustituirla por esta.\n"
-        +"Cancelar: conservar las dos (tendrás que elegir a mano cuál usas).");
+        +"Se sustituye por esta: una cámara tiene una sola calibración y la anterior deja de usarse. "
+        +"Si estaba verificada, habrá que volver a verificarla.\n\n¿Sustituirla?")) return;
+      sustituir = true;
     }
     if(o.delta===null && S.calib.origen!=="archivo"
        && !confirm("No hay lectura del inclinómetro, así que se guardará con δ = 0.\n\n"
@@ -2927,7 +2933,10 @@ function enlaza(){
       datos:registroCalib(o),
       note:"Ajuste de "+o.n+" puntos, rms "+fmt(o.rms,2)+" px, "+S.src.w+"×"+S.src.h+" px"};
     let id;
-    if(sustituir){ id=previo.id; Object.assign(previo, datos, {id, name}); }
+    /* Una verificación vale para la calibración que verificó: al sustituirla,
+    la anotación se va con ella. Si no, la lista seguiría diciendo «verificado
+    · APTO» de un ajuste que ya no existe. */
+    if(sustituir){ id=previo.id; delete previo.verif; Object.assign(previo, datos, {id, name}); }
     else { id="p"+Date.now(); S.perfiles.push(Object.assign({id,name}, datos)); }
     S.perfilId=id; guarda();
     if(altaTrasGuardar()) return;

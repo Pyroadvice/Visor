@@ -97,7 +97,7 @@ function verifCfg(){
      alta, de sobra para que una escala equivocada salte. Los que falten se
      nombran igualmente en pantalla y en el registro: es una limitación de esa
      verificación, no un detalle que se pueda callar. */
-  return Object.assign({tolRef:20, tolRefNom:"", div:5, regla:"guarda", periodicidad:"",
+  return Object.assign({tolRef:20, tolRefNom:"", div:5, regla:"guarda", periodicidad:"", periodicidadVerif:"",
                         patTipo:"", patIdent:"", hMaxRef:"", tramosMin:3}, C);
 }
 function verifCfgGuarda(C){ try{ localStorage.setItem(VERIF_KEY, JSON.stringify(C)); }catch(e){} }
@@ -649,7 +649,18 @@ function ataVerif(){
     const q=S.marks.puntos[i]; if(!q) return;
     q.hReal = (v==="" || !isFinite(+v)) ? null : +v;
     guarda(); pinta(); }));
-  on("vfImp","click",()=>imprimeDoc(registroVerifHtml(),"Registro de verificación de equipo"));
+  /* EMITIR EL REGISTRO ES LO QUE DEJA CONSTANCIA DE QUE SE VERIFICÓ, así que es
+     aquí donde el perfil apunta fecha y veredicto. La lista de equipos lo lee
+     para decir «verificada el … · APTO» y, si el cliente fija cada cuánto se
+     repite, avisar cuando toca. Se guarda el veredicto que sea, no solo APTO:
+     un NO CONCLUYENTE también es una verificación hecha, y la lista tiene que
+     decirlo así en vez de seguir enseñando la anterior. Al recalibrar se
+     borra, porque una verificación vale para la calibración que verificó. */
+  on("vfImp","click",()=>{
+    const V = verificacion(), p = perfil();
+    if(p && V && V.veredicto){ p.verif = {fecha:new Date().toISOString(), veredicto:V.veredicto}; guarda(); }
+    imprimeDoc(registroVerifHtml(),"Registro de verificación de equipo");
+  });
   on("vfSal","click",()=>{ S.verifAbre=false; pinta(); });
 }
 
