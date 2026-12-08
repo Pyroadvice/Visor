@@ -1,5 +1,5 @@
 {
-  "name": "Verificación de cronómetros",
+  "name": "Verificación de Cronómetros",
   "short_name": "Cronómetros",
   "start_url": "./cronometro.html",
   "scope": "./",
