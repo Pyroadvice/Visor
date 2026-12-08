@@ -973,14 +973,21 @@ registro. **Y se escribe a qué tolerancia se refiere** (`tolRefNom`: «F4»,
 sale el 30 %. Con el nombre en la celda —«tolerancia máxima F4 (30 %) ÷ 5»— la
 procedencia se lee ahí y sobra el párrafo que la explicaba debajo.
 
-**La regla de decisión se dice haciendo, no nombrando.** La fila se titula
-«Cómo se aplica» y dice lo que se hace —«apto solo si su error más la U de la
-medida cabe en el límite», o «se compara su error con el límite y no se le
-descuenta la U»—. «Banda de guarda» y «aceptación simple» son los nombres del
-oficio metrológico y no se entienden en una hoja que firma un operario, pero la
-regla **sí decide el veredicto**, así que no puede desaparecer del registro:
-con la misma tabla de medidas, una da APTO y la otra NO CONCLUYENTE. Con
-aceptación simple la columna de U **no se imprime**, porque no decide nada.
+**La verificación de un equipo se juzga por el error, no por la incertidumbre.**
+Lo fijó el usuario: el criterio de verificación es sobre el error cometido en
+la medida, |error| ≤ error máximo admisible, y la U de la medida no entra. El
+margen para lo que el instrumento no sabe ya va dentro del límite, que es la
+tolerancia dividida entre cinco. Hubo un selector «Cómo se aplica» con «el
+error más su U debe caber en el límite» por omisión, y daba NO CONCLUYENTE a
+puntos como +0,86 % con U de 3,67 % sobre ±4 %: el usuario lo vio en campo.
+**Se quitó el selector y `verifCfg()` fuerza `regla:"simple"` encima de lo
+guardado**, porque `ataCriterioV()` guarda la configuración entera al tocar
+cualquier campo y el valor viejo quedó escrito en los móviles. La U no se
+imprime en la pantalla ni en el registro de verificación, y la fila «Cómo se
+aplica» del registro dice «su error no debe superar el error máximo
+admisible». **No confundir con el veredicto de conformidad del ensayo**, que
+juzga el artículo y no el equipo: ese sigue comparando el intervalo medido ± U
+con el admisible.
 
 **La periodicidad del plan se deja vacía a propósito.** Ninguna norma dice cada
 cuánto se verifica una cámara: lo fija el plan de calibraciones de cada

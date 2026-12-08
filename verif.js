@@ -97,8 +97,16 @@ function verifCfg(){
      alta, de sobra para que una escala equivocada salte. Los que falten se
      nombran igualmente en pantalla y en el registro: es una limitación de esa
      verificación, no un detalle que se pueda callar. */
-  return Object.assign({tolRef:20, tolRefNom:"", div:5, regla:"guarda", periodicidad:"", periodicidadVerif:"",
-                        patTipo:"", patIdent:"", hMaxRef:"", tramosMin:3}, C);
+  /* LA REGLA ES SIEMPRE EL ERROR CONTRA EL LÍMITE, y no se elige. El criterio
+     de verificación de un equipo se fija sobre el error cometido, no sobre la
+     incertidumbre de la medida: lo dijo el usuario, y es como se verifica en
+     los planes de calibración. El margen para lo que el propio instrumento no
+     sabe ya está dentro del límite, que es la tolerancia dividida entre cinco.
+     Hubo un selector con «error más U» por omisión; se fuerza aquí, encima de
+     lo guardado, porque ese valor quedó escrito en los móviles en cuanto se
+     tocó cualquier campo del criterio. */
+  return Object.assign({tolRef:20, tolRefNom:"", div:5, periodicidad:"", periodicidadVerif:"",
+                        patTipo:"", patIdent:"", hMaxRef:"", tramosMin:3}, C, {regla:"simple"});
 }
 function verifCfgGuarda(C){ try{ localStorage.setItem(VERIF_KEY, JSON.stringify(C)); }catch(e){} }
 
@@ -769,7 +777,7 @@ function informeVerif(){
   _vFila(L,"Procedencia", "tolerancia máxima "+(V.cfg.tolRefNom?V.cfg.tolRefNom+" ":"")
     +"("+fmt(+V.cfg.tolRef,0)+" %) ÷ "+fmt(+V.cfg.div,0));
   _vFila(L,"Cómo se aplica", V.cfg.regla==="simple"
-    ? "a cada punto por separado; se compara su error con el límite y no se le descuenta la U de la medida"
+    ? "a cada punto por separado: su error no debe superar el error máximo admisible"
     : "a cada punto por separado; apto solo si su error más la U de la medida cabe en el límite");
   L.push("");
 

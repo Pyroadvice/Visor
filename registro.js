@@ -260,7 +260,7 @@ function registroVerifHtml(){
       <th>Procedencia</th><td>tolerancia máxima ${V.cfg.tolRefNom?regEsc(V.cfg.tolRefNom)+" ":""}(${
         fmt(+V.cfg.tolRef,0)} %) ÷ ${fmt(+V.cfg.div,0)}</td></tr>
     <tr><th>Cómo se aplica</th><td colspan="3">${V.cfg.regla==="simple"
-      ? "a cada punto por separado; se compara su error con el límite y no se le descuenta la U de la medida"
+      ? "a cada punto por separado: su error no debe superar el error máximo admisible"
       : "a cada punto por separado; apto solo si su error más la U de la medida cabe en el límite"}</td></tr>
   </table>
 
@@ -458,10 +458,6 @@ function uiCriterioV(){
   inadvertido, y para eso lo que importa es el margen entre la altura más baja y la más alta. Exigir el de
   100–140 % obliga a tener una referencia por encima de la distancia de observación, y no siempre la hay; con
   tres quedan 20–100 %, una relación de 5:1. Los que falten constan igualmente en el registro.</div>
-  <div class="row"><label>Cómo se aplica</label><select id="cvRegla">
-    <option value="guarda"${C.regla!=="simple"?" selected":""}>el error más su U debe caber en el límite</option>
-    <option value="simple"${C.regla==="simple"?" selected":""}>basta que el error quepa en el límite</option>
-  </select></div>
   <div class="row"><label>Recalibrar cada</label>
     <input type="number" step="1" id="cvPer" value="${regEsc(C.periodicidad)}"
       placeholder="vacío = no se juzga"><span class="u">meses</span></div>
@@ -483,7 +479,7 @@ function uiCriterioV(){
 function ataCriterioV(){
   const on=(id,ev,fn)=>{ const x=document.querySelector("#"+id); if(x) x.addEventListener(ev,fn); };
   const campo=(id,k)=>on(id,"change",e=>{ const C=verifCfg(); C[k]=e.target.value; verifCfgGuarda(C); pinta(); });
-  campo("cvTol","tolRef"); campo("cvTolN","tolRefNom"); campo("cvDiv","div"); campo("cvRegla","regla");
+  campo("cvTol","tolRef"); campo("cvTolN","tolRefNom"); campo("cvDiv","div");
   campo("cvTrm","tramosMin");
   campo("cvPer","periodicidad");
   campo("cvPerV","periodicidadVerif");
