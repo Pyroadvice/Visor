@@ -574,9 +574,10 @@ navegador de escritorio, donde esos márgenes valen 0.
 
 No bastó: siguió cortándose. Ahora además el alto de `#wrap` sale de
 `visualViewport.height` (`fijaAlto()`, variable `--alto`), que es lo que se ve de
-verdad, y **sin imagen elegida el visor se queda en el 38 %** (`#wrap.sinf`) y el
-panel toma el resto sin tope: en negro el visor no enseña nada y lo que hay que
-leer es el panel. Al elegir fuente vuelve a ocupar lo que sobra.
+verdad, y **sin imagen elegida el visor cede un 8 % del alto** (`#wrap.sinf`,
+relleno bajo el panel), de margen bajo la nota. Se probó dejarlo en un 38 % fijo
+y sobraba media pantalla: el usuario pidió «un 5-10 %». Al elegir fuente vuelve
+a ocupar lo que sobra.
 
 **La cabecera dice «Verificación Alturas»**, sin «de», redacción del usuario, y
 la lista de Ajustes · Cámaras va sin título: las pestañas ya dicen dónde estás.
