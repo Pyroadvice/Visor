@@ -16,7 +16,7 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--txt);
 /* Con viewport-fit=cover y Chrome para Android en modo de borde a borde, la
    página se pinta también debajo de la barra de navegación del sistema: sin
    este relleno, lo último del panel quedaba tapado por ella. */
-#wrap{display:flex;flex-direction:column;height:100dvh;box-sizing:border-box;
+#wrap{display:flex;flex-direction:column;height:var(--alto,100dvh);box-sizing:border-box;
   padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
 #top{display:flex;align-items:center;gap:10px;padding:8px 12px;background:var(--pan);
   border-bottom:1px solid var(--line);flex:0 0 auto}
@@ -39,6 +39,10 @@ canvas{display:block;width:100%;height:100%}
   border-radius:8px;padding:7px 10px;font-size:12.5px;display:none}
 #pan{flex:0 0 auto;max-height:52dvh;overflow:auto;background:var(--pan);
   border-top:1px solid var(--line);padding:10px 12px 22px}
+/* Sin imagen elegida el visor está en negro y no enseña nada: se queda con un
+   tercio largo y el resto es para el panel, que es lo que hay que leer. */
+#wrap.sinf #lienzo{flex:0 0 38%}
+#wrap.sinf #pan{flex:1 1 auto;max-height:none}
 h2{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--dim);
   margin:14px 0 7px;font-weight:600}
 h2:first-child{margin-top:0}
@@ -792,6 +796,8 @@ cv.addEventListener("pointermove",e=>{
 /* -------------------------------------------------------------- panel */
 function pinta(){
   if(!W) mide();
+  const sinf = S.vista==="medir" && !S.src;
+  if($("#wrap").classList.contains("sinf")!==sinf){ $("#wrap").classList.toggle("sinf",sinf); mide(); }
   if(S.src && !esVivo()) dibuja();
   $("#tbMed").className = "tb"+(S.vista==="medir"?" on":"");
   $("#tbAju").className = "tb"+(S.vista==="ajustes"?" on":"");
@@ -1893,7 +1899,14 @@ function informeEnsayo(){
 }
 
 /* ------------------------------------------------------------ arranque */
-addEventListener("resize",()=>{ mide(); if(S.src) encaja(); dibuja(); });
+/* El alto de la página es el de la ventana que de verdad se ve. `100dvh`
+   cuenta en algunos Android la franja de la barra de navegación aunque esté
+   tapada, y lo último del panel quedaba debajo de ella. */
+function fijaAlto(){ const h=(window.visualViewport&&visualViewport.height)||innerHeight;
+  document.documentElement.style.setProperty("--alto", Math.round(h)+"px"); }
+fijaAlto();
+if(window.visualViewport) visualViewport.addEventListener("resize",()=>{ fijaAlto(); mide(); if(S.src) encaja(); dibuja(); });
+addEventListener("resize",()=>{ fijaAlto(); mide(); if(S.src) encaja(); dibuja(); });
 $("#bFS").addEventListener("click",()=>fsAlterna($("#lienzo")));
 $("#fImg").addEventListener("change",e=>{
   const f=e.target.files&&e.target.files[0]; if(f) cargaImagen(f, !!S.pendCal); e.target.value=""; });

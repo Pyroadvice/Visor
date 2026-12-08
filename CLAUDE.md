@@ -572,6 +572,12 @@ y `100dvh` la cuenta: el usuario vio la nota de debajo de «Cámara, Foto, Víde
 cortada por esa barra en la primera pantalla. No se puede reproducir en un
 navegador de escritorio, donde esos márgenes valen 0.
 
+No bastó: siguió cortándose. Ahora además el alto de `#wrap` sale de
+`visualViewport.height` (`fijaAlto()`, variable `--alto`), que es lo que se ve de
+verdad, y **sin imagen elegida el visor se queda en el 38 %** (`#wrap.sinf`) y el
+panel toma el resto sin tope: en negro el visor no enseña nada y lo que hay que
+leer es el panel. Al elegir fuente vuelve a ocupar lo que sobra.
+
 **La cabecera dice «Verificación Alturas»**, sin «de», redacción del usuario, y
 la lista de Ajustes · Cámaras va sin título: las pestañas ya dicen dónde estás.
 
