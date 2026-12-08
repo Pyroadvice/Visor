@@ -6,14 +6,18 @@
 <meta name="theme-color" content="#0d1117">
 <link rel="manifest" href="app-basico.webmanifest">
 <link rel="apple-touch-icon" href="icon/visor-192.png">
-<title>Medida de alturas</title>
+<title>Verificación Alturas</title>
 <style>
 :root{--bg:#0d1117;--pan:#161b22;--line:#30363d;--txt:#e6edf3;--dim:#8b949e;
       --ok:#3fb950;--warn:#d29922;--bad:#f85149;--acc:#4493f8}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;height:100%;background:var(--bg);color:var(--txt);
   font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overscroll-behavior:none}
-#wrap{display:flex;flex-direction:column;height:100dvh}
+/* Con viewport-fit=cover y Chrome para Android en modo de borde a borde, la
+   página se pinta también debajo de la barra de navegación del sistema: sin
+   este relleno, lo último del panel quedaba tapado por ella. */
+#wrap{display:flex;flex-direction:column;height:100dvh;box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
 #top{display:flex;align-items:center;gap:10px;padding:8px 12px;background:var(--pan);
   border-bottom:1px solid var(--line);flex:0 0 auto}
 #top a{color:var(--dim);text-decoration:none;font-size:20px;line-height:1}
@@ -96,7 +100,7 @@ textarea{width:100%;min-height:80px;background:#0d1117;color:var(--txt);border:1
 <div id="wrap">
   <div id="top">
     <a href="index.html" title="Inicio">⌂</a>
-    <h1 id="tit">Medida de alturas</h1>
+    <h1 id="tit">Verificación Alturas</h1>
     <button class="tb" id="tbMed">Medir</button>
     <button class="tb" id="tbAju">Ajustes</button>
   </div>
@@ -791,7 +795,7 @@ function pinta(){
   if(S.src && !esVivo()) dibuja();
   $("#tbMed").className = "tb"+(S.vista==="medir"?" on":"");
   $("#tbAju").className = "tb"+(S.vista==="ajustes"?" on":"");
-  $("#tit").textContent = S.vista==="medir" ? "Medida de alturas" : "Ajustes";
+  $("#tit").textContent = S.vista==="medir" ? "Verificación Alturas" : "Ajustes";
   if(S.vista!=="medir"){ $("#pan").innerHTML=uiAjustes(); ataAjustes(); dibuja(); pintaFS(); return; }
   if(altaEnMarcha() && S.alta.paso===2){
     $("#pan").innerHTML = altaUI(); altaAta(); dibuja(); pintaFS(); return;
@@ -1327,7 +1331,7 @@ function menuEquipo(f,e){
 function uiEquipos(){
   if(altaEnMarcha()) return altaUI();
   const F=equipos();
-  let h = `<h2>Cámaras de medida</h2>`;
+  let h = "";
   if(!F.length) h += `<div class="nota">Ninguna todavía. Puede ser una cámara (lente) de este dispositivo,
     con su zoom, ya calibrada; o una cámara ajena calibrada a partir de una foto o un vídeo suyos.</div>`;
   else h += `<table><tr><th>Cámara</th><th>Estado</th><th></th></tr>

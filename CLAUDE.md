@@ -565,6 +565,16 @@ quede corta, en vez de ensanchar la columna para todas.
 etiqueta de debajo dice «Seleccionar Perfil Cámara Calibrada», así que el título
 repetía la palabra y no separaba nada que no estuviera claro.
 
+**La página se encoge lo que ocupen las barras del sistema** (`#wrap`, relleno
+con `env(safe-area-inset-*)`). Con `viewport-fit=cover`, Chrome para Android en
+modo de borde a borde pinta la página también debajo de la barra de navegación,
+y `100dvh` la cuenta: el usuario vio la nota de debajo de «Cámara, Foto, Vídeo»
+cortada por esa barra en la primera pantalla. No se puede reproducir en un
+navegador de escritorio, donde esos márgenes valen 0.
+
+**La cabecera dice «Verificación Alturas»**, sin «de», redacción del usuario, y
+la lista de Ajustes · Cámaras va sin título: las pestañas ya dicen dónde estás.
+
 **Un id en el HTML sale una sola vez.** Congelar y Cerrar se pintaban dos
 veces en la reducida, en Imagen y otra vez en Cámara, con los mismos `bFre` y
 `bCie`: `on()` ata solo al primero, así que el segundo par eran botones muertos
