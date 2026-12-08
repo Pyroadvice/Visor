@@ -524,8 +524,9 @@ pantalla —«Fijar el origen», que es *pulsa aquí ahora*—, y dos verdes lle
 significados distintos a la vez se leen mal. El filo dice *esto está activo* sin
 disputarle el sitio al otro.
 
-**Sin ninguna cámara definida, el botón lleva a Ajustes · Cámaras**, no a la
-versión completa. Mandar a la completa era de cuando aquí no se podían crear ni
+**Sin ninguna cámara definida, el botón dice «Añadir Cámara» y abre el asistente
+de alta** (paso 1, en Ajustes · Cámaras), no la versión completa; antes decía
+«Ir a Ajustes» y dejaba en la lista, a un toque más del único paso posible. Mandar a la completa era de cuando aquí no se podían crear ni
 calibrar cámaras; desde `alta.js` el alta está en la reducida («Añadir una
 cámara»), así que el texto y el destino apuntaban a un sitio donde ya no hace
 falta ir. El id `bAju` se pinta en dos ramas de `pinta()` que nunca coexisten

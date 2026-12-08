@@ -844,7 +844,7 @@ function pinta(){
       h += `<div class="ver v-no">No hay ninguna cámara definida.</div>
       <div class="nota">Crear cámaras en Ajustes · Cámaras, o traerlas de otro equipo a través de
       Ajustes · Datos.</div>
-      <div class="bt"><button class="p" id="bAju">Ir a Ajustes</button></div>`;
+      <div class="bt"><button class="p" id="bAju">Añadir Cámara</button></div>`;
     } else {
       const pc = perfilDeCamara(camaraElegida());
       h += `<div class="nota">Pulsar <b>CÁMARA</b> para utilizar imágenes directamente de las cámaras del
@@ -893,7 +893,7 @@ function pinta(){
   else if(!S.camaras.length){
     h += `<div class="ver v-no">No hay ninguna cámara definida.</div>
     <div class="nota">Crear cámaras en Ajustes · Cámaras, o traerlas de otro equipo a través de Ajustes · Datos.</div>
-    <div class="bt"><button class="p" id="bAju">Ir a Ajustes</button></div>`;
+    <div class="bt"><button class="p" id="bAju">Añadir Cámara</button></div>`;
   } else {
     /* Se llama «perfil de cámara» y no «cámara» porque es lo que decide la
        medida: una cámara sin calibrar no mide, y la opción enseña el perfil
@@ -1057,9 +1057,9 @@ function ata(){
     perfilParaFuente("vivo"); await abreCamara(S.camaraId); });
   on("bAbr","click",()=>{ cierraVideo(); abreCamara(camaraElegida()); });
   /* Sin ninguna cámara definida, el único paso posible es darla de alta, y eso
-     está en Ajustes · Cámaras («Añadir cámara (lente) de este dispositivo»). Antes este botón mandaba a
+     está en Ajustes · Cámaras, y el botón «Añadir Cámara» entra directo en el asistente. Antes mandaba a
      la versión completa, que es de cuando aquí no se podían crear ni calibrar. */
-  on("bAju","click",()=>{ S.vista="ajustes"; S.sub="equipos"; pinta(); });
+  on("bAju","click",()=>{ S.vista="ajustes"; S.sub="equipos"; altaEmpieza(); });
   on("bImg","click",()=>{ S.pendCal=false; $("#fImg").click(); });
   on("bVid","click",()=>{ S.pendCal=false; $("#fVid").click(); });
   on("vPos","input",e=>{ const v=$("#vfile"); v.currentTime=+e.target.value; });
