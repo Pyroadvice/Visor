@@ -29,6 +29,8 @@ Habla en **español**, tono técnico y directo.
 | `verif.js` | Verificación de funcionamiento: tramos, criterio, estado del equipo, veredicto y **la pantalla de verificar** (`uiVerif()`, `uiVerifPlegado()`, `ataVerif()`), compartida por las dos páginas |
 | `registro.js` | **Los tres registros en hoja**: ensayo, verificación y certificado, más los datos de emisión |
 | `registro.css` | Estilos de los registros impresos de los visores |
+| `grabacion.js` | **Grabación del ensayo**, módulo opcional de la reducida: grabar, guardar en el móvil, reproducir con marcas y avanzar fotograma a fotograma. Solo aparece con `PM_PERMISOS.grabacion === true` |
+| `permisos-taller.js` | Abre en el taller las funciones que en clientes van por licencia. **No se copia a Pyromanager** |
 
 **La que se usa sobre el terreno es la reducida** (`basico.html`). Lo dijo el
 usuario. La completa sigue siendo el banco de trabajo —foto, vídeo, bloque
@@ -74,6 +76,30 @@ ajuste.** Si tocas uno, has tocado las dos páginas: compruébalo en las dos.
 Los `.js` compartidos esperan de la página que los usa: `S`, `perfil()`,
 `tiltUsado()`, `rollUsado()`, `vacio()`, `fmt()`, `ROLL_AVISO`. El contrato
 está escrito en la cabecera de cada archivo.
+
+## Visor es el taller; los clientes usan Pyromanager
+
+Los clientes **no usan Visor**. Usan Pyromanager (repositorio privado,
+`app.pyroadvice.es`), que solo recibe **versiones cerradas** de Visor cuando el
+usuario las aprueba: se copian los archivos de la reducida, se sube la versión
+0.XX y se publica. Allí viven las cuentas, la licencia firmada, el límite de
+teléfonos y el permiso por cliente. Por eso:
+
+- **Lo que se publica en Visor no llega a los clientes** hasta ese paso, y los
+  probadores prueban la versión de Pyromanager. Visor puede verse a medias.
+- **Nada de claves, licencias ni lógica de cuentas en Visor.** Una función de
+  pago se escribe como **módulo aparte** que la reducida carga si existe y
+  enseña solo si `window.PM_PERMISOS.<función> === true`. En Pyromanager ese
+  objeto lo rellena la licencia; aquí, `permisos-taller.js`.
+- **La comprobación es estricta**: sin permiso explícito, la función no
+  aparece. Si un módulo llega a algún sitio donde nadie rellenó el permiso,
+  queda cerrado, no abierto. Y `permisos-taller.js` solo actúa en
+  `*.github.io` o en local, y no pisa un `PM_PERMISOS` que ya exista: aunque se
+  copiara por descuido a `app.pyroadvice.es`, no abriría nada.
+- La protección de verdad —que el código de pago no se descargue sin permiso—
+  es de Pyromanager, no de la bandera.
+- No muevas Visor a otro alojamiento ni lo hagas privado por esto: no hace
+  falta.
 
 ## El modelo, en una línea
 
@@ -741,6 +767,52 @@ impresión. Es el primer paso del control de versiones; los otros dos —copias
 congeladas `/vN/` y que el cliente apruebe el paso de una versión a otra— siguen
 en Pendiente.
 
+**La grabación se graba limpia y las marcas se ponen después** (`grabacion.js`).
+Lo que quiere el usuario es un vídeo que enseñe el funcionamiento con las
+referencias, y poder ir al momento de máxima altura y capturarlo. Grabar el
+lienzo con las líneas impresas las fijaría antes del disparo —si estaban mal,
+el vídeo queda mal para siempre— y no se podría volver a medir sobre él. Se
+graba el flujo de la cámara con `MediaRecorder`, que lo codifica el teléfono a
+calidad completa, y se reproduce en la pantalla de medir como una fuente de
+vídeo más, con las marcas de la página encima.
+
+Cuatro cosas que lo hacen medible y no solo vistoso:
+- **La inclinación se graba con el vídeo**: muestras del inclinómetro cada
+  0,1 s con su tiempo, y al moverse por el vídeo se interpola y se escribe en
+  `phiManual`/`rollManual`, que es lo que `tiltLeido()` devuelve fuera del
+  directo. El modelo no sabe que viene de un vídeo. Al congelar un fotograma se
+  fija la de ese instante (`S.src.t`) sin esperar al evento del vídeo, que
+  puede no haber llegado.
+- **Una grabación propia no es un archivo ajeno** (`origen:"grabacion"`, no
+  `"archivo"`): se mide con el perfil **de la cámara que grabó**, no con un
+  perfil de vídeo. Si esa calibración se sustituyó después, se usa la actual y
+  se avisa.
+- **Las marcas que había al parar se guardan con la grabación** y vuelven al
+  abrirla: son de la misma imagen.
+- **Paso de un fotograma** (◀ 1 · 1 ▶, a 1/fps de la cámara o 1/30 s) y
+  reproducir/pausa. Están en la página, no en el módulo, porque sirven igual
+  para un vídeo de archivo. La duración sale de la grabación cuando el vídeo no
+  la declara: el WebM que graba Chrome dice `Infinity`. Por eso se prefiere
+  mp4, que además se puede recorrer con precisión.
+
+Se guarda **solo en el móvil** (IndexedDB `vpd-grab`), con almacenamiento
+persistente pedido. No pasa por ningún servidor: el usuario no quiere tener
+acceso a las imágenes de sus clientes. Se descarga como dos archivos, el vídeo
+y un JSON con inclinaciones, cámara, perfil, distancia, marcas y versión. Si
+`cierraCamara()` llega con la grabación en marcha, primero la para
+(`grabParaSiGraba()`): con la pista parada antes, el último trozo se pierde.
+
+`cargaVideo()` pasa ahora por `abreVideoURL(url, extra, luego)`, que es lo que
+usa también el módulo: una sola forma de poner un vídeo en el lienzo.
+
+Comprobado en jsdom (`/tmp/tv/grab.js`, con `MediaRecorder` simulado y
+`fake-indexeddb`): permisos en sus cinco casos, grabar, guardar, reabrir con
+perfil y marcas, inclinación por instante, medida sobre el vídeo, paso de
+fotograma, congelar, cerrar grabando, lista y borrar; y que un vídeo de archivo
+sigue entrando con su perfil de vídeo, con módulo y sin él. **Sin probar en un
+aparato real**: ni el formato que elige cada navegador, ni la precisión al
+recorrer el vídeo, ni iPhone.
+
 **No se llama certificado, se llama registro** (`registroCalibHtml()`). Un
 certificado lo emite un laboratorio acreditado; esto lo emite quien calibra su
 propio equipo. Llamarlo certificado invita a archivarlo como si acreditara
@@ -1187,6 +1259,13 @@ sin contrastar contra fotos de cronómetros reales** y así está marcada en
 pantalla y en el registro.
 
 ## Pendiente
+
+- **Grabación, fases siguientes**: capturar el fotograma con marcas a la
+  resolución del vídeo, banda de datos, JSON y huella SHA-256, enlazada al
+  registro; y exportar el vídeo con las marcas impresas. Antes, probar las
+  fases 1 y 2 en Android y en un iPhone. Si en clientes la grabación tiene que
+  guardarse como evidencia en su registro, el almacenamiento se decide en
+  Pyromanager, no aquí.
 
 - **Poder usar la aplicación en otro idioma**: inglés y español seguro, y
   posiblemente italiano y francés. Lo pidió el usuario y conviene pensarlo

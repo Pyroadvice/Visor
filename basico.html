@@ -138,7 +138,12 @@ textarea{width:100%;min-height:80px;background:#0d1117;color:var(--txt);border:1
 <script>
   var VIS_V = (function(){ var t = Date.parse(document.lastModified);
                            return isFinite(t) ? "?v=" + t : ""; })();
-  ["modelo","ensayos","calib","datos","version","pantalla","alta","verif","registro"]
+  /* Los dos últimos son opcionales: `permisos-taller` solo existe en Visor y
+     `grabacion` es una función que en clientes va por licencia. Si no están,
+     el navegador da un 404 y la página funciona igual: todo lo que los usa se
+     pregunta antes si existen. */
+  ["modelo","ensayos","calib","datos","version","pantalla","alta","verif","registro",
+   "permisos-taller","grabacion"]
     .forEach(function(f){ document.write('<scr'+'ipt src="'+f+'.js'+VIS_V+'"><\/scr'+'ipt>'); });
 </script>
 <script>
@@ -506,6 +511,9 @@ async function abreCamara(camId){
 }
 let raf=0;
 function cierraCamara(){
+  /* Una grabación en marcha se cierra antes de parar la pista: parada con el
+     grabador vivo, el último trozo queda sin cerrar. */
+  if(typeof grabParaSiGraba==="function") grabParaSiGraba();
   despiertaSuelta();
   const v=$("#vid");
   if(v.srcObject){ v.srcObject.getTracks().forEach(t=>t.stop()); v.srcObject=null; }
@@ -579,20 +587,34 @@ function cargaImagen(file, aCalibrar){
   img.src=URL.createObjectURL(file);
 }
 function cargaVideo(file, aCalibrar){
+  abreVideoURL(URL.createObjectURL(file), {origen:"archivo"}, ()=>tras(aCalibrar, "video"));
+}
+/* Abrir un vídeo como fuente. Separado de cargaVideo() porque también lo usa
+   el módulo de grabación (`grabacion.js`) para reproducir lo grabado, con
+   `extra` diciendo de dónde viene: una sola forma de poner un vídeo en el
+   lienzo, no dos. */
+function abreVideoURL(url, extra, luego){
   const v=$("#vfile");
   v.onloadeddata=()=>{
+    v.onloadeddata=null;
     cierraCamara();
-    S.src={kind:"video", el:v, w:v.videoWidth, h:v.videoHeight, origen:"archivo"};
+    S.src=Object.assign({kind:"video", el:v, w:v.videoWidth, h:v.videoHeight}, extra||{});
     v.currentTime=0;
     despiertaPide();
     const bucle=()=>{ if(esVideo()){ dibuja(); rafV=requestAnimationFrame(bucle); } };
     cancelAnimationFrame(rafV); bucle();
-    tras(aCalibrar, "video");
+    if(luego) luego();
   };
   v.onerror=()=>alert("No he podido abrir ese vídeo.");
-  v.src=URL.createObjectURL(file);
+  v.src=url;
   v.load();
 }
+/* La duración del vídeo. Un WebM grabado en Chrome no la declara (sale
+   Infinity), así que se prefiere la que se midió al grabar. */
+const durVideo = () => { const d=(S.src&&S.src.dur)||$("#vfile").duration; return isFinite(d)&&d>0 ? d : 0; };
+/* Paso de un fotograma, para clavar el punto más alto. Sin dato de la cámara
+   se toma 1/30 s, que es lo que graban casi todos los móviles. */
+const pasoVideo = () => 1/((S.src&&S.src.rec&&S.src.rec.fps)||30);
 let rafV=0;
 function cierraVideo(){
   despiertaSuelta();
@@ -621,8 +643,15 @@ function congelaVideo(){
   const c=document.createElement("canvas");
   c.width=S.src.w; c.height=S.src.h;
   c.getContext("2d").drawImage(S.src.el,0,0);
+  /* Se conserva de dónde viene: un fotograma de una grabación propia sigue
+     siendo de esta cámara, con su perfil y la inclinación de ese instante. */
+  const o=S.src, t=o.el.currentTime||0;
   cierraVideo();
-  S.src={kind:"img", el:c, w:c.width, h:c.height, origen:"archivo"};
+  S.src={kind:"img", el:c, w:c.width, h:c.height, origen:o.origen||"archivo"};
+  /* Y se fija su inclinación aquí, sin esperar al evento del vídeo: si se
+     congela justo después de avanzar un fotograma, ese evento puede no haber
+     llegado y valdría la del fotograma anterior. */
+  if(o.rec){ S.src.rec=o.rec; S.src.t=t; if(typeof grabAplicaTilt==="function") grabAplicaTilt(); }
   pinta();
 }
 
@@ -834,9 +863,12 @@ function pinta(){
   </div>
   ${(hayFuente && !esVivo())?`<div class="bt"><button id="bCie">Cerrar</button></div>`:""}
   ${esVideo()?`<div class="row"><label>Fotograma</label>
-    <input type="range" id="vPos" min="0" max="${($("#vfile").duration||0).toFixed(2)}" step="0.04"
+    <input type="range" id="vPos" min="0" max="${durVideo().toFixed(2)}" step="0.01"
       value="${($("#vfile").currentTime||0).toFixed(2)}"></div>
-    <div class="bt"><button class="p" id="vFre">Congelar este fotograma</button></div>`:""}`;
+    <div class="bt"><button class="mini" id="vAtr">◀ 1</button><button class="mini" id="vPla">${
+      $("#vfile").paused?"▶ Reproducir":"❚❚ Pausa"}</button><button class="mini" id="vAde">1 ▶</button></div>
+    <div class="bt"><button class="p" id="vFre">Congelar este fotograma</button></div>`:""}
+  ${typeof grabUIFuente==="function"?grabUIFuente():""}`;
   /* SIN FUENTE NO HAY NADA QUE CONFIGURAR: ni perfil de cámara, ni ensayo, ni
      marcas, ni informe. Enseñarlo todo de entrada era lo que hacía creer que
      la aplicación ya estaba midiendo. Lo único que se deja es lo que explica
@@ -857,6 +889,7 @@ function pinta(){
     }
     if(S.liveErr)  h += `<div class="ver v-no">${S.liveErr}</div>`;
     if(S.camFrontal) h += `<div class="ver v-no">Se ha abierto la cámara <b>frontal</b>, no la trasera.</div>`;
+    if(typeof grabUILista==="function") h += grabUILista();
     $("#pan").innerHTML = h; ata(); pintaFS(); return;
   }
 
@@ -913,6 +946,7 @@ function pinta(){
        después se gobierna la imagen. */
     if(esVivo() && !S.verifAbre) h += `<div class="bt">
       <button class="n" id="bFre">Capturar Instantánea</button><button id="bCie">Cerrar</button></div>`;
+    if(esVivo() && !S.verifAbre && typeof grabUIVivo==="function") h += grabUIVivo();
     if(!pA) h += `<div class="ver v-no">Esta cámara no está calibrada: las alturas serían falsas.</div>
       <div class="nota">Calíbrala en Ajustes · Cámaras.</div>`;
     /* Congelar y Cerrar ya están arriba, en Imagen. Repetirlos aquí con el
@@ -1069,6 +1103,18 @@ function ata(){
   on("bImg","click",()=>{ S.pendCal=false; $("#fImg").click(); });
   on("bVid","click",()=>{ S.pendCal=false; $("#fVid").click(); });
   on("vPos","input",e=>{ const v=$("#vfile"); v.currentTime=+e.target.value; });
+  /* Al soltar se repinta, para que las alturas de la tabla sean las del
+     fotograma que se ve. Mientras se arrastra no: repintar reemplaza el
+     deslizador y cortaría el gesto. */
+  on("vPos","change",()=>pinta());
+  const salta=dt=>{ const v=$("#vfile"); v.pause();
+    v.currentTime=Math.max(0, Math.min(durVideo()||v.currentTime+dt, v.currentTime+dt));
+    v.addEventListener("seeked",()=>pinta(),{once:true}); };
+  on("vAtr","click",()=>salta(-pasoVideo()));
+  on("vAde","click",()=>salta(pasoVideo()));
+  on("vPla","click",()=>{ const v=$("#vfile");
+    if(v.paused){ v.play().catch(()=>{}); v.onpause=()=>{ v.onpause=null; pinta(); }; } else v.pause();
+    pinta(); });
   on("vFre","click",congelaVideo);
   on("pSel","change",e=>{ S.perfilId=e.target.value; guarda(); pinta(); });
   $$(".sg").forEach(el=>el.addEventListener("click",e=>{
@@ -1084,6 +1130,7 @@ function ata(){
   on("iPhi","change",e=>{ S.med.phiManual=numDe(e.target.value); guarda(); pinta(); });
   on("iRoll","change",e=>{ S.med.rollManual=numDe(e.target.value); guarda(); pinta(); });
   on("bFre","click",congela);
+  if(typeof grabAta==="function") grabAta();
   on("bCie","click",()=>{ cierraCamara(); S.src=null; pinta(); });
   on("iD","change",e=>{ S.med.d=+e.target.value||0; guarda(); pinta(); });
   on("iDM","change",e=>{ S.med.dModo=e.target.value; guarda(); pinta(); });
@@ -1183,6 +1230,7 @@ function pintaFS(){
        verde de «fijar». */
   bar.innerHTML =
     (esVivo() ? `<button class="n" data-fs="cap">Capturar</button>` : "")
+    + (typeof grabFS==="function" ? grabFS() : "")
     + `<button class="${S.sel===-1?"p":""}" data-fs="o">Origen</button>`
     + S.marks.puntos.map((q,i)=>`<button class="${S.sel===i?"p":""}" data-fs="p${i}">${i+1}</button>`).join("")
     + `<button class="g" data-fs="fijar"${dentro()?"":" disabled"}>Fijar</button>`
@@ -1198,6 +1246,7 @@ function pintaFS(){
     if(k==="o"){ S.sel=-1; pinta(); return; }
     if(k[0]==="p"){ S.sel=+k.slice(1); pinta(); return; }
     if(k==="cap"){ congela(); return; }
+    if(k==="grab"){ grabAlterna(); return; }
     if(k==="fijar") return fijaAqui();
     if(k==="quitar"){
       if(S.sel===-1) S.marks.origen=null;
