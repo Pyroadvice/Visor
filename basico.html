@@ -1151,7 +1151,7 @@ function ata(){
   /* Crear un perfil de ensayo sin salir a buscarlo: abre Ajustes · Ensayos con
      el editor de uno nuevo ya abierto, el mismo que pinta el botón de allí. */
   on("ensCrea","click",()=>{ S.vista="ajustes"; S.sub="ensayos";
-    S.edEns={id:"", nombre:"", cat:"", hNom:null, tol:20, angulos:"", alturas:"", d:null}; pinta(); });
+    S.edEns={id:"", nombre:"", cat:"", hNom:null, tol:20, angulos:"", alturas:"", d:null}; S._irEditor=true; pinta(); });
   on("ens","change",e=>{
     const id=e.target.value;
     /* Quitar la configuración tiene que quitar lo que trajo. Antes solo se
@@ -1576,14 +1576,14 @@ function uiEnsayos(){
       <td class="n">${q.hNom?fmtEtiq(+q.hNom)+" m ±"+fmt(+q.tol,0)+"%":"—"}</td>
       <td style="color:var(--dim);font-size:12px">${[q.angulos?q.angulos+"°":"", q.alturas?q.alturas+" m":"",
         q.d?fmtEtiq(+q.d)+" m":""].filter(Boolean).join(" · ")||"—"}</td>
-      <td><button class="mini ed" data-id="${q.id}">editar</button>
+      <td><button class="mini ed${e&&e.id===q.id?" p":""}" data-id="${q.id}">${e&&e.id===q.id?"editando":"editar"}</button>
         <button class="mini bEns" data-id="${q.id}">borrar</button></td></tr>`).join("")}</table>
     <div class="bt"><button id="enLis">Listado para archivar</button></div>`
     : `<div class="nota">Ninguna todavía. Una configuración guarda lo que define el control de un artículo o de una
        familia: altura declarada, tolerancia y las líneas que deben verse.</div>`;
   h += `<div class="bt"><button class="p" id="enN">Nuevo Perfil de Ensayos</button></div>`;
   if(e){
-    h += `<h2>${e.id?"Editar":"Configuración de nuevo Perfil de Ensayos"}</h2>
+    h += `<h2 id="edTit">${e.id?"Editar «"+(e.nombre||"").replace(/</g,"&lt;")+"»":"Configuración de nuevo Perfil de Ensayos"}</h2>
     <div class="row"><label>Nombre</label><input type="text" id="edN" value="${(e.nombre||"").replace(/"/g,"&quot;")}"></div>
     <div class="row"><label>Categoría</label><input type="text" id="edC" value="${(e.cat||"").replace(/"/g,"&quot;")}" placeholder="F1…F4, T, P"></div>
     <div class="row"><label>Altura declarada</label><input type="number" step="0.1" id="edH" value="${e.hNom??""}" placeholder="vacío = sin criterio"><span class="u">m</span></div>
@@ -1742,10 +1742,15 @@ function ataAjustes(){
   on("cGua","click",guardaCalib);
 
   /* ensayos */
+  /* EL EDITOR SE ABRE DEBAJO DE LA LISTA, así que se lleva la vista hasta él.
+     Sin esto, en el móvil «editar» parecía no hacer nada: el editor estaba
+     abierto, pero fuera de la pantalla. Lo vio el usuario. */
   $$(".ed").forEach(el=>el.addEventListener("click",e=>{
-    S.edEns=Object.assign({},ensayoPorId(e.target.dataset.id)); pinta(); }));
+    S.edEns=Object.assign({},ensayoPorId(e.currentTarget.dataset.id)); S._irEditor=true; pinta(); }));
   on("enN","click",()=>{ S.edEns={id:"", nombre:"", cat:"", hNom:null, tol:20,
-    angulos:"", alturas:"", d:null}; pinta(); });
+    angulos:"", alturas:"", d:null}; S._irEditor=true; pinta(); });
+  if(S._irEditor){ S._irEditor=false; const t=$("#edTit");
+    if(t && t.scrollIntoView) t.scrollIntoView({block:"start", behavior:"smooth"}); }
   on("edCan","click",()=>{ S.edEns=null; pinta(); });
   /* Guardar sobre el mismo, o guardar como uno nuevo partiendo de él, que es
      como se hace una familia de artículos parecidos sin teclearlo todo. */

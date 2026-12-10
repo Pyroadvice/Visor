@@ -669,6 +669,14 @@ a ocupar lo que sobra.
 **La cabecera dice «Verificación Alturas»**, sin «de», redacción del usuario, y
 la lista de Ajustes · Cámaras va sin título: las pestañas ya dicen dónde estás.
 
+**Un editor que se abre fuera de la pantalla parece un botón roto.** El de
+configuraciones de ensayo se pinta debajo de la lista, y en el móvil «editar»
+parecía no hacer nada: el usuario lo dio por averiado. Ahora la vista baja
+hasta el editor (`S._irEditor`, `scrollIntoView` sobre `#edTit`), el título
+dice qué se edita y la fila marca «editando». Vale para «Nuevo Perfil de
+Ensayos» y para «Crear Perfil de Ensayo» desde Medir. Si añades otro editor que
+se abra lejos del botón, haz lo mismo.
+
 **Un id en el HTML sale una sola vez.** Congelar y Cerrar se pintaban dos
 veces en la reducida, en Imagen y otra vez en Cámara, con los mismos `bFre` y
 `bCie`: `on()` ata solo al primero, así que el segundo par eran botones muertos
