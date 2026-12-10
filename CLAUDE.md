@@ -821,6 +821,36 @@ botón «Guardar en la carpeta»; al parar ya no habría gesto si la grabación 
 cierra sola. Sin permiso, la grabación se queda en la aplicación y se dice.
 Borrar la quita de la aplicación y no toca las copias ya hechas.
 
+**Al guardar se pide nombre, siempre con uno sugerido** (`_gPideNombre()`):
+al parar la grabación, al «Guardar en la carpeta» y al «Descargar». Lo pidió el
+usuario. El sugerido es `ensayo_aaaa-mm-dd_hh-mm-ss`; lo escrito se limpia a
+letras, cifras, espacios y `. _ -`. **Cancelar no anula el guardado**: se queda
+el sugerido, porque la grabación ya está hecha. En la carpeta no se pisa un
+archivo existente sin preguntar.
+
+**Cómo van unidos el vídeo y sus datos.** Dentro de la aplicación, en el mismo
+registro. Fuera, en dos archivos con el mismo nombre, `X.mp4` y `X.json`:
+meter los datos dentro del mp4 lo haría ilegible para otros reproductores o
+exigiría reescribir el contenedor. **El nombre es solo la pista; lo que los ata
+es la huella SHA-256 del vídeo** (`sha256`, `bytes`) escrita en el JSON. El
+usuario preguntó cómo quedaba vinculado y cómo se recuperaba al abrir desde una
+carpeta, y la respuesta honrada era que no se recuperaba: el botón «Vídeo» de
+Medir lo abre como vídeo ajeno, sin inclinaciones ni calibración. Ahora:
+
+- **Ajustes · Grabación · «Abrir una grabación guardada fuera»**: se eligen el
+  vídeo y su `.json` juntos (`grabImporta()`), o, si hay carpeta, «Ver la
+  carpeta» lista los vídeos con su `.json` al lado y se abren con un toque
+  (`grabListaCarpeta()`, `grabAbreDeCarpeta()`). Con uno solo se dice qué falta.
+- **Se comprueba la huella**: si no coincide, aviso en rojo en la pantalla de
+  medir —«estos datos NO son de este vídeo»—, que no bloquea pero no se calla.
+- **El JSON lleva una copia de la calibración** (`perfilDatos`). Al abrir se
+  usa, por orden, la misma calibración si sigue en el móvil; la actual de esa
+  cámara si se recalibró (con aviso); y si la cámara no es de este móvil, la
+  copia, que se **añade como cámara ajena** para que se vea y se pueda borrar.
+  Sin eso, en otro móvil la grabación no se podría medir.
+- El acceso «Grabaciones» de la pantalla de medir sale siempre, aunque no haya
+  ninguna dentro, porque desde ahí también se abren las de fuera.
+
 **La barra de posición sigue a la reproducción** (`posVideo()`, en el bucle de
 dibujo), con un reloj «0:03,27 / 0:12,40». Antes solo se movía al parar y no se
 sabía en qué instante se estaba: lo vio el usuario en Android. Se escribe en el
