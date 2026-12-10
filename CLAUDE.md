@@ -795,10 +795,36 @@ Cuatro cosas que lo hacen medible y no solo vistoso:
   la declara: el WebM que graba Chrome dice `Infinity`. Por eso se prefiere
   mp4, que además se puede recorrer con precisión.
 
-Se guarda **solo en el móvil** (IndexedDB `vpd-grab`), con almacenamiento
-persistente pedido. No pasa por ningún servidor: el usuario no quiere tener
-acceso a las imágenes de sus clientes. Se descarga como dos archivos, el vídeo
-y un JSON con inclinaciones, cámara, perfil, distancia, marcas y versión. Si
+Se guarda **siempre dentro de la aplicación** (IndexedDB `vpd-grab`), con
+almacenamiento persistente pedido: es lo que permite reabrirla y medir. No pasa
+por ningún servidor: el usuario no quiere tener acceso a las imágenes de sus
+clientes.
+
+**Y tiene su pestaña, Ajustes · Grabación** (`grabUIAjustes()`), que pidió el
+usuario porque «no se sabe dónde se guarda la grabación». Dice dónde se
+guardan, cuánto ocupan, la calidad (alta/media/baja = 8/4/2 Mbit/s) y la lista
+de grabaciones con «Ver y marcar · Guardar en la carpeta · Descargar · Borrar».
+La lista vive **solo ahí**: en la pantalla de medir sin fuente queda un botón
+«Grabaciones guardadas (n)» que lleva a ella, no una segunda lista. La pestaña
+existe solo con el módulo y su permiso; sin ellos Ajustes sigue con tres.
+
+**Carpeta de destino, donde el navegador deja elegirla** (`showDirectoryPicker`).
+Chrome para Android lo trae en las versiones recientes —tardó años, y durante un
+tiempo solo tenía el sistema de archivos privado—; Safari no lo tiene. Así que
+**se detecta, no se supone**: con selector se elige una carpeta, se guarda el
+acceso y cada grabación se copia allí al pararla, vídeo y JSON con el mismo
+nombre (`ensayo_aaaa-mm-dd_hh-mm-ss`, hora local). Si la carpeta es de Drive o
+Dropbox sincronizada, llega sola a la nube del cliente sin pasar por nosotros.
+Sin selector se dice y queda «Descargar». El permiso de escritura **solo se
+puede pedir dentro de un gesto**, así que se pide al empezar a grabar y en el
+botón «Guardar en la carpeta»; al parar ya no habría gesto si la grabación se
+cierra sola. Sin permiso, la grabación se queda en la aplicación y se dice.
+Borrar la quita de la aplicación y no toca las copias ya hechas.
+
+**La barra de posición sigue a la reproducción** (`posVideo()`, en el bucle de
+dibujo), con un reloj «0:03,27 / 0:12,40». Antes solo se movía al parar y no se
+sabía en qué instante se estaba: lo vio el usuario en Android. Se escribe en el
+elemento sin repintar, y no mientras el dedo arrastra (`S._arrastraV`). Si
 `cierraCamara()` llega con la grabación en marcha, primero la para
 (`grabParaSiGraba()`): con la pista parada antes, el último trozo se pierde.
 
