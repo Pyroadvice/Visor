@@ -140,7 +140,20 @@ const VIA_TXT={captureTime:"instante de captura en la cámara",
    30 ms, Cloudflare 26 ms y este servidor 26 ms, y las tres coincidieron entre
    sí en 14 ms. La lectura directa de timeapi.io declaraba 69 ms y se separó
    45 ms del acuerdo de las otras tres. Por eso se adopta la de menor
-   incertidumbre, no la de menor ida y vuelta. */
+   incertidumbre, no la de menor ida y vuelta. Esa fuente ya no está —ver abajo—
+   pero el hallazgo sigue valiendo: una lectura directa declara poca u por
+   construcción y eso no la hace mejor.
+
+   Quitadas el 15/12/2026, medidas desde pyroadvice.github.io:
+   · timeapi.io — abortó a los 5 s en dos de tres intentos, y en el que entró
+     tardó 1,28 s, o sea u ≈ ± 638 ms al lado de los ± 25 ms de las demás. Una
+     fuente que casi nunca contesta, y que cuando contesta no aporta, solo
+     alarga la sincronización y pinta un error en el bloque técnico.
+   · hourora.app — falló las tres con TypeError en 55 a 659 ms, que es CORS o
+     que está caída. No llega a leerse nada.
+   Si alguna vuelve a servir, se reponen: el borrado es por medida, no por
+   principio. Quedan tres fuentes que sostienen el resultado, así que la
+   dispersión se sigue calculando sobre tres. */
 const FUENTES=[
   {n:"time.akamai.com", via:"segundo", url:"https://time.akamai.com/?iso", cuerpo:false,
    lee:r=>Date.parse(r.headers.get("date")),
@@ -151,12 +164,6 @@ const FUENTES=[
   {n:"este servidor", via:"segundo", url:location.href, cuerpo:false, head:true,
    lee:r=>Date.parse(r.headers.get("date")),
    nota:"Cabecera Date del servidor que sirve esta página. Mismo origen, siempre disponible."},
-  {n:"timeapi.io", via:"directa", url:"https://timeapi.io/api/Time/current/zone?timeZone=UTC", cuerpo:true,
-   lee:(r,t)=>{try{const j=JSON.parse(t); return Date.parse(String(j.dateTime||"").replace(/Z?$/,"")+"Z");}catch(e){return NaN;}},
-   nota:"Lectura directa con milisegundos."},
-  {n:"hourora.app", via:"directa", url:"https://hourora.app/api/v1/time?timezone=UTC", cuerpo:true,
-   lee:(r,t)=>{try{return Date.parse(JSON.parse(t).utc);}catch(e){return NaN;}},
-   nota:"Lectura directa con milisegundos. Más lenta que las demás."},
   /* En evaluación. Misma fuente que la primera, pero leyendo el cuerpo con
      milésimas en lugar de la cabecera Date, que solo da el segundo entero. Si
      concuerda, Akamai pasa de hasta 90 peticiones por sincronización a una.

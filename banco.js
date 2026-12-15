@@ -393,6 +393,13 @@ setTimeout(async () => {
   ok("todas declaran via valida", ev(`FUENTES.every(f=>f.via==="segundo"||f.via==="directa")`), true);
   ok("nombres sin repetir", ev(`new Set(FUENTES.map(f=>f.n)).size===FUENTES.length`), true);
   ok("worldtimeapi.org ya no esta", ev(`FUENTES.some(f=>/worldtimeapi/.test(f.url))`), false);
+  /* Quitadas por medida el 15/12/2026: timeapi.io aborta a los 5 s dos de cada
+     tres veces y hourora.app falla siempre. Si alguien las repone sin medirlas,
+     estas dos fallan y el motivo esta en la cabecera de FUENTES. */
+  ok("timeapi.io ya no esta", ev(`FUENTES.some(f=>/timeapi\\.io/.test(f.url))`), false);
+  ok("hourora.app ya no esta", ev(`FUENTES.some(f=>/hourora/.test(f.url))`), false);
+  ok("quedan tres fuentes que sostienen el resultado",
+     ev(`FUENTES.filter(f=>!f.ensayo).length`), 3);
 
   /* La fuente en evaluacion se sondea y se ensena, pero no puede colarse en el
      resultado: ni adoptada, ni en el registro, ni en la dispersion. Si alguien

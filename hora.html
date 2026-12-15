@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Hora UTC</title>
+<!-- Lee la hora de time.akamai.com (?iso&ms, con milésimas) y enseña solo la
+     hora. No avanza sola a proposito: lo que se ve es el instante en que el
+     servidor contesto, no el de ahora. Un reloj que siguiera corriendo lo haria
+     con el reloj de este aparato, que es justo lo que no se quiere comprobar. -->
+<style>
+  :root{ color-scheme:dark }
+  *{ box-sizing:border-box }
+  body{ margin:0; min-height:100dvh; display:flex; flex-direction:column;
+        align-items:center; justify-content:center; gap:14px;
+        padding:24px calc(16px + env(safe-area-inset-right)) calc(24px + env(safe-area-inset-bottom))
+                calc(16px + env(safe-area-inset-left));
+        background:#111418; color:#e8ecf1; text-align:center;
+        font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif }
+  h1{ margin:0; font-size:14px; font-weight:600; letter-spacing:.08em;
+      text-transform:uppercase; color:#8c97a5 }
+  #h{ font:700 clamp(30px,13vw,62px)/1.1 ui-monospace,"SF Mono",Menlo,Consolas,monospace;
+      font-variant-numeric:tabular-nums; letter-spacing:-.01em; color:#fff; word-break:break-all }
+  #d{ font-size:13px; color:#8c97a5; font-variant-numeric:tabular-nums }
+  button{ font:600 15px/1 inherit; color:#fff; background:#c2410c; border:0;
+          border-radius:9px; padding:13px 22px; cursor:pointer }
+  button:disabled{ opacity:.5 }
+  .n{ max-width:30em; margin:4px 0 0; font-size:12px; line-height:1.55; color:#6f7a88 }
+  .v{ font-size:11px; color:#4e5862 }
+  .mal{ color:#f08a7a }
+</style>
+</head>
+<body>
+  <h1>Hora UTC</h1>
+  <div id="h">…</div>
+  <div id="d"></div>
+  <button id="b">Volver a pedirla</button>
+  <p class="n">Es el instante en que contestó el servidor de tiempo, no el de ahora:
+     la página no avanza sola. A esa hora hay que sumarle lo que tardó en llegar,
+     que no se conoce y suele ser de decenas de milisegundos. <b>No es certificación
+     horaria.</b></p>
+  <p class="v" id="v"></p>
+<script>
+const $ = i => document.getElementById(i);
+async function pideHora(){
+  $("b").disabled = true; $("h").className = ""; $("h").textContent = "…"; $("d").textContent = "";
+  const t1 = performance.now();
+  try{
+    const r = await fetch("https://time.akamai.com/?iso&ms", {cache:"no-store"});
+    if(!r.ok) throw new Error("HTTP " + r.status);
+    const txt = (await r.text()).trim();
+    const t2 = performance.now(), ms = Date.parse(txt);
+    if(!isFinite(ms)) throw new Error("respuesta ilegible");
+    /* dif = servidor − reloj de este aparato, tomado en el punto medio del
+       intercambio, que es lo mejor que se puede hacer sin saber el reparto. */
+    const dif = Math.round(ms - (performance.timeOrigin + (t1 + t2)/2));
+    $("h").textContent = txt.slice(11) || txt;
+    $("d").innerHTML = txt.slice(0,10) + " · ida y vuelta " + Math.round(t2 - t1) + " ms<br>"
+      + "este aparato va " + Math.abs(dif) + " ms " + (dif >= 0 ? "por detrás" : "por delante");
+  }catch(e){
+    $("h").className = "mal"; $("h").textContent = "sin lectura";
+    $("d").textContent = String(e.message || e);
+  }
+  $("b").disabled = false;
+}
+$("b").addEventListener("click", pideHora);
+$("v").textContent = "Versión " + document.lastModified;
+pideHora();
+</script>
+</body>
+</html>
