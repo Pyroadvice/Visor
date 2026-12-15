@@ -106,6 +106,7 @@ function panelServidores(){
   if(!verServ) return "";
   if(!F.length) return `<div class="card"><div class="note" style="margin:0">Todavía no se ha sincronizado.</div></div>`;
   const disp=dispersion();
+  const ens=F.filter(d=>d.ensayo);
   return `<div class="card">
     <table><tr><th>Servidor</th><th>Método</th><th>Estado</th><th>u</th><th></th></tr>
     ${F.map(d=>`<tr>
@@ -113,10 +114,17 @@ function panelServidores(){
       <td style="font-size:11px;color:var(--dim)">${d.via==="segundo"?"cambio de segundo":"lectura directa"}</td>
       <td style="color:${d.ok?"var(--ok)":"var(--bad)"};font-size:11px">${d.ok?d.sondeos+" sondeos":esc(d.err||"sin respuesta")}</td>
       <td>${d.u===null?"—":"±"+fmt(d.u,0)+" ms"}</td>
-      <td>${d.n===SYNC.fuente?'<b style="color:var(--acc)">usado</b>':""}</td>
+      <td>${d.n===SYNC.fuente?'<b style="color:var(--acc)">usado</b>'
+            :(d.ensayo?'<span style="color:var(--dim);font-size:11px">en evaluación</span>':"")}</td>
     </tr>`).join("")}</table>
     <div class="note" style="margin:6px 0 0">Se consultan todas y se adopta la de <b>menor incertidumbre</b>.
     ${disp!==null?"Dispersión entre servidores: ±"+fmt(disp,0)+" ms, que acota el acuerdo entre fuentes independientes.":""}</div>
+    ${ens.length?`<div class="note" style="margin:6px 0 0"><b>En evaluación</b>, ni adoptada ni incluida en el
+      registro ni en la dispersión: ${ens.map(d=>{const v=desvioEnsayo(d);
+        return esc(d.n)+(v===null?", sin desfase comparable"
+          :", se separa "+(v>=0?"+":"−")+fmt(Math.abs(v),0)+" ms del acuerdo de las demás");}).join("; ")}.
+      Se adopta solo si concuerda de forma sostenida: la lectura directa supone que la ida y la vuelta duran lo
+      mismo, y esa suposición ya falló con timeapi.io.</div>`:""}
     </div>`;
 }
 function panelModo(){

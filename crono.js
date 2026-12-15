@@ -156,7 +156,18 @@ const FUENTES=[
    nota:"Lectura directa con milisegundos."},
   {n:"hourora.app", via:"directa", url:"https://hourora.app/api/v1/time?timezone=UTC", cuerpo:true,
    lee:(r,t)=>{try{return Date.parse(JSON.parse(t).utc);}catch(e){return NaN;}},
-   nota:"Lectura directa con milisegundos. Más lenta que las demás."}
+   nota:"Lectura directa con milisegundos. Más lenta que las demás."},
+  /* En evaluación. Misma fuente que la primera, pero leyendo el cuerpo con
+     milésimas en lugar de la cabecera Date, que solo da el segundo entero. Si
+     concuerda, Akamai pasa de hasta 90 peticiones por sincronización a una.
+     Comprobado el 15/12/2026 desde pyroadvice.github.io que el cuerpo es
+     legible por CORS y que sus segundos coinciden con los de la cabecera.
+     No se adopta mientras no esté medida: la lectura directa supone que la ida
+     y la vuelta duran lo mismo, y esa suposición ya falló con timeapi.io. */
+  {n:"time.akamai.com (cuerpo)", via:"directa", url:"https://time.akamai.com/?iso&ms", cuerpo:true,
+   ensayo:true,
+   lee:(r,t)=>Date.parse(String(t||"").trim()),
+   nota:"En evaluación: misma fuente leída por el cuerpo con milésimas. No se adopta ni consta en el registro."}
 ];
 const FUENTE_DE = n => FUENTES.find(f=>f.n===n);
 
@@ -200,11 +211,14 @@ async function sondeoMulti(soloMejor=false){
   const lista = soloMejor && SYNC.fuente && FUENTE_DE(SYNC.fuente) ? [FUENTE_DE(SYNC.fuente)] : FUENTES;
   for(const f of lista){
     SYNC.curso=f.n; pintaFijo();
-    const d={n:f.n,url:f.url,via:f.via,nota:f.nota,ok:false,u:null,off:null,rtt:null,sondeos:0,err:null};
+    const d={n:f.n,url:f.url,via:f.via,nota:f.nota,ensayo:!!f.ensayo,
+             ok:false,u:null,off:null,rtt:null,sondeos:0,err:null};
     try{
       const x=await sondea(f);
       d.ok=true; d.u=x.u; d.off=x.off; d.rtt=x.rtt; d.sondeos=x.sondeos;
-      buenos.push(x);
+      /* Una fuente en evaluación se sondea y se enseña, pero no se adopta: si
+         entrara en el reparto, la de menor u ganaría antes de estar medida. */
+      if(!f.ensayo) buenos.push(x);
     }catch(e){ d.err=String(e.message||e); }
     det.push(d);
   }
@@ -227,9 +241,25 @@ async function sincroniza(){
 }
 const dispersion=()=>{
   /* Finito, no «distinto de null»: una fuente sin desfase anotado daba NaN,
-     y ese NaN acababa impreso en el registro como si fuera una cifra. */
-  const o=(SYNC.fuentes||[]).filter(d=>d.ok&&isFinite(d.off)).map(d=>+d.off);
+     y ese NaN acababa impreso en el registro como si fuera una cifra.
+     Y sin las que están en evaluación: una fuente que no sostiene el resultado
+     no puede ensanchar la dispersión que sí se imprime. */
+  const o=(SYNC.fuentes||[]).filter(d=>d.ok&&!d.ensayo&&isFinite(d.off)).map(d=>+d.off);
   return o.length>1 ? (Math.max(...o)-Math.min(...o))/2 : null;
+};
+/* El acuerdo de las fuentes que sostienen el resultado, como mediana. Es contra
+   esto contra lo que se mide una fuente en evaluación, y no contra la adoptada:
+   la adoptada es una sola lectura y también puede irse. */
+const acuerdoFuentes=()=>{
+  const o=(SYNC.fuentes||[]).filter(d=>d.ok&&!d.ensayo&&isFinite(d.off))
+            .map(d=>+d.off).sort((a,b)=>a-b);
+  if(!o.length) return null;
+  const m=Math.floor(o.length/2);
+  return o.length%2 ? o[m] : (o[m-1]+o[m])/2;
+};
+const desvioEnsayo=d=>{
+  const a=acuerdoFuentes();
+  return (d&&d.ok&&isFinite(d.off)&&a!==null) ? (+d.off)-a : null;
 };
 
 const utcAhora = () => SYNC.off===null ? null : T0+performance.now()+SYNC.off;
@@ -800,9 +830,11 @@ const horaUtc = ms => ms===null||ms===undefined ? "—" : hms(ms,",").h;
 const pctDe = x => (x.dT>0) ? (x.e>=0?"+":"")+fmt(x.e/x.dT*100,3)+" %" : "—";
 
 /* Los servidores que respondieron, con cómo se leyeron y su incertidumbre. El
-   que no responde no aparece: no aporta nada a quien audita el registro. */
+   que no responde no aparece: no aporta nada a quien audita el registro. El que
+   está en evaluación tampoco: no sostiene el resultado, así que nombrarlo aquí
+   daría por consultado para el ensayo algo que no lo fue. */
 function servidoresTxt(){
-  const F=(SYNC.fuentes||[]).filter(d=>d.ok&&d.u!==null&&d.u!==undefined);
+  const F=(SYNC.fuentes||[]).filter(d=>d.ok&&!d.ensayo&&d.u!==null&&d.u!==undefined);
   if(!F.length) return "sin sincronización registrada";
   return F.map(d=>d.n+", por "+(d.via==="segundo"?"cambio de segundo":"lectura directa")+
     ", u = ± "+fmt(d.u/1000,3)+" s"+(d.n===SYNC.fuente?" (adoptado)":"")).join("; ");

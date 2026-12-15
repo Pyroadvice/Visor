@@ -394,6 +394,37 @@ setTimeout(async () => {
   ok("nombres sin repetir", ev(`new Set(FUENTES.map(f=>f.n)).size===FUENTES.length`), true);
   ok("worldtimeapi.org ya no esta", ev(`FUENTES.some(f=>/worldtimeapi/.test(f.url))`), false);
 
+  /* La fuente en evaluacion se sondea y se ensena, pero no puede colarse en el
+     resultado: ni adoptada, ni en el registro, ni en la dispersion. Si alguien
+     le quita la marca sin medirla, estas cuatro fallan. */
+  ok("hay una fuente marcada en evaluacion", ev(`FUENTES.filter(f=>f.ensayo).length`), 1);
+  ok("y es la de Akamai por el cuerpo con milesimas",
+     ev(`FUENTES.find(f=>f.ensayo).url`), "https://time.akamai.com/?iso&ms");
+  ok("lee el cuerpo, no la cabecera", ev(`FUENTES.find(f=>f.ensayo).cuerpo`), true);
+  ok("y parsea su formato", ev(`FUENTES.find(f=>f.ensayo).lee(null,"2026-12-15T11:47:28.462Z\\n")`),
+     Date.UTC(2026,11,15,11,47,28,462));
+  w.eval(`SYNC.fuente="time.akamai.com"; SYNC.u=28;
+    SYNC.fuentes=[{n:"time.akamai.com",via:"segundo",ok:true,u:28,off:-12,sondeos:4,err:null},
+                  {n:"cloudflare.com",via:"segundo",ok:true,u:41,off:16,sondeos:4,err:null},
+                  {n:"este servidor",via:"segundo",ok:true,u:30,off:2,sondeos:4,err:null},
+                  {n:"time.akamai.com (cuerpo)",via:"directa",ensayo:true,ok:true,u:9,off:62,
+                   sondeos:1,err:null}];`);
+  ok("la dispersion ignora la fuente en evaluacion", ev(`dispersion()`), 14);
+  ok("el acuerdo de las demas es su mediana", ev(`acuerdoFuentes()`), 2);
+  ok("y el desvio se mide contra ese acuerdo",
+     ev(`desvioEnsayo(SYNC.fuentes[3])`), 60);
+  ok("el registro no nombra la fuente en evaluacion",
+     ev(`/akamai\\.com \\(cuerpo\\)/.test(servidoresTxt())`), false);
+  ok("pero si nombra las que sostienen el resultado",
+     ev(`/cloudflare\\.com, por cambio de segundo/.test(servidoresTxt())`), true);
+  /* Y el bloque tecnico la ensena por lo que es, con su desvio y sin rotularla
+     «usado», que es lo unico que el usuario puede mirar para decidir. */
+  w.eval(`verServ=true`);
+  const pSrv = ev(`panelServidores()`);
+  ok("el bloque tecnico la rotula en evaluacion", /en evaluación/.test(pSrv), true);
+  ok("con su desvio contra el acuerdo", /se separa \+60 ms del acuerdo/.test(pSrv), true);
+  ok("y no la rotula como usada", /\(cuerpo\)<\/td>[\s\S]{0,400}?usado<\/b>/.test(pSrv), false);
+
   console.log("\n== pinta() no revienta en ninguna combinacion ==");
   for (const tab of ["disp", "ext"])
     for (const m of ["camara", "foto", "lap"])

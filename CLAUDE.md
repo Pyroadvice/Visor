@@ -1216,6 +1216,35 @@ síncrono sin reestructurar el arranque de las páginas. `banco.js` sustituye es
 línea por el motor en crudo y **comprueba que la sustitución ocurre**: si
 cambias la forma de esa línea, el banco falla y te manda aquí.
 
+**Una fuente nueva se mide antes de adoptarse, y entretanto no toca nada**
+(`ensayo:true` en `FUENTES`). Una fuente marcada así se sondea y se enseña en el
+bloque técnico con su desvío contra el acuerdo de las demás, pero no entra en
+`buenos` —así que nunca se adopta—, ni en `servidoresTxt()` —así que no consta
+en el registro— ni en `dispersion()` —así que no ensancha la cifra que sí se
+imprime—. Sin esa marca, una fuente se cuela por la puerta de atrás: `sondeoMulti`
+elige la de **menor u declarada**, y una lectura directa declara poca u por
+construcción.
+
+Hoy la lleva `time.akamai.com (cuerpo)`. Es la misma fuente que la primera, pero
+leyendo el cuerpo de `?iso&ms`, que trae milésimas, en vez de la cabecera `Date`,
+que solo da el segundo entero y obliga a sondear el cambio de segundo con hasta
+90 peticiones. Comprobado el 15/12/2026 desde `pyroadvice.github.io` que el
+cuerpo es legible por CORS y que sus segundos coinciden con los de la cabecera.
+Solo el servicio de Akamai admite `iso` y `ms`: probados quince parámetros, los
+demás se ignoran y devuelve segundos Unix.
+
+**Las cuatro primeras muestras dicen que todavía no se adopte.** Desvío contra la
+mediana de las otras tres fuentes: −15, +15, +31 y +16 ms, con u declarada de ±6,
+±10, ±47 y ±12 ms. En tres de las cuatro el desvío **supera la u que declara**,
+que es justo el defecto de timeapi.io, más pequeño. La causa probable es que
+`u = rtt/2` supone que la ida y la vuelta duran lo mismo. Pero la dispersión de
+las propias fuentes de referencia andaba por ±20 ms, así que cuatro muestras **no
+separan** «la lectura directa va sesgada 15 ms» de «el acuerdo se mueve eso
+mismo». Por eso está en la aplicación: para acumular muestras con el uso normal.
+Si el desvío se mantiene por encima de la u declarada, la salida no es
+descartarla sino ponerle a la lectura directa un suelo de u que cubra la
+asimetría; eso es decisión de método y necesita más muestras.
+
 **Sin margen exigido no se da por bueno el margen.** `D.tur` vacío valía 0 al
 comparar, así que cualquier margen salía con ✓ en la completa y la reducida
 escribía «por encima de las — exigidas». Ahora, si no hay exigencia, se da la
@@ -1369,6 +1398,10 @@ pantalla y en el registro.
   puede reproducir si el modelo cambia en marzo.
 - Los visores no tienen banco de pruebas. El cronómetro ya sí (`banco.js`);
   convendría uno equivalente para `modelo.js` y `calib.js`.
+- Resolver `time.akamai.com (cuerpo)`: mirar su desvío en el bloque técnico a lo
+  largo de varias sesiones y decidir si se adopta —y Akamai pasa de hasta 90
+  peticiones a una—, si se le pone suelo de u, o si se quita. Cuatro muestras no
+  bastan.
 - Decisión pendiente del cronómetro, de noviembre: en la pestaña del
   dispositivo el margen entre tolerancia e incertidumbre es de ~1,4:1, porque
   allí la referencia de red no se cancela y es toda la incertidumbre. Con
