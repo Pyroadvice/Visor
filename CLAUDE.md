@@ -638,18 +638,27 @@ con «— ninguno seleccionado —» y lleva debajo **«Crear Perfil de Ensayo»
 abre Ajustes · Ensayos con el editor de uno nuevo ya abierto; el apartado de
 marcas se titula «Marcas en Pantalla», con una nota fija que explica cómo poner
 la cruz y qué es el origen de alturas (antes solo salía mientras no hubiera
-origen); los botones dicen **«Punto de altura 0»** y **«Fijar altura 0 aquí»**
+origen); los botones dicen **«Altura 0»** y **«Pulsar para fijar altura 0»**
 —y los de los puntos, «Fijar el Punto N»—. Se probó «Capturar Origen Alturas» y
 el usuario prefirió «Fijar»: «capturar» ya es congelar la imagen.
 
 **Los botones del origen dicen «altura 0», no «origen»** (diciembre de 2026,
 elegido por el usuario). Los probadores no entendían qué era «seleccionar el
-origen»; «Punto de altura 0» y «Fijar altura 0 aquí» dicen qué hacer. La
+origen»; «Altura 0» y «Pulsar para fijar altura 0» dicen qué hacer (antes
+«Punto de altura 0» y «Fijar altura 0 aquí», una tarde: el usuario los acortó
+al verlos en el móvil). La
 palabra «origen» **se queda** en la línea dibujada («ORIGEN · ALTURA 0»), en la
 nota fija («El origen de alturas es el punto de altura 0…»), en el informe y en
 el registro, que es lo que une los botones con lo que se firma. La pantalla de
-verificar usa lo mismo («Punto de altura 0», «Altura 0 ✓», «Fijar altura 0
-aquí»). La completa conserva sus textos. **«Capturar Instantánea» va en
+verificar usa lo mismo («Altura 0», «Altura 0 ✓», «Pulsar para fijar altura
+0»).
+
+**Al medir se ofrecen tres marcas numeradas de entrada** (`MARCAS_MIN`, en la
+cabecera de la reducida), no una y el «+»: con una sola había que adivinar que
+se podían añadir más. La fila es «Altura 0» · 1 · 2 · 3 · «+», con los números a
+44 px y «Altura 0» con el resto; el botón de fijar ocupa el doble que «Quitar»
+porque su texto es largo (`.selMar`, `.fijMar`). Las marcas sin fijar salen en
+la tabla con «—» y no entran en el informe. La completa conserva sus textos. **«Capturar Instantánea» va en
 naranja**, como el de la barra de pantalla completa: es la misma acción y el
 naranja ya significa «capturar». La regla `button.n` está en la hoja de la
 página; la de `pantalla.js` solo cubre `.fsbar`.

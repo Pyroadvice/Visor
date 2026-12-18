@@ -532,9 +532,9 @@ function uiVerif(){
      que medir y es el primero que hay que poner. */
   const selO = S.sel===-1;
   h += `<div class="${VCL_BTS}">
-    <button class="${selO?"p":""}" id="vfSelO">${S.marks.origen?"Altura 0 ✓":"Punto de altura 0"}</button>
+    <button class="${selO?"p":""}" id="vfSelO">${S.marks.origen?"Altura 0 ✓":"Altura 0"}</button>
     <button class="${selO&&dentro()?"g p":""}" id="vfFijar"${dentro()?"":" disabled"}>${
-      selO?"Fijar altura 0 aquí":"Fijar el "+(VERIF_LABS[S.sel]||"punto")}</button>
+      selO?"Pulsar para fijar altura 0":"Fijar el "+(VERIF_LABS[S.sel]||"punto")}</button>
   </div>
   ${S.marks.origen?"":`<div class="${VCL_NA}" style="text-align:left;font-weight:500">Empieza por el punto de
     altura 0: la cruz en el punto desde el que cuentas las alturas reales, el pie de la referencia o una de

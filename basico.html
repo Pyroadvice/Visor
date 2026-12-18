@@ -92,6 +92,13 @@ th{color:var(--dim);font-weight:600;font-size:11.5px;text-transform:uppercase;le
 td.n{font:600 15px ui-monospace,monospace;text-align:right;white-space:nowrap}
 td.u{font:12.5px ui-monospace,monospace;color:var(--dim);text-align:right;white-space:nowrap}
 .mini{flex:0 0 auto;min-width:0;padding:7px 10px;font-size:12.5px}
+/* Marcas en pantalla: «Altura 0» y las marcas numeradas en una fila. Los
+   números van a 44 px, que es lo que pide un dedo; «Altura 0» se queda con el
+   resto. El botón de fijar lleva el texto largo y ocupa el doble que «Quitar». */
+.selMar #selO{flex:1 1 0;min-width:0}
+.selMar .mini{flex:0 0 44px;padding:9px 0;font-size:14px}
+.fijMar #fijar{flex:2 1 0;min-width:0}
+.fijMar #quitar{flex:1 1 0;min-width:0}
 .ver{border-radius:8px;padding:9px 11px;margin:9px 0;font-size:13.5px;text-align:center;font-weight:600}
 .v-ok{background:rgba(63,185,80,.14);color:var(--ok);border:1px solid rgba(63,185,80,.4)}
 .v-na{background:rgba(210,153,34,.14);color:var(--warn);border:1px solid rgba(210,153,34,.4)}
@@ -136,6 +143,7 @@ textarea{width:100%;min-height:80px;background:#0d1117;color:var(--txt);border:1
      propósito, que es lo único que conserva el orden síncrono sin
      reestructurar el arranque. -->
 <script>
+  var MARCAS_MIN = 3;   /* marcas numeradas que se ofrecen de entrada al medir */
   var VIS_V = (function(){ var t = Date.parse(document.lastModified);
                            return isFinite(t) ? "?v=" + t : ""; })();
   /* Los dos últimos son opcionales: `permisos-taller` solo existe en Visor y
@@ -1038,19 +1046,23 @@ function pinta(){
 
   /* --- marcas --- */
   if(S.src){
+    /* TRES MARCAS A MANO DESDE EL PRINCIPIO (petición del usuario): con una
+       sola y el «+» había que adivinar que se podían añadir más. Las que no se
+       fijan no miden nada: en la tabla salen con «—». */
+    while(S.marks.puntos.length<MARCAS_MIN) S.marks.puntos.push({lab:"",x:null,y:null,hReal:null});
     const R=medidas();
     h += `<h2>Marcas en Pantalla</h2>
     <div class="nota">El <b>origen de alturas</b> es el punto de altura 0: desde él se miden todas las alturas y
       de él nacen las líneas de referencia de desviación de trayectoria. Mueve la pantalla hasta poner la cruz
       sobre ese punto o sobre la marca a seleccionar (se puede utilizar pantalla completa y hacer zoom en la
       imagen).</div>
-    <div class="bt">
-      <button class="${S.sel===-1?"p":""}" id="selO">Punto de altura 0</button>
+    <div class="bt selMar">
+      <button class="${S.sel===-1?"p":""}" id="selO">Altura 0</button>
       ${S.marks.puntos.map((q,i)=>`<button class="mini ${S.sel===i?"p":""} selP" data-i="${i}">${i+1}</button>`).join("")}
       <button class="mini" id="masP">+</button>
     </div>
-    <div class="bt"><button class="g" id="fijar" ${dentro()?"":"disabled"}>${
-      S.sel===-1?"Fijar altura 0 aquí":"Fijar el Punto "+(S.sel+1)}</button>
+    <div class="bt fijMar"><button class="g" id="fijar" ${dentro()?"":"disabled"}>${
+      S.sel===-1?"Pulsar para fijar altura 0":"Fijar el Punto "+(S.sel+1)}</button>
       <button id="quitar" ${puesta(S.sel)?"":"disabled"}>Quitar</button>
       ${(S.marks.origen||S.marks.puntos.some(q=>q.y!==null))?'<button class="mini" id="limpiar">Quitar todas</button>':""}
 </div>
