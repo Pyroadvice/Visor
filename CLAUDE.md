@@ -603,6 +603,11 @@ ni perfil, ni ensayo, ni marcas, ni informe: lo único que queda es lo que
 explica por qué «Cámara» podría no funcionar —que no haya ninguna definida, o
 que la elegida esté sin calibrar—.
 
+**«Foto» y «Vídeo» van en verde lleno** (clase `g`), por petición del usuario
+(diciembre de 2026), y «Cámara» en azul: se distinguen las dos maneras de traer
+imagen. Cuando uno de ellos es la fuente elegida pasa a `sel`, igual que
+«Cámara».
+
 **Los tres botones van en rejilla de tres columnas iguales**, no en `flex`: el
 par de archivo lleva su propia separación dentro, así que con `flex` salían 4 px
 más estrechos que «Cámara» y la fila quedaba desigual. La etiqueta «Imágenes de
