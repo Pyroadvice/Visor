@@ -1261,7 +1261,7 @@ function pintaFS(){
   bar.innerHTML =
     (esVivo() ? `<button class="n" data-fs="cap">Capturar</button>` : "")
     + (typeof grabFS==="function" ? grabFS() : "")
-    + `<button class="${S.sel===-1?"p":""}" data-fs="o">Origen</button>`
+    + `<button class="${S.sel===-1?"p":""}" data-fs="o">Altura 0</button>`
     + S.marks.puntos.map((q,i)=>`<button class="${S.sel===i?"p":""}" data-fs="p${i}">${i+1}</button>`).join("")
     + `<button class="g" data-fs="fijar"${dentro()?"":" disabled"}>Fijar</button>`
     + `<button class="x" data-fs="quitar"${puesta(S.sel)?"":" disabled"}>⌫</button>`

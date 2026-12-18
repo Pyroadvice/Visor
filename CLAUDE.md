@@ -651,7 +651,8 @@ palabra «origen» **se queda** en la línea dibujada («ORIGEN · ALTURA 0»), 
 nota fija («El origen de alturas es el punto de altura 0…»), en el informe y en
 el registro, que es lo que une los botones con lo que se firma. La pantalla de
 verificar usa lo mismo («Altura 0», «Altura 0 ✓», «Pulsar para fijar altura
-0»).
+0»). Y la barra de pantalla completa también: su botón del origen dice
+«Altura 0» (el verde sigue siendo «Fijar», que ahí no cabe más).
 
 **Al medir se ofrecen tres marcas numeradas de entrada** (`MARCAS_MIN`, en la
 cabecera de la reducida), no una y el «+»: con una sola había que adivinar que
