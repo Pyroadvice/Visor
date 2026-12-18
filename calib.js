@@ -142,7 +142,17 @@ function fitFull(pts,d,hc){
    dejarla fuera. Se repite el ajuste tantas veces como marcas haya y se
    devuelve la que más lo mejora, solo si la mejora es grande; con una
    calibración sana, quitar cualquier marca apenas cambia nada.            */
+/* UN AJUSTE YA BUENO NO TIENE CULPABLE. Con errores de décimas de píxel, quitar
+   una marca casi siempre reduce el error a la mitad o menos: con cinco o siete
+   marcas y tres o cuatro parámetros, lo que queda es puro ruido de marcado y
+   cualquier subconjunto encaja mejor. Comprobado con escena sintética: marcas
+   puestas con ±0,5 px dan un ajuste de 0,36 px y la regla del 50 % acusaba
+   igualmente «la marca 3 desentona». Un operador nuevo lo lee como que lo ha
+   hecho mal. Por debajo de este error no se busca culpable: una marca de verdad
+   mal puesta (altura mal escrita, cruz en otra marca) da decenas de píxeles. */
+const SOSP_MIN_PX = 1.0;
 function sospechosa(pts,d,hc,tipo,f0,y00,rmsBase){
+  if(!(rmsBase >= SOSP_MIN_PX)) return null;
   const min = tipo==="phi" ? 3 : 4;            // uno más que el mínimo del ajuste
   const rms = sub => {
     const o = tipo==="phi" ? (()=>{ const r=ajustaSoloPhi(sub,d,hc,f0,y00);
