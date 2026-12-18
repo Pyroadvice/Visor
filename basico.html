@@ -706,7 +706,7 @@ function dibuja(){
     if(S.med.horiz) horizontales(g);
     if(S.reticula) reticula(g);
     if(S.med.obliq) oblicuas(g);
-    marca(S.marks.origen, "#f0883e", "ORIGEN", S.sel===-1);
+    marca(S.marks.origen, "#f0883e", "ORIGEN · ALTURA 0", S.sel===-1);
   }
   if(enCalib()){
     /* En la pantalla de calibrar lo que hay que ver son las marcas de
@@ -1040,17 +1040,17 @@ function pinta(){
   if(S.src){
     const R=medidas();
     h += `<h2>Marcas en Pantalla</h2>
-    <div class="nota">Mueve la pantalla hasta poner la cruz sobre el punto de origen de alturas o la marca a
-      seleccionar (se puede utilizar pantalla completa y hacer zoom en la imagen). El Origen de Alturas es el
-      punto desde donde se miden las alturas y desde donde nacen las líneas de referencia de desviación de
-      trayectoria.</div>
+    <div class="nota">El <b>origen de alturas</b> es el punto de altura 0: desde él se miden todas las alturas y
+      de él nacen las líneas de referencia de desviación de trayectoria. Mueve la pantalla hasta poner la cruz
+      sobre ese punto o sobre la marca a seleccionar (se puede utilizar pantalla completa y hacer zoom en la
+      imagen).</div>
     <div class="bt">
-      <button class="${S.sel===-1?"p":""}" id="selO">Origen de Alturas</button>
+      <button class="${S.sel===-1?"p":""}" id="selO">Punto de altura 0</button>
       ${S.marks.puntos.map((q,i)=>`<button class="mini ${S.sel===i?"p":""} selP" data-i="${i}">${i+1}</button>`).join("")}
       <button class="mini" id="masP">+</button>
     </div>
     <div class="bt"><button class="g" id="fijar" ${dentro()?"":"disabled"}>${
-      S.sel===-1?"Fijar Origen Alturas":"Fijar el Punto "+(S.sel+1)}</button>
+      S.sel===-1?"Fijar altura 0 aquí":"Fijar el Punto "+(S.sel+1)}</button>
       <button id="quitar" ${puesta(S.sel)?"":"disabled"}>Quitar</button>
       ${(S.marks.origen||S.marks.puntos.some(q=>q.y!==null))?'<button class="mini" id="limpiar">Quitar todas</button>':""}
 </div>
@@ -1091,7 +1091,7 @@ function pinta(){
       Datos de emisión: quién firma, logotipo, referencia del formato</summary>
       ${uiEmisionV()}</details>
     <details><summary style="cursor:pointer;color:var(--dim);font-size:13px">
-      Criterio de verificación: tolerancia, divisor y regla</summary>
+      Criterio de verificación: tolerancia, divisor y tramos</summary>
       ${uiCriterioV()}</details>
     <div class="bt" style="margin-top:8px"><button id="desc">Descargar en markdown</button></div>
     <textarea id="infTxt" readonly placeholder="El informe en markdown aparece aquí"></textarea>

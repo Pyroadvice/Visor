@@ -532,12 +532,13 @@ function uiVerif(){
      que medir y es el primero que hay que poner. */
   const selO = S.sel===-1;
   h += `<div class="${VCL_BTS}">
-    <button class="${selO?"p":""}" id="vfSelO">Origen${S.marks.origen?" ✓":""}</button>
-    <button class="${selO&&dentro()?"g p":""}" id="vfFijar"${dentro()?"":" disabled"}>Fijar ${
-      selO?"el origen":"el "+(VERIF_LABS[S.sel]||"punto")}</button>
+    <button class="${selO?"p":""}" id="vfSelO">${S.marks.origen?"Altura 0 ✓":"Punto de altura 0"}</button>
+    <button class="${selO&&dentro()?"g p":""}" id="vfFijar"${dentro()?"":" disabled"}>${
+      selO?"Fijar altura 0 aquí":"Fijar el "+(VERIF_LABS[S.sel]||"punto")}</button>
   </div>
-  ${S.marks.origen?"":`<div class="${VCL_NA}" style="text-align:left;font-weight:500">Empieza por el origen:
-    la cruz al pie de la vertical de referencia, de donde se cuentan las alturas.</div>`}`;
+  ${S.marks.origen?"":`<div class="${VCL_NA}" style="text-align:left;font-weight:500">Empieza por el punto de
+    altura 0: la cruz en el punto desde el que cuentas las alturas reales, el pie de la referencia o una de
+    sus marcas.</div>`}`;
 
   /* METROS, los mismos que el registro y los mismos que el modelo. Estuvo en
      centímetros una temporada, porque contra una vertical cercana el
@@ -569,6 +570,16 @@ function uiVerif(){
 
   /* --- 5 · estado del equipo y resultado -------------------------------- */
   h += tit("5 · Estado y resultado de la verificación");
+  /* EL CRITERIO SE EDITA DONDE SE USA. Antes solo estaba al pie de la
+     pantalla de medir, dentro del informe, que exige tener imagen y origen:
+     para cambiar el 4 % había que salir de la verificación y adivinar dónde
+     estaba. Es el mismo editor (`uiCriterioV`), no una copia, y con la
+     verificación abierta el bloque del informe no se pinta, así que los ids
+     no se repiten. `S._cvAbre` lo mantiene abierto entre repintados: cada
+     cambio repinta y, sin eso, se plegaría al primer número tecleado. */
+  h += `<details id="vfCrit"${S._cvAbre?" open":""} style="margin:4px 0 8px"><summary style="cursor:pointer;
+    font-size:13px">Criterio: error máximo admisible ± ${fmt(verifEma(),2)} % · cambiar</summary>
+    ${uiCriterioV()}</details>`;
   if(!V) return h + `<div class="${VCL_NOTA}">Faltan puntos: hace falta al menos uno fijado con su altura
     real escrita.</div>` + vSalir();
   const vis = V.estado.filter(e=>e.ok!==null);
@@ -664,6 +675,7 @@ function ataVerif(){
      un NO CONCLUYENTE también es una verificación hecha, y la lista tiene que
      decirlo así en vez de seguir enseñando la anterior. Al recalibrar se
      borra, porque una verificación vale para la calibración que verificó. */
+  on("vfCrit","toggle",e=>{ S._cvAbre=e.target.open; });
   on("vfImp","click",()=>{
     const V = verificacion(), p = perfil();
     if(p && V && V.veredicto){ p.verif = {fecha:new Date().toISOString(), veredicto:V.veredicto}; guarda(); }
