@@ -658,7 +658,13 @@ cabecera de la reducida), no una y el «+»: con una sola había que adivinar qu
 se podían añadir más. La fila es «Altura 0» · 1 · 2 · 3 · «+», con los números a
 44 px y «Altura 0» con el resto; el botón de fijar ocupa el doble que «Quitar»
 porque su texto es largo (`.selMar`, `.fijMar`). Las marcas sin fijar salen en
-la tabla con «—» y no entran en el informe. La completa conserva sus textos. **«Capturar Instantánea» va en
+la tabla con «—» y no entran en el informe.
+
+**La tabla de marcas lleva el número de cada una y el nombre es opcional**
+(columnas «N.º · Nombre (opcional) · Altura · ±»). La casilla del nombre decía
+«tipo de control» de texto de ayuda, y con tres filas vacías desde el
+principio los probadores la leían como un dato que había que rellenar. Ahora
+dice «p. ej. apertura», y el número de la fila es el del botón de arriba. La completa conserva sus textos. **«Capturar Instantánea» va en
 naranja**, como el de la barra de pantalla completa: es la misma acción y el
 naranja ya significa «capturar». La regla `button.n` está en la hoja de la
 página; la de `pantalla.js` solo cubre `.fsbar`.

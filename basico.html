@@ -99,6 +99,7 @@ td.u{font:12.5px ui-monospace,monospace;color:var(--dim);text-align:right;white-
 .selMar .mini{flex:0 0 44px;padding:9px 0;font-size:14px}
 .fijMar #fijar{flex:2 1 0;min-width:0}
 .fijMar #quitar{flex:1 1 0;min-width:0}
+td.nMar{font:600 15px ui-monospace,monospace;color:var(--dim);text-align:center}
 .ver{border-radius:8px;padding:9px 11px;margin:9px 0;font-size:13.5px;text-align:center;font-weight:600}
 .v-ok{background:rgba(63,185,80,.14);color:var(--ok);border:1px solid rgba(63,185,80,.4)}
 .v-na{background:rgba(210,153,34,.14);color:var(--warn);border:1px solid rgba(210,153,34,.4)}
@@ -1066,10 +1067,13 @@ function pinta(){
       <button id="quitar" ${puesta(S.sel)?"":"disabled"}>Quitar</button>
       ${(S.marks.origen||S.marks.puntos.some(q=>q.y!==null))?'<button class="mini" id="limpiar">Quitar todas</button>':""}
 </div>
-    <table><tr><th>Marca</th><th style="text-align:right">Altura</th><th style="text-align:right">±</th></tr>
+    <table><tr><th style="width:26px">N.º</th><th>Nombre (opcional)</th><th style="text-align:right">Altura</th><th style="text-align:right">±</th></tr>
     ${S.marks.puntos.map((q,i)=>{
       const x=R?R[i]:null;
-      return `<tr><td><input type="text" class="lab" data-i="${i}" placeholder="tipo de control"
+      /* El número es el del botón de arriba: une la fila con la marca. El
+         nombre es opcional y el texto de ayuda lo dice; «tipo de control»
+         parecía un dato obligatorio y confundía a los probadores. */
+      return `<tr><td class="nMar">${i+1}</td><td><input type="text" class="lab" data-i="${i}" placeholder="p. ej. apertura"
         value="${(q.lab||"").replace(/"/g,"&quot;")}"
         style="font:13.5px inherit;padding:6px 8px"></td>
         <td class="n">${x&&x.y!==null?fmtH(x.H)+" m":"—"}</td>
