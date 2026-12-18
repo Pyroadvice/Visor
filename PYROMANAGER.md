@@ -1,0 +1,42 @@
+# Pasar una versión de la reducida a Pyromanager
+
+Pyromanager recibe solo versiones cerradas de la reducida (`basico.html`).
+Esta es la lista de lo que se copia y lo que no. `prueba-sin-grabacion.py`
+comprueba la lista y que la página funciona sin la grabación.
+
+## Se copian (14 archivos)
+
+| Archivo | Qué es |
+|---|---|
+| `basico.html` | La página |
+| `registro.css` | Estilos de los registros impresos |
+| `app-basico.webmanifest` | Manifiesto para instalarla en la pantalla de inicio |
+| `icon/visor-192.png`, `icon/visor-512.png` | Iconos del manifiesto |
+| `modelo.js` | Modelo de medida |
+| `calib.js` | Ajuste de calibración |
+| `ensayos.js` | Perfiles de ensayo |
+| `datos.js` | Exportar e importar |
+| `version.js` | Sello de versión y recarga automática |
+| `pantalla.js` | Pantalla completa y pantalla encendida |
+| `alta.js` | Asistente de alta de cámara |
+| `verif.js` | Verificación |
+| `registro.js` | Registros impresos |
+
+## No se copian
+
+- **`grabacion.js`**: la grabación de ensayos, hasta que se dé por probada.
+  Sin el archivo la página pide `grabacion.js`, recibe un 404 y sigue igual:
+  no aparece ni el botón de grabar ni la pestaña Grabación.
+- **`permisos-taller.js`**: nunca. Abre en el taller las funciones de pago.
+- `visor.html`, `index.html`, `nivel.html` y todo el cronómetro (`crono*`,
+  `cronometro.html`, `hora.html`, `banco*.js`): no son de la reducida.
+
+## Antes de copiar
+
+```
+python3 prueba-sin-grabacion.py
+```
+
+Sirve la carpeta, carga `basico.html` impidiendo `grabacion.js` y
+`permisos-taller.js`, y falla si hay errores de JavaScript, si aparece algo de
+grabar o si falta alguno de los 14 archivos.

@@ -31,6 +31,8 @@ Habla en **español**, tono técnico y directo.
 | `registro.css` | Estilos de los registros impresos de los visores |
 | `grabacion.js` | **Grabación del ensayo**, módulo opcional de la reducida: grabar, guardar en el móvil, reproducir con marcas y avanzar fotograma a fotograma. Solo aparece con `PM_PERMISOS.grabacion === true` |
 | `permisos-taller.js` | Abre en el taller las funciones que en clientes van por licencia. **No se copia a Pyromanager** |
+| `PYROMANAGER.md` | Qué archivos se copian a Pyromanager y cuáles no |
+| `prueba-sin-grabacion.py` | Comprueba la reducida sin la grabación antes de copiarla a Pyromanager |
 
 **La que se usa sobre el terreno es la reducida** (`basico.html`). Lo dijo el
 usuario. La completa sigue siendo el banco de trabajo —foto, vídeo, bloque
@@ -98,6 +100,12 @@ teléfonos y el permiso por cliente. Por eso:
   copiara por descuido a `app.pyroadvice.es`, no abriría nada.
 - La protección de verdad —que el código de pago no se descargue sin permiso—
   es de Pyromanager, no de la bandera.
+- **Qué se copia a Pyromanager está en `PYROMANAGER.md`**, y antes de copiar se
+  pasa `python3 prueba-sin-grabacion.py`, que carga la reducida sin
+  `grabacion.js` ni `permisos-taller.js` y falla si asoma algo de grabar.
+  **La grabación no va a Pyromanager hasta que el usuario la dé por probada**,
+  y las fases que quedan se trabajan en una rama aparte (`grabacion`): los
+  arreglos de la base van a `main` y no deben arrastrarla.
 - No muevas Visor a otro alojamiento ni lo hagas privado por esto: no hace
   falta.
 
@@ -452,6 +460,14 @@ encuentra dejando fuera una cada vez; dos no, porque con la otra dentro el
 ajuste sigue malo y ninguna parece culpable. Pasa al teclear una fila de
 alturas: es fácil saltarse una y correr las siguientes.
 
+**Y no acusa a nadie si el ajuste ya es bueno** (`SOSP_MIN_PX`, 1 px). La regla
+—una marca es sospechosa si quitarla baja el error a la mitad— es relativa, y
+con errores de décimas de píxel siempre hay una marca cuya salida lo baja a la
+mitad: salía «la marca X desentona» con calibraciones de 0,36 px. Por debajo de
+1 px de error no se busca culpable. Comprobado con escena sintética: siete
+marcas con ruido de ±0,5 px → rms 0,36 px, ningún aviso; una altura tecleada
+182 en vez de 172 → rms 15,1 px y señala esa marca.
+
 **`escalas()` no depende del ajuste y por eso es más fiable que su error.**
 Compara la escala aparente en px/cm entre marcas consecutivas; la que se sale
 más del 15 % sale en rojo antes de pulsar Ajustar.
@@ -621,10 +637,19 @@ fuera una versión y el usuario la pidió de vuelta.
 con «— ninguno seleccionado —» y lleva debajo **«Crear Perfil de Ensayo»**, que
 abre Ajustes · Ensayos con el editor de uno nuevo ya abierto; el apartado de
 marcas se titula «Marcas en Pantalla», con una nota fija que explica cómo poner
-la cruz y qué es el Origen de Alturas (antes solo salía mientras no hubiera
-origen); los botones dicen «Origen de Alturas» y **«Fijar Origen Alturas»**
+la cruz y qué es el origen de alturas (antes solo salía mientras no hubiera
+origen); los botones dicen **«Punto de altura 0»** y **«Fijar altura 0 aquí»**
 —y los de los puntos, «Fijar el Punto N»—. Se probó «Capturar Origen Alturas» y
-el usuario prefirió «Fijar»: «capturar» ya es congelar la imagen. **«Capturar Instantánea» va en
+el usuario prefirió «Fijar»: «capturar» ya es congelar la imagen.
+
+**Los botones del origen dicen «altura 0», no «origen»** (diciembre de 2026,
+elegido por el usuario). Los probadores no entendían qué era «seleccionar el
+origen»; «Punto de altura 0» y «Fijar altura 0 aquí» dicen qué hacer. La
+palabra «origen» **se queda** en la línea dibujada («ORIGEN · ALTURA 0»), en la
+nota fija («El origen de alturas es el punto de altura 0…»), en el informe y en
+el registro, que es lo que une los botones con lo que se firma. La pantalla de
+verificar usa lo mismo («Punto de altura 0», «Altura 0 ✓», «Fijar altura 0
+aquí»). La completa conserva sus textos. **«Capturar Instantánea» va en
 naranja**, como el de la barra de pantalla completa: es la misma acción y el
 naranja ya significa «capturar». La regla `button.n` está en la hoja de la
 página; la de `pantalla.js` solo cubre `.fsbar`.
@@ -1108,6 +1133,13 @@ registro. **Y se escribe a qué tolerancia se refiere** (`tolRefNom`: «F4»,
 «cat. T»), porque «± 30 % ÷ 5» a secas obliga al lector a adivinar de dónde
 sale el 30 %. Con el nombre en la celda —«tolerancia máxima F4 (30 %) ÷ 5»— la
 procedencia se lee ahí y sobra el párrafo que la explicaba debajo.
+
+**El criterio se edita también en la pantalla de verificar** (apartado 5,
+plegado, con el error máximo admisible en el resumen). Antes solo estaba al pie
+de la de medir, dentro del informe, que exige imagen y origen: para cambiar el
+4 % había que salir de la verificación y adivinarlo. Es el mismo `uiCriterioV()`;
+con la verificación abierta el informe no se pinta, así que los ids no se
+repiten. `S._cvAbre` lo mantiene abierto al repintar tras cada cambio.
 
 **La verificación de un equipo se juzga por el error, no por la incertidumbre.**
 Lo fijó el usuario: el criterio de verificación es sobre el error cometido en
