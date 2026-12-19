@@ -105,16 +105,32 @@ function verifCfg(){
      Hubo un selector con «error más U» por omisión; se fuerza aquí, encima de
      lo guardado, porque ese valor quedó escrito en los móviles en cuanto se
      tocó cualquier campo del criterio. */
-  return Object.assign({tolRef:20, tolRefNom:"", div:5, periodicidad:"", periodicidadVerif:"",
+  return Object.assign({tolRef:20, tolRefNom:"", div:5, modoEma:"tol", emaDir:"", critNom:"",
+                        periodicidad:"", periodicidadVerif:"",
                         patTipo:"", patIdent:"", hMaxRef:"", tramosMin:3}, C, {regla:"simple"});
 }
 function verifCfgGuarda(C){ try{ localStorage.setItem(VERIF_KEY, JSON.stringify(C)); }catch(e){} }
 
 /* El error máximo admisible que resulta del criterio escrito. */
+/* Dos formas de fijarlo (pedido del usuario, diciembre de 2026): a partir de
+   la tolerancia del artículo dividida entre un número, o como criterio
+   particular, escrito directamente —un 2 % acordado con el cliente no sale de
+   ninguna tolerancia, y obligar a escribirlo como «2 % ÷ 1» lo imprimía como si
+   saliera—. Un criterio particular vacío o no válido cae al de tolerancia. */
+const _vNum = v => { const x = parseFloat(String(v??"").replace(",", ".")); return isFinite(x) ? x : NaN; };
 function verifEma(){
   const C = verifCfg();
+  if(C.modoEma==="directo"){ const e = _vNum(C.emaDir); if(e>0) return e; }
   const t = +C.tolRef, d = +C.div;
   return (isFinite(t) && t>0 && isFinite(d) && d>0) ? t/d : 4.0;
+}
+/* De dónde sale el error máximo admisible, tal como se imprime. Una sola
+   redacción para el registro en hoja y para el markdown. */
+function verifProcedencia(cfg){
+  const C = cfg || verifCfg();
+  if(C.modoEma==="directo" && _vNum(C.emaDir)>0)
+    return "criterio particular"+(String(C.critNom||"").trim() ? ": "+String(C.critNom).trim() : "");
+  return "tolerancia máxima "+(C.tolRefNom ? C.tolRefNom+" " : "")+"("+fmt(+C.tolRef,0)+" %) ÷ "+fmt(+C.div,0);
 }
 
 /* Los cuatro tramos traducidos a metros para la distancia de observación
@@ -526,7 +542,7 @@ function uiVerif(){
   altura real, la medida con el patrón. La columna «medida» la obtiene el equipo con las constantes del perfil
   <b>${p?regEsc0(p.name):"—"}</b> y las inclinaciones de la toma: frontal ${ang(tiltLeido(),tU)},
   lateral ${ang(rollLeido(),rU)}. Error máximo admisible <b>± ${fmt(ema,1)} %</b>${
-    C.tolRefNom?" (tolerancia máxima "+regEsc0(C.tolRefNom)+")":""}.</div>`;
+    " ("+regEsc0(verifProcedencia(C))+")"}.</div>`;
 
   /* El origen, aparte: no tiene altura que comparar, pero sin él no hay nada
      que medir y es el primero que hay que poner. */
@@ -786,8 +802,7 @@ function informeVerif(){
 
   L.push("## 4. Criterio de aceptación",""); _vCab(L,"Campo","Valor");
   _vFila(L,"Error máximo admisible", "± "+fmt(V.ema,1)+" %");
-  _vFila(L,"Procedencia", "tolerancia máxima "+(V.cfg.tolRefNom?V.cfg.tolRefNom+" ":"")
-    +"("+fmt(+V.cfg.tolRef,0)+" %) ÷ "+fmt(+V.cfg.div,0));
+  _vFila(L,"Procedencia", verifProcedencia(V.cfg));
   _vFila(L,"Cómo se aplica", V.cfg.regla==="simple"
     ? "a cada punto por separado: su error no debe superar el error máximo admisible"
     : "a cada punto por separado; apto solo si su error más la U de la medida cabe en el límite");

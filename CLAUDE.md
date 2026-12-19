@@ -1205,6 +1205,17 @@ registro. **Y se escribe a qué tolerancia se refiere** (`tolRefNom`: «F4»,
 sale el 30 %. Con el nombre en la celda —«tolerancia máxima F4 (30 %) ÷ 5»— la
 procedencia se lee ahí y sobra el párrafo que la explicaba debajo.
 
+**O se escribe directamente, como criterio particular** (`modoEma`, `emaDir`,
+`critNom`; diciembre de 2026, pedido del usuario). Un 2 % acordado con el
+cliente no sale de ninguna tolerancia, y escribirlo como «2 % ÷ 1» lo imprimía
+como si saliera. El editor pregunta «Cómo se fija»: a partir de la tolerancia
+(lo de siempre, y lo que vale por omisión) o criterio particular, con el error
+máximo admisible y, opcional, su origen («acordado con el cliente»). La
+procedencia se imprime con **`verifProcedencia()`**, una sola redacción para la
+hoja, el markdown y la pantalla: «criterio particular: …» o «tolerancia máxima
+F4 (30 %) ÷ 5». Un criterio particular vacío o no válido cae al de tolerancia y
+se dice en el editor. Comprobado en las dos páginas.
+
 **El criterio se edita también en la pantalla de verificar** (apartado 5,
 plegado, con el error máximo admisible en el resumen). Antes solo estaba al pie
 de la de medir, dentro del informe, que exige imagen y origen: para cambiar el

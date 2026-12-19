@@ -257,8 +257,7 @@ function registroVerifHtml(){
   <h4>3 · Criterio aplicado</h4>
   <table>
     <tr><th>Error máximo admisible</th><td>± ${fmt(V.ema,1)} %</td>
-      <th>Procedencia</th><td>tolerancia máxima ${V.cfg.tolRefNom?regEsc(V.cfg.tolRefNom)+" ":""}(${
-        fmt(+V.cfg.tolRef,0)} %) ÷ ${fmt(+V.cfg.div,0)}</td></tr>
+      <th>Procedencia</th><td>${regEsc(verifProcedencia(V.cfg))}</td></tr>
     <tr><th>Cómo se aplica</th><td colspan="3">${V.cfg.regla==="simple"
       ? "a cada punto por separado: su error no debe superar el error máximo admisible"
       : "a cada punto por separado; apto solo si su error más la U de la medida cabe en el límite"}</td></tr>
@@ -441,8 +440,18 @@ function ataEmisionV(){
    se juzga y con qué equipo se midió. Lo segundo cambia de cliente a cliente y
    tiene que constar en el registro. */
 function uiCriterioV(){
-  const C = verifCfg();
+  const C = verifCfg(), dir = C.modoEma==="directo";
   return `
+  <div class="row"><label>Cómo se fija</label><select id="cvModo">
+    <option value="tol"${dir?"":" selected"}>A partir de la tolerancia</option>
+    <option value="directo"${dir?" selected":""}>Criterio particular</option></select></div>
+  ${dir?`
+  <div class="row"><label>Error máximo admisible</label>
+    <input type="text" inputmode="decimal" id="cvEma" value="${regEsc(C.emaDir)}" placeholder="p. ej. 2"><span class="u">%</span></div>
+  <div class="row"><label>Origen del criterio</label><input id="cvCrN" value="${regEsc(C.critNom)}"
+    placeholder="opcional, p. ej. acordado con el cliente"></div>
+  ${_vNum(C.emaDir)>0?"":`<div class="note nota" style="margin:2px 0 0">Sin un valor válido se aplica el de la
+    tolerancia: ± ${fmt(verifEma(),2)} %.</div>`}`:`
   <div class="row"><label>Tolerancia del artículo</label>
     <input type="number" step="1" id="cvTol" value="${regEsc(C.tolRef)}"><span class="u">%</span></div>
   <div class="row"><label>De qué tolerancia</label><input id="cvTolN" value="${regEsc(C.tolRefNom)}"
@@ -450,7 +459,7 @@ function uiCriterioV(){
   <div class="row"><label>Dividida entre</label>
     <input type="number" step="1" id="cvDiv" value="${regEsc(C.div)}"></div>
   <div class="row"><label>Error máximo admisible</label>
-    <input value="± ${fmt(verifEma(),2)} %" readonly style="opacity:.75"></div>
+    <input value="± ${fmt(verifEma(),2)} %" readonly style="opacity:.75"></div>`}
   <div class="row"><label>Tramos a cubrir</label>
     <input type="number" step="1" min="1" max="4" id="cvTrm" value="${regEsc(C.tramosMin)}">
     <span class="u">de 4</span></div>
@@ -480,6 +489,7 @@ function ataCriterioV(){
   const on=(id,ev,fn)=>{ const x=document.querySelector("#"+id); if(x) x.addEventListener(ev,fn); };
   const campo=(id,k)=>on(id,"change",e=>{ const C=verifCfg(); C[k]=e.target.value; verifCfgGuarda(C); pinta(); });
   campo("cvTol","tolRef"); campo("cvTolN","tolRefNom"); campo("cvDiv","div");
+  campo("cvModo","modoEma"); campo("cvEma","emaDir"); campo("cvCrN","critNom");
   campo("cvTrm","tramosMin");
   campo("cvPer","periodicidad");
   campo("cvPerV","periodicidadVerif");
