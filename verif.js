@@ -482,7 +482,7 @@ function uiVerif(){
     <option value="horiz"${dM==="horiz"?" selected":""}>Horizontal (recomendada)</option>
     <option value="obl"${dM==="obl"?" selected":""}>Inclinada</option>
   </select></div>
-  <div class="row"><label>${dM==="obl"?"Distancia inclinada":"Distancia horizontal"}</label>
+  <div class="row"><label style="flex:0 0 auto;white-space:nowrap">${dM==="obl"?"Distancia inclinada":"Distancia horizontal"}</label>
     <input type="number" step="0.01" id="vfD" value="${S.med.d}"><span class="u">m</span></div>`;
   if(dM==="obl") h += (dEf && dEf.exacta)
     ? `<div class="${VCL_NOTA}">Horizontal deducida de la marca de origen: <b>${fmt(dEf.d,2)} m</b>.
