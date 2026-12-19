@@ -7,7 +7,7 @@ from playwright.sync_api import sync_playwright
 AQUI = os.path.dirname(os.path.abspath(__file__))
 COPIAR = ["basico.html", "registro.css", "app-basico.webmanifest", "icon/visor-192.png",
           "icon/visor-512.png", "modelo.js", "calib.js", "ensayos.js", "datos.js", "version.js",
-          "pantalla.js", "alta.js", "verif.js", "registro.js"]
+          "pantalla.js", "alta.js", "verif.js", "registro.js", "ayuda.js", "guia.pdf"]
 FUERA = ("grabacion.js", "permisos-taller.js")
 
 fallos = []
@@ -36,7 +36,7 @@ with sync_playwright() as p:
     chk(pg.get_by_text("Grabar").count() == 0, "Medir sin nada de grabar")
     pg.click("#tbAju"); pg.wait_for_timeout(300)
     tabs = pg.locator(".sub").all_inner_texts()
-    chk(tabs == ["Cámaras", "Ensayos", "Datos"], "pestañas de Ajustes: " + ", ".join(tabs))
+    chk(tabs == ["Cámaras", "Ensayos", "Datos", "Ayuda"], "pestañas de Ajustes: " + ", ".join(tabs))
     chk(not errores, "sin errores de JavaScript" + ("" if not errores else ": " + "; ".join(errores)))
     b.close()
 srv.shutdown()

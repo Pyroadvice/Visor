@@ -31,6 +31,8 @@ Habla en **español**, tono técnico y directo.
 | `registro.css` | Estilos de los registros impresos de los visores |
 | `grabacion.js` | **Grabación del ensayo**, módulo opcional de la reducida: grabar, guardar en el móvil, reproducir con marcas y avanzar fotograma a fotograma. Solo aparece con `PM_PERMISOS.grabacion === true` |
 | `permisos-taller.js` | Abre en el taller las funciones que en clientes van por licencia. **No se copia a Pyromanager** |
+| `ayuda.js` | **Pestaña Ajustes · Ayuda** de la reducida: abre la guía y comunica incidencias con datos de diagnóstico |
+| `guia.pdf` | La guía de uso que abre la pestaña Ayuda. Se sustituye por cada versión revisada |
 | `PYROMANAGER.md` | Qué archivos se copian a Pyromanager y cuáles no |
 | `prueba-sin-grabacion.py` | Comprueba la reducida sin la grabación antes de copiarla a Pyromanager |
 
@@ -717,6 +719,21 @@ hasta el editor (`S._irEditor`, `scrollIntoView` sobre `#edTit`), el título
 dice qué se edita y la fila marca «editando». Vale para «Nuevo Perfil de
 Ensayos» y para «Crear Perfil de Ensayo» desde Medir. Si añades otro editor que
 se abra lejos del botón, haz lo mismo.
+
+**Ajustes tiene una cuarta pestaña, Ayuda** (`ayuda.js`), pedida por el
+usuario en lugar de dar un teléfono de contacto. Abre la guía (`guia.pdf`, con
+`VIS_V` pegado para no servir una vieja) y monta una incidencia: el mensaje del
+usuario, la imagen del visor y capturas de la galería, y un bloque de datos
+que la aplicación sabe sola —versión, modelo si `userAgentData` lo da,
+navegador, sensores y su lectura, último error de cámara, cámaras y sus
+calibraciones—, visible antes de enviar. **No hay servidor**: una página de
+GitHub Pages no manda correos, así que se entrega todo a `navigator.share`
+(Gmail, WhatsApp… con adjuntos) y, si el navegador no comparte archivos, a un
+`mailto:` con las imágenes descargadas para adjuntarlas a mano. **Nada pasa
+por un servicio ajeno**: el usuario no quiere las imágenes de sus clientes
+fuera. El destinatario es `window.PM_CONTACTO`, que define Pyromanager; vacío,
+el usuario lo elige al compartir. Cada lectura del diagnóstico va protegida:
+un fallo ahí no puede impedir mandar el mensaje.
 
 **Un id en el HTML sale una sola vez.** Congelar y Cerrar se pintaban dos
 veces en la reducida, en Imagen y otra vez en Cámara, con los mismos `bFre` y

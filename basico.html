@@ -151,7 +151,7 @@ textarea{width:100%;min-height:80px;background:#0d1117;color:var(--txt);border:1
      `grabacion` es una función que en clientes va por licencia. Si no están,
      el navegador da un 404 y la página funciona igual: todo lo que los usa se
      pregunta antes si existen. */
-  ["modelo","ensayos","calib","datos","version","pantalla","alta","verif","registro",
+  ["modelo","ensayos","calib","datos","version","pantalla","alta","verif","registro","ayuda",
    "permisos-taller","grabacion"]
     .forEach(function(f){ document.write('<scr'+'ipt src="'+f+'.js'+VIS_V+'"><\/scr'+'ipt>'); });
 </script>
@@ -1319,17 +1319,18 @@ function uiAjustes(){
      pantalla desde la fila del equipo o desde «Añadir». Mientras se calibra,
      la pestaña resaltada es Cámaras, que es a lo que pertenece. Una clave
      guardada de la versión anterior («camaras», «perfiles») cae en Cámaras (por dentro, «equipos»). */
-  const T=[["equipos","Cámaras"],["ensayos","Ensayos"],["datos","Datos"]];
+  const T=[["equipos","Cámaras"],["ensayos","Ensayos"],["datos","Datos"],["ayuda","Ayuda"]];
   /* La pestaña de grabación solo existe si el módulo está y su permiso lo
      deja (ver grabacion.js): sin él, Ajustes queda como siempre. */
   const conGrab = typeof grabUIAjustes==="function" && grabPermitida();
   if(conGrab) T.splice(2,0,["grabacion","Grabación"]);
-  const act = S.sub==="ensayos"||S.sub==="datos"||(conGrab&&S.sub==="grabacion") ? S.sub : "equipos";
+  const act = S.sub==="ensayos"||S.sub==="datos"||S.sub==="ayuda"||(conGrab&&S.sub==="grabacion") ? S.sub : "equipos";
   let h = `<div class="bt">${T.map(([k,n])=>
     `<button class="mini ${act===k?"p":""} sub" data-k="${k}">${n}</button>`).join("")}</div>`;
   if(S.sub==="calib") h+=uiCalibB();
   else if(S.sub==="ensayos") h+=uiEnsayos();
   else if(S.sub==="datos") h+=uiDatos();
+  else if(S.sub==="ayuda") h+=ayudaUI();
   else if(conGrab && S.sub==="grabacion") h+=grabUIAjustes();
   else h+=uiEquipos();
   /* PIE PARA EL CLIENTE, NO PARA QUIEN DESARROLLA. Lo pidió el usuario: la
@@ -1637,6 +1638,7 @@ function ataAjustes(){
   const on=(id,ev,fn)=>{ const el=$("#"+id); if(el) el.addEventListener(ev,fn); };
   $$(".sub").forEach(el=>el.addEventListener("click",e=>{ S.sub=e.target.dataset.k; pinta(); }));
   if(S.sub==="grabacion" && typeof grabAta==="function") grabAta();
+  if(S.sub==="ayuda") ayudaAta();
 
   altaAta();
   on("altaNueva","click",altaEmpieza);
