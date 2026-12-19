@@ -645,6 +645,13 @@ desnivel y no se puede medir la horizontal. Antes eran «Horizontal sobre Origen
 «Inclinada Lente-Origen», y «sobre Origen» confundía. **Guía y aplicación dicen
 lo mismo**: si cambias uno, cambia el otro.
 
+**El perfil de ensayo se elige en «Marcas en Pantalla»**, no junto a la
+distancia (diciembre de 2026, petición del usuario): es lo que dibuja la altura
+declarada, su tolerancia y las oblicuas, que nacen del origen, así que se elige
+donde se marca. Van con él «Crear Perfil de Ensayo», «Usar X m» y la línea de
+altura declarada y ángulo vertical, que dependen de él. El apartado de arriba
+queda solo con la distancia y se titula «Configuración de Ensayo».
+
 **Más textos del usuario en la pantalla de medir**: el selector de ensayo abre
 con «— ninguno seleccionado —» y lleva debajo **«Crear Perfil de Ensayo»**, que
 abre Ajustes · Ensayos con el editor de uno nuevo ya abierto; el apartado de

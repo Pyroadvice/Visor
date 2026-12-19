@@ -1008,13 +1008,10 @@ function pinta(){
   const sug=distanciaSugerida(eAct);
   const Hn=+S.med.hNom, dAct=dHoriz(), dEfD=dEfectiva();
   const angV=anguloVertical(Hn,dAct), dEnc=distanciaEncuadre(Hn, p?p.fRel:null);
-  h += `<h2>Configuración y Perfil de Ensayo</h2>
-  <div class="row"><label>Perfil Ensayo</label><select id="ens">
-    <option value="">— ninguno seleccionado —</option>
-    ${ENS.map(e=>`<option value="${e.id}"${e.id===S.med.ensayoId?" selected":""}>${e.nombre}${
-      e.hNom?" · "+fmtEtiq(+e.hNom)+" m ±"+fmt(+e.tol,0)+" %":""}</option>`).join("")}
-  </select></div>
-  <div class="bt"><button class="mini" id="ensCrea">Crear Perfil de Ensayo</button></div>
+  /* EL PERFIL DE ENSAYO VA CON LAS MARCAS, no aquí (petición del usuario):
+     es lo que dibuja sobre la imagen la altura declarada, su tolerancia y las
+     oblicuas, que nacen del origen. Aquí queda solo la distancia. */
+  h += `<h2>Configuración de Ensayo</h2>
   <div class="row ancha"><label>Distancia Observación</label><select id="iDM">
     <option value="horiz"${(S.med.dModo||"horiz")==="horiz"?" selected":""}>Horizontal (recomendada)</option>
     <option value="obl"${S.med.dModo==="obl"?" selected":""}>Inclinada</option>
@@ -1045,12 +1042,7 @@ function pinta(){
   <div class="nota"><b>Inclinada:</b> distancia en línea recta desde el objetivo de la cámara hasta el punto de altura 0, la
     que da un telémetro apuntando a él. Úsala si hay desnivel o pendiente y no puedes medir la horizontal:
     la aplicación la calcula a partir de esta.</div>
-  ${sug?`<div class="bt"><button class="mini" id="usaD">Usar ${fmtEtiq(sug.d)} m${
-    sug.origen==="calculada"?" (sugerida)":""}</button></div>`:""}
-  ${(Hn&&dAct)?`<div class="nota">Altura declarada ${fmtEtiq(Hn)} m ± ${fmt(+S.med.tol,0)} % ·
-    ángulo vertical <b style="color:${angV>ANG_MAX?"var(--bad)":(angV<25||angV>55?"var(--warn)":"var(--ok)")}">${fmt(angV,0)}°</b></div>
-  ${angV>ANG_MAX?`<div class="ver v-no">Ángulo vertical de ${fmt(angV,0)}°, por encima de 60°. Aléjate.</div>`:""}
-  ${(dEnc&&dAct<dEnc)?`<div class="ver v-no">A esta distancia el disparo y la altura declarada no caben en el mismo fotograma.</div>`:""}`:""}`;
+  `;
 
   /* --- marcas --- */
   if(S.src){
@@ -1060,6 +1052,18 @@ function pinta(){
     while(S.marks.puntos.length<MARCAS_MIN) S.marks.puntos.push({lab:"",x:null,y:null,hReal:null});
     const R=medidas();
     h += `<h2>Marcas en Pantalla</h2>
+  <div class="row"><label>Perfil Ensayo</label><select id="ens">
+    <option value="">— ninguno seleccionado —</option>
+    ${ENS.map(e=>`<option value="${e.id}"${e.id===S.med.ensayoId?" selected":""}>${e.nombre}${
+      e.hNom?" · "+fmtEtiq(+e.hNom)+" m ±"+fmt(+e.tol,0)+" %":""}</option>`).join("")}
+  </select></div>
+  <div class="bt"><button class="mini" id="ensCrea">Crear Perfil de Ensayo</button></div>
+  ${sug?`<div class="bt"><button class="mini" id="usaD">Usar ${fmtEtiq(sug.d)} m${
+    sug.origen==="calculada"?" (sugerida)":""}</button></div>`:""}
+  ${(Hn&&dAct)?`<div class="nota">Altura declarada ${fmtEtiq(Hn)} m ± ${fmt(+S.med.tol,0)} % ·
+    ángulo vertical <b style="color:${angV>ANG_MAX?"var(--bad)":(angV<25||angV>55?"var(--warn)":"var(--ok)")}">${fmt(angV,0)}°</b></div>
+  ${angV>ANG_MAX?`<div class="ver v-no">Ángulo vertical de ${fmt(angV,0)}°, por encima de 60°. Aléjate.</div>`:""}
+  ${(dEnc&&dAct<dEnc)?`<div class="ver v-no">A esta distancia el disparo y la altura declarada no caben en el mismo fotograma.</div>`:""}`:""}
     <div class="nota">El <b>origen de alturas</b> es el punto de altura 0: desde él se miden todas las alturas y
       de él nacen las líneas de referencia de desviación de trayectoria. Mueve la pantalla hasta poner la cruz
       sobre ese punto o sobre la marca a seleccionar (se puede utilizar pantalla completa y hacer zoom en la
