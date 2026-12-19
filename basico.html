@@ -1598,7 +1598,7 @@ function uiCalibB(){
 /* ------------------------------------------------------------- ensayos */
 function uiEnsayos(){
   const L=ensayosLee(), e=S.edEns;
-  let h = `<h2>Configuraciones</h2>`;
+  let h = `<h2>Tus perfiles de ensayo</h2>`;
   h += L.length ? `<table><tr><th>Nombre</th><th>Altura</th><th>Referencias</th><th></th></tr>
     ${L.map(q=>`<tr><td>${q.nombre}${q.cat?' <span style="color:var(--dim)">'+q.cat+'</span>':''}</td>
       <td class="n">${q.hNom?fmtEtiq(+q.hNom)+" m ±"+fmt(+q.tol,0)+"%":"—"}</td>
@@ -1607,7 +1607,7 @@ function uiEnsayos(){
       <td><button class="mini ed${e&&e.id===q.id?" p":""}" data-id="${q.id}">${e&&e.id===q.id?"editando":"editar"}</button>
         <button class="mini bEns" data-id="${q.id}">borrar</button></td></tr>`).join("")}</table>
     <div class="bt"><button id="enLis">Listado para archivar</button></div>`
-    : `<div class="nota">Ninguna todavía. Una configuración guarda lo que define el control de un artículo o de una
+    : `<div class="nota">Ninguno todavía. Un perfil de ensayo guarda lo que define el control de un artículo o de una
        familia: altura declarada, tolerancia y las líneas que deben verse.</div>`;
   h += `<div class="bt"><button class="p" id="enN">Nuevo Perfil de Ensayos</button></div>`;
   if(e){
