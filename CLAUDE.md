@@ -635,6 +635,16 @@ solo el que esté puesto. Esa nota cierra con **«si hay desnivel o pendiente, u
 el modo Inclinada»**, que es lo único que dice *cuándo* cambiar de modo; estuvo
 fuera una versión y el usuario la pidió de vuelta.
 
+**Las dos opciones se llaman «Horizontal (recomendada)» e «Inclinada»** (diciembre
+de 2026), en la pantalla de medir y en la de verificar, y la nota las define con
+la redacción que fijó el usuario para la guía de uso: la horizontal, a nivel desde
+el objetivo hasta la vertical del punto de disparo, que en terreno llano se mide
+por el suelo desde justo debajo de la cámara; la inclinada, en línea recta desde
+el objetivo hasta el punto de altura 0, la que da el telémetro, para cuando hay
+desnivel y no se puede medir la horizontal. Antes eran «Horizontal sobre Origen» e
+«Inclinada Lente-Origen», y «sobre Origen» confundía. **Guía y aplicación dicen
+lo mismo**: si cambias uno, cambia el otro.
+
 **Más textos del usuario en la pantalla de medir**: el selector de ensayo abre
 con «— ninguno seleccionado —» y lleva debajo **«Crear Perfil de Ensayo»**, que
 abre Ajustes · Ensayos con el editor de uno nuevo ya abierto; el apartado de

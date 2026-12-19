@@ -1010,11 +1010,11 @@ function pinta(){
       e.hNom?" · "+fmtEtiq(+e.hNom)+" m ±"+fmt(+e.tol,0)+" %":""}</option>`).join("")}
   </select></div>
   <div class="bt"><button class="mini" id="ensCrea">Crear Perfil de Ensayo</button></div>
-  <div class="row"><label>Distancia Observación</label><select id="iDM">
-    <option value="horiz"${(S.med.dModo||"horiz")==="horiz"?" selected":""}>Horizontal sobre Origen</option>
-    <option value="obl"${S.med.dModo==="obl"?" selected":""}>Inclinada Lente-Origen</option>
+  <div class="row ancha"><label>Distancia Observación</label><select id="iDM">
+    <option value="horiz"${(S.med.dModo||"horiz")==="horiz"?" selected":""}>Horizontal (recomendada)</option>
+    <option value="obl"${S.med.dModo==="obl"?" selected":""}>Inclinada</option>
   </select></div>
-  <div class="row"><label>${S.med.dModo==="obl"?"Inclinada lente→origen":"Distancia horizontal"}</label><input type="number" step="0.01" id="iD" value="${S.med.d}"><span class="u">m</span></div>
+  <div class="row"><label>${S.med.dModo==="obl"?"Distancia inclinada":"Distancia horizontal"}</label><input type="number" step="0.01" id="iD" value="${S.med.d}"><span class="u">m</span></div>
   ${S.med.dModo==="obl"
     ? (dEfD&&dEfD.exacta
         /* Tres frases, no un párrafo, y el desnivel en palabras: «−1,50 m» no
@@ -1033,11 +1033,13 @@ function pinta(){
               <b>${fmt(Math.abs(dz),2)} m ${dz<0?"por debajo":"por encima"}</b> de la lente. Si eso no se
               parece a la diferencia de altura entre la altura de la cámara y el origen de alturas, puede
               que haya un error en la distancia inclinada o la inclinación de la pantalla.</div>`; })()
-        : `<div class="ver v-na">Marca el origen de alturas para deducir la horizontal.</div>`)
+        : `<div class="ver v-na">Fija la altura 0 para deducir la horizontal.</div>`)
     : ""}
-  <div class="nota"><b>Horizontal:</b> Distancia desde la lente, medida en paralelo al suelo, hasta punto
-    verticalmente encima del origen. <b>Inclinada:</b> Desde la lente hasta la base de origen de alturas.
-    Si hay desnivel o pendiente, usa el modo <b>Inclinada</b>.</div>
+  <div class="nota"><b>Horizontal:</b> distancia a nivel desde el objetivo de la cámara hasta la vertical
+    del punto de disparo. En terreno llano se mide por el suelo, desde justo debajo de la cámara.</div>
+  <div class="nota"><b>Inclinada:</b> distancia en línea recta desde el objetivo de la cámara hasta el punto de altura 0, la
+    que da un telémetro apuntando a él. Úsala si hay desnivel o pendiente y no puedes medir la horizontal:
+    la aplicación la calcula a partir de esta.</div>
   ${sug?`<div class="bt"><button class="mini" id="usaD">Usar ${fmtEtiq(sug.d)} m${
     sug.origen==="calculada"?" (sugerida)":""}</button></div>`:""}
   ${(Hn&&dAct)?`<div class="nota">Altura declarada ${fmtEtiq(Hn)} m ± ${fmt(+S.med.tol,0)} % ·
