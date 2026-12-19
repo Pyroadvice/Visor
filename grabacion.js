@@ -55,6 +55,17 @@
    vídeo. El JSON lleva además **una copia de la calibración** con la que se
    grabó (`perfilDatos`), para poder medirla en un móvil que no la tenga.
 
+   CAPTURAS. Lo mismo para una imagen: tras «Capturar Instantánea», «Guardar
+   captura» guarda el fotograma a resolución completa (JPEG) con un registro
+   igual que el de un vídeo —`clase:"captura"`, una sola muestra de
+   inclinación en t = 0, cámara, copia de la calibración, distancia, marcas y
+   huella— en el mismo almacén y con la misma salida a carpeta o descarga
+   (`X.jpg` y `X.json`). Se abre en otro equipo igual que una grabación y la
+   inclinación que entra en el modelo es la de la toma. Sale del mismo directo
+   que se calibró, así que el encuadre es el de la calibración, cosa que no
+   garantiza una foto hecha con la aplicación de cámara del móvil. Guardar otra
+   vez la misma captura actualiza su registro (las marcas), no la duplica.
+
    CONTRATO con la página (basico.html):
      S, $, guarda(), pinta(), encaja(), esVivo(), cierraCamara(), cierraVideo(),
      abreVideoURL(url, extra, luego), tiltLeido(), rollLeido(), camara(id),
@@ -189,16 +200,18 @@ async function grabCopiaCarpeta(id, pide, preguntaNombre){
   }
 }
 /* Nombre sugerido: hora local, que es la que lee quien abre la carpeta. */
+const esCaptura = m => !!(m && m.clase==="captura");
 function _gSugerido(m){
   const d = new Date(m.fecha), z = n => String(n).padStart(2,"0");
-  return "ensayo_"+d.getFullYear()+"-"+z(d.getMonth()+1)+"-"+z(d.getDate())+"_"+z(d.getHours())+"-"+z(d.getMinutes())+"-"+z(d.getSeconds());
+  return (esCaptura(m)?"captura_":"ensayo_")+d.getFullYear()+"-"+z(d.getMonth()+1)+"-"+z(d.getDate())+"_"+z(d.getHours())+"-"+z(d.getMinutes())+"-"+z(d.getSeconds());
 }
 /* Lo que escribe el usuario se limpia hasta quedar en letras, cifras,
    espacios y `. _ -`: el resto rompe nombres en alguna nube o sistema. */
-const _gLimpia = t => String(t||"").replace(/\.(mp4|webm|json)$/i,"").replace(/[^\p{L}\p{N} ._-]/gu,"").trim().slice(0,80);
+const _gLimpia = t => String(t||"").replace(/\.(mp4|webm|jpe?g|png|json)$/i,"").replace(/[^\p{L}\p{N} ._-]/gu,"").trim().slice(0,80);
 function _gNombres(m){
   const base = _gLimpia(m.nombre) || _gSugerido(m);
-  return {base, video: base+"."+(/mp4/.test(m.tipo)?"mp4":"webm"), datos: base+".json"};
+  const ext = esCaptura(m) ? (/png/.test(m.tipo)?"png":"jpg") : (/mp4/.test(m.tipo)?"mp4":"webm");
+  return {base, video: base+"."+ext, datos: base+".json"};
 }
 /* Pide el nombre siempre con uno sugerido. Cancelar no anula el guardado:
    se queda el sugerido, porque la grabación ya está hecha y perderla por un
@@ -324,19 +337,71 @@ async function _gTermina(g){
 }
 function grabAlterna(){ grabando() ? grabPara() : grabEmpieza(); }
 
+/* ------------------------------------------------------------ capturas */
+/* ¿Hay en pantalla un fotograma que se pueda guardar como captura? El que
+   deja «Capturar Instantánea» (imagen sin origen de archivo) o uno congelado
+   de una grabación propia. Una foto cargada de fuera no: sus datos no los
+   tomó esta aplicación. */
+const capturaGuardable = () => !!(S.src && S.src.kind==="img"
+  && (!S.src.origen || (S.src.origen==="grabacion" && S.src.rec)));
+async function grabCapturaGuarda(){
+  if(!capturaGuardable() || !grabPermitida() || !grabSoportada()) return;
+  const o = S.src, rec = o.rec && !esCaptura(o.rec) ? o.rec : null;
+  let blob;
+  try{
+    const k = document.createElement("canvas"); k.width = o.w; k.height = o.h;
+    k.getContext("2d").drawImage(o.el, 0, 0);
+    blob = await new Promise((ok,ko)=>k.toBlob(b=>b?ok(b):ko(new Error("toBlob")), "image/jpeg", 0.95));
+  }catch(e){ S.grabErr = "no se ha podido sacar la imagen ["+(e&&e.name||e)+"]"; pinta(); return; }
+  const num = v => (v===""||v===null||v===undefined||!isFinite(+v)) ? null : +(+v).toFixed(3);
+  /* La inclinación que se guarda es la que entra en el cálculo de este
+     fotograma: la de la toma, o la del instante de la grabación. */
+  const camId = rec ? rec.camaraId : (o.cam!==undefined ? o.cam : S.camaraId);
+  const c = camara(camId), p = perfil();
+  const previo = o.capId ? await grabLee(o.capId).catch(()=>null) : null;
+  const m = previo ? previo.meta : {
+    id: "c"+Date.now().toString(36), clase:"captura",
+    fecha: o.fecha || new Date().toISOString(),
+    camaraId: camId || "", camara: c ? c.nombre : (rec ? rec.camara : "") };
+  if(!previo && rec) m.de = {grabacion: rec.nombre || rec.id || "", t: +(o.t||0).toFixed(3)};
+  Object.assign(m, { tipo: "image/jpeg", w: o.w, h: o.h, dur: 0,
+    perfilId: p ? p.id : "", perfil: p ? p.name : "",
+    d: S.med.d, dModo: S.med.dModo || "horiz",
+    muestras: [[0, num(S.med.phiManual), num(S.med.rollManual)]],
+    marcas: JSON.parse(JSON.stringify(S.marks)),
+    bytes: blob.size, sha256: await _gHuella(blob),
+    version: typeof selloVersion==="function" ? selloVersion() : "" });
+  if(p) m.perfilDatos = JSON.parse(JSON.stringify(p)); else delete m.perfilDatos;
+  if(!previo) m.nombre = _gPideNombre(m, "de la captura");
+  m.archivo = _gNombres(m).video;
+  /* Una copia anterior en la carpeta ya no corresponde a estos datos. */
+  delete m.copia;
+  try{
+    await grabGuardaReg({id:m.id, meta:m, video:blob});
+    o.capId = m.id; S.grabErr = "";
+    S.capHecha = m;
+    if(_gDir && grabCfg().auto && await grabCopiaCarpeta(m.id, true)){
+      const r = await grabLee(m.id).catch(()=>null); if(r) S.capHecha = r.meta;
+    }
+  }catch(e){ S.grabErr = "no se ha podido guardar la captura en el móvil ("+(e&&e.name||e)+")"; }
+  await grabRefrescaLista();
+  pinta();
+}
+
 /* ------------------------------------------------------------ reproducir */
 async function grabAbre(id){
   grabParaSiGraba();
   let r;
   try{ r = await grabLee(id); }catch(e){ r = null; }
   if(!r){ S.grabErr = "esa grabación ya no está en el móvil"; await grabRefrescaLista(); pinta(); return; }
-  _gAbreBlob(r.video, r.meta);
+  _gAbreBlob(r.video, Object.assign({}, r.meta, {_deApp:true}));
 }
 /* Abre un vídeo con sus datos, venga de la aplicación o de fuera. */
 function _gAbreBlob(video, m, aviso){
   grabParaSiGraba();
   cierraCamara(); cierraVideo();
-  abreVideoURL(URL.createObjectURL(video), {origen:"grabacion", dur:m.dur, rec:Object.assign({}, m, {aviso:aviso||""})}, ()=>{
+  const rec = Object.assign({}, m, {aviso:aviso||""});
+  const sigue = () => {
     /* La calibración con la que se grabó. Por orden: la misma, si sigue en
        este móvil; la actual de esa cámara, si se recalibró (se avisa); y si
        la cámara no es de este móvil, la copia que viaja en los datos, que se
@@ -352,6 +417,10 @@ function _gAbreBlob(video, m, aviso){
       S.perfilId = q.id;
       S.src.rec.calibDeDatos = true;
     } else S.perfilId = "";
+    /* La distancia y su modo son de la toma, igual que las marcas: en otro
+       equipo, o aquí con otra distancia puesta, se mediría con la que no es.
+       Si estaba mal, se corrige en Medir como siempre. */
+    if(m.d!==undefined && m.d!==null && m.d!==""){ S.med.d = m.d; S.med.dModo = m.dModo || "horiz"; }
     if(m.marcas){
       S.marks = JSON.parse(JSON.stringify(m.marcas));
       if(!S.marks.puntos) S.marks.puntos = [];
@@ -360,7 +429,20 @@ function _gAbreBlob(video, m, aviso){
     grabAplicaTilt();
     S.vista = "medir";
     encaja(); guarda(); pinta();
-  });
+  };
+  const url = URL.createObjectURL(video);
+  if(esCaptura(m)){
+    const img = new Image();
+    img.onload = () => {
+      S.src = {kind:"img", el:img, w:img.naturalWidth, h:img.naturalHeight, origen:"grabacion", rec, t:0};
+      /* Abierta desde la aplicación, guardarla otra vez actualiza ese mismo
+         registro; abierta de fuera, crearía uno nuevo. */
+      if(m._deApp) S.src.capId = m.id;
+      sigue();
+    };
+    img.onerror = () => { S.grabErr = "no se ha podido abrir la imagen de la captura"; pinta(); };
+    img.src = url;
+  } else abreVideoURL(url, {origen:"grabacion", dur:m.dur, rec}, sigue);
 }
 
 /* ------------------------------------------------------------ abrir de fuera */
@@ -368,25 +450,31 @@ function _gAbreBlob(video, m, aviso){
    qué falta. La huella decide si los datos son de ese vídeo. */
 async function grabImporta(files){
   const L = [...(files||[])];
-  const vid = L.find(f=>/^video\//.test(f.type) || /\.(mp4|webm|mov)$/i.test(f.name));
+  const vid = L.find(f=>/^(video|image)\//.test(f.type) || /\.(mp4|webm|mov|jpe?g|png)$/i.test(f.name));
   const js  = L.find(f=>/json/.test(f.type) || /\.json$/i.test(f.name));
-  if(!vid){ S.grabErr = js ? "falta el vídeo: elige el vídeo y su archivo .json a la vez" : "elige el vídeo y su archivo .json"; pinta(); return; }
+  if(!vid){ S.grabErr = js ? "falta el vídeo o la imagen: elígelo a la vez que su archivo .json" : "elige el vídeo o la imagen y su archivo .json"; pinta(); return; }
   if(!js){
-    S.grabErr = "falta el archivo de datos («"+vid.name.replace(/\.[^.]+$/,"")+".json»). Sin él no hay inclinaciones ni"
-      +" calibración: si solo quieres verlo, ábrelo con «Vídeo» en Medir, como un vídeo de otra cámara.";
+    S.grabErr = "falta el archivo de datos («"+vid.name.replace(/\.[^.]+$/,"")+".json»). Sin él no hay inclinación ni"
+      +" calibración: si solo quieres verlo, ábrelo con «Foto» o «Vídeo» en Medir, como un archivo de otra cámara.";
     pinta(); return;
   }
   let m; try{ m = JSON.parse(await js.text()); }catch(e){ S.grabErr = "ese .json no se puede leer"; pinta(); return; }
   await _gAbrePar(vid, m);
 }
 async function _gAbrePar(vid, m){
-  if(!m || !m.fecha || !Array.isArray(m.muestras)){ S.grabErr = "ese .json no son datos de una grabación de esta aplicación"; pinta(); return; }
+  if(!m || !m.fecha || !Array.isArray(m.muestras)){ S.grabErr = "ese .json no son datos de una grabación ni de una captura de esta aplicación"; pinta(); return; }
+  if(esCaptura(m) !== /^image\/|\.(jpe?g|png)$/i.test(vid.type+" "+vid.name)){
+    S.grabErr = esCaptura(m) ? "ese .json es de una captura y lo que has elegido es un vídeo"
+                             : "ese .json es de una grabación de vídeo y lo que has elegido es una imagen";
+    pinta(); return; }
   let aviso = "";
   if(m.sha256){
     const h = await _gHuella(vid);
-    if(h && h!==m.sha256) aviso = "Estos datos NO son de este vídeo: la huella del vídeo no coincide con la que guardan. "
+    if(h && h!==m.sha256) aviso = esCaptura(m)
+      ? "Estos datos NO son de esta imagen: su huella no coincide con la que guardan. La inclinación y las marcas pueden ser de otra captura."
+      : "Estos datos NO son de este vídeo: la huella del vídeo no coincide con la que guardan. "
       +"Las inclinaciones y las marcas pueden ser de otra grabación.";
-  } else aviso = "Estos datos no llevan la huella del vídeo: no se puede comprobar que sean suyos.";
+  } else aviso = "Estos datos no llevan la huella del archivo: no se puede comprobar que sean suyos.";
   S.grabErr = "";
   _gAbreBlob(vid, m, aviso);
 }
@@ -399,7 +487,7 @@ async function grabListaCarpeta(){
     for await (const [n, h] of _gDir.entries()){
       if(h.kind!=="file") continue;
       const b = n.replace(/\.[^.]+$/,"");
-      if(/\.(mp4|webm|mov)$/i.test(n)) v[b] = n; else if(/\.json$/i.test(n)) j[b] = n;
+      if(/\.(mp4|webm|mov|jpe?g|png)$/i.test(n)) v[b] = n; else if(/\.json$/i.test(n)) j[b] = n;
     }
   }catch(e){ S.grabErr = "no se puede leer la carpeta ["+(e&&e.name||e)+"]"; pinta(); return; }
   S.grabCarpeta = Object.keys(v).sort().reverse().map(b=>({base:b, video:v[b], datos:j[b]||""}));
@@ -409,7 +497,7 @@ async function grabAbreDeCarpeta(base){
   const e = (S.grabCarpeta||[]).find(x=>x.base===base); if(!e) return;
   try{
     const vid = await (await _gDir.getFileHandle(e.video)).getFile();
-    if(!e.datos){ S.grabErr = "«"+e.video+"» no tiene su .json al lado: ábrelo con «Vídeo» en Medir si solo quieres verlo"; pinta(); return; }
+    if(!e.datos){ S.grabErr = "«"+e.video+"» no tiene su .json al lado: ábrelo con «Foto» o «Vídeo» en Medir si solo quieres verlo"; pinta(); return; }
     const m = JSON.parse(await (await (await _gDir.getFileHandle(e.datos)).getFile()).text());
     await _gAbrePar(vid, m);
   }catch(x){ S.grabErr = "no se ha podido abrir ["+(x&&x.name||x)+"]"; pinta(); }
@@ -439,10 +527,12 @@ function grabAplicaTilt(){
 
 async function grabBorra(id){
   const m = (S.grabLista||[]).find(x=>x.id===id);
-  if(!confirm("¿Borrar del móvil la grabación"+(m?" del "+_gFecha(m.fecha):"")+"? No se puede deshacer."
+  if(!confirm("¿Borrar del móvil la "+(esCaptura(m)?"captura":"grabación")+(m?" del "+_gFecha(m.fecha):"")+"? No se puede deshacer."
     +" Si quieres conservarla, descárgala antes.")) return;
   try{ await grabBorraReg(id); }catch(e){}
   if(S.grabHecha && S.grabHecha.id===id) S.grabHecha = null;
+  if(S.capHecha && S.capHecha.id===id) S.capHecha = null;
+  if(S.src && S.src.capId===id) delete S.src.capId;
   await grabRefrescaLista(); pinta();
 }
 /* Se descargan dos archivos: el vídeo y sus datos. Los datos llevan la
@@ -478,7 +568,7 @@ function grabUIVivo(){
     ponen después sobre la imagen y solo valen si el encuadre no se ha movido.</div>`;
   else if(S.grabHecha) h += `<div class="nota">Grabación guardada en la aplicación: ${_gDur(S.grabHecha.dur||0)},
     ${_gMB(S.grabHecha.bytes||0)}${S.grabHecha.copia?`, y copiada a la carpeta «${_gEsc(S.grabHecha.copia.carpeta)}»`:""}.
-    Están todas en Ajustes · Grabación.</div><div class="bt"><button class="p" id="gVerUlt">Ver y marcar la grabación</button></div>`;
+    Están todas en Ajustes · Capturas.</div><div class="bt"><button class="p" id="gVerUlt">Ver y marcar la grabación</button></div>`;
   if(S.grabErr) h += `<div class="ver v-no">${_gEsc(S.grabErr)}</div>`;
   return h;
 }
@@ -492,7 +582,7 @@ function grabUILista(){
   const n = (S.grabLista||[]).length;
   /* Siempre, aunque no haya ninguna dentro: desde ahí también se abren las
      guardadas fuera. */
-  return `<div class="bt" style="margin-top:14px"><button id="gIrLista">Grabaciones${n?" ("+n+")":""}</button></div>`;
+  return `<div class="bt" style="margin-top:14px"><button id="gIrLista">Capturas guardadas${n?" ("+n+")":""}</button></div>`;
 }
 
 function grabUIAjustes(){
@@ -507,8 +597,8 @@ function grabUIAjustes(){
   if(S.grabErr) h += `<div class="ver v-no">${_gEsc(S.grabErr)}</div>`;
 
   h += `<h2>Dónde se guardan</h2>
-  <div class="nota">Cada grabación queda <b>dentro de la aplicación</b>, en este móvil: no sale en la galería ni
-  pasa por ningún servidor. Es lo que permite volver a abrirla y medir sobre ella.${S.grabEspacio&&S.grabEspacio.usage!=null
+  <div class="nota">Las grabaciones de vídeo y las capturas guardadas quedan <b>dentro de la aplicación</b>, en este
+  móvil: no salen en la galería ni pasan por ningún servidor. Es lo que permite volver a abrirlas y medir sobre ellas.${S.grabEspacio&&S.grabEspacio.usage!=null
     ? ` Ocupado por la aplicación: ${_gMB(S.grabEspacio.usage)}.`:""}</div>`;
 
   if(grabPuedeCarpeta()){
@@ -516,22 +606,24 @@ function grabUIAjustes(){
     <div class="bt"><button id="gCarp">${_gDir?"Cambiar carpeta":"Elegir carpeta"}</button>${
       _gDir?`<button id="gCarpQ">No usar carpeta</button>`:""}</div>`;
     if(_gDir) h += `<div class="row"><label><input type="checkbox" id="gAuto"${c.auto?" checked":""}>
-      Copiar cada grabación a la carpeta al pararla</label></div>`;
-    h += `<div class="nota">La copia lleva el vídeo y un archivo de datos con el mismo nombre (inclinación,
-      cámara, calibración y marcas). Si la carpeta es de Drive o Dropbox sincronizada en el móvil, llega a la nube
+      Copiar a la carpeta cada grabación al pararla y cada captura al guardarla</label></div>`;
+    h += `<div class="nota">La copia lleva el vídeo o la imagen y un archivo de datos con el mismo nombre
+      (inclinación, cámara, calibración y marcas). Si la carpeta es de Drive o Dropbox sincronizada en el móvil, llega a la nube
       sola.</div>`;
   }else{
-    h += `<div class="nota">Este navegador no deja elegir una carpeta. Para sacar una grabación, «Descargar» deja el
-      vídeo y su archivo de datos donde el móvil guarde las descargas.</div>`;
+    h += `<div class="nota">Este navegador no deja elegir una carpeta. Para sacarlas, «Descargar» deja el
+      vídeo o la imagen y su archivo de datos donde el móvil guarde las descargas.</div>`;
   }
 
-  h += `<div class="row"><label>Calidad</label><select id="gCal">${Object.entries(GRAB_CALIDAD).map(([k,v])=>
+  h += `<div class="row"><label>Calidad del vídeo</label><select id="gCal">${Object.entries(GRAB_CALIDAD).map(([k,v])=>
     `<option value="${k}"${c.calidad===k?" selected":""}>${v.txt}</option>`).join("")}</select></div>`;
 
-  h += `<h2>Grabaciones en la aplicación</h2>`;
-  if(!L.length) h += `<div class="nota">Todavía no hay ninguna. Se graba desde Medir, con la cámara abierta.</div>`;
+  h += `<h2>Guardadas en la aplicación</h2>`;
+  if(!L.length) h += `<div class="nota">Todavía no hay ninguna. Desde Medir, con la cámara abierta: «Grabar ensayo»
+    para un vídeo, o «Capturar Instantánea» y después «Guardar captura» para una imagen.</div>`;
   h += L.map(m=>`<div class="row" style="flex-wrap:wrap;gap:6px">
-    <div style="flex:1 1 100%;font-size:13px">${m.nombre?"<b>"+_gEsc(m.nombre)+"</b><br>":""}${_gFecha(m.fecha)} · ${_gDur(m.dur||0)} · ${_gMB(m.bytes||0)}${
+    <div style="flex:1 1 100%;font-size:13px">${m.nombre?"<b>"+_gEsc(m.nombre)+"</b><br>":""}${
+      esCaptura(m)?"Imagen":"Vídeo "+_gDur(m.dur||0)} · ${_gFecha(m.fecha)} · ${_gMB(m.bytes||0)}${
       m.camara?" · "+_gEsc(m.camara):""}${m.copia?` · <span style="color:var(--ok)">copiada a «${_gEsc(m.copia.carpeta)}»</span>`:""}</div>
     <button class="mini p" data-g-ver="${m.id}">Ver y marcar</button>
     ${_gDir?`<button class="mini" data-g-carp="${m.id}">Guardar en la carpeta</button>`:""}
@@ -540,15 +632,17 @@ function grabUIAjustes(){
   if(L.length) h += `<div class="nota">Borrar la quita de la aplicación. Las copias que ya estén en la carpeta o en
     descargas no se tocan.</div>`;
 
-  h += `<h2>Abrir una grabación guardada fuera</h2>
-  <div class="nota">Cada grabación sale en dos archivos con el mismo nombre: el vídeo y su <b>.json</b>, que lleva la
-  inclinación de cada instante, la calibración, las marcas y la huella del vídeo. Para medir sobre ella hacen falta
-  los dos: la huella comprueba que los datos son de ese vídeo.</div>
-  <input type="file" id="gImp" multiple accept="video/*,.mp4,.webm,.json,application/json" style="display:none">
-  <div class="bt"><button id="gImpB">Elegir vídeo y .json</button>${
+  h += `<h2>Abrir una guardada fuera</h2>
+  <div class="nota">Cada grabación o captura sale en dos archivos con el mismo nombre: el vídeo o la imagen y su
+  <b>.json</b>, que lleva la inclinación de la toma, la calibración, las marcas y la huella del archivo. Para medir
+  sobre ella hacen falta los dos: la huella comprueba que los datos son suyos. No los mandes como foto o vídeo
+  por aplicaciones de mensajería, que los recomprimen: mándalos como documento, por correo o por una carpeta
+  compartida.</div>
+  <input type="file" id="gImp" multiple accept="video/*,image/jpeg,image/png,.mp4,.webm,.jpg,.jpeg,.png,.json,application/json" style="display:none">
+  <div class="bt"><button id="gImpB">Elegir archivo y su .json</button>${
     _gDir?`<button id="gVerCarp">Ver la carpeta «${_gEsc(_gDir.name)}»</button>`:""}</div>`;
   if(S.grabCarpeta){
-    if(!S.grabCarpeta.length) h += `<div class="nota">No hay vídeos en la carpeta.</div>`;
+    if(!S.grabCarpeta.length) h += `<div class="nota">No hay vídeos ni imágenes en la carpeta.</div>`;
     h += S.grabCarpeta.map(e=>`<div class="row" style="gap:6px"><div style="flex:1;font-size:13px">${_gEsc(e.video)}${
       e.datos?"":` · <span style="color:var(--warn)">sin .json</span>`}</div>
       <button class="mini p" data-g-abre="${_gEsc(e.base)}"${e.datos?"":" disabled"}>Abrir</button></div>`).join("");
@@ -556,18 +650,38 @@ function grabUIAjustes(){
   return h;
 }
 
+/* El botón de guardar la imagen congelada. Fuera de grabUIFuente() porque
+   también sale con una instantánea del directo, que no es una grabación. */
+function _gUICaptura(){
+  if(!grabPermitida() || !grabSoportada() || !capturaGuardable()) return "";
+  const ya = !!S.src.capId;
+  let h = `<div class="bt"><button id="gCapG">${ya?"Guardar captura (actualizar marcas)":"Guardar captura"}</button></div>`;
+  if(S.capHecha && S.capHecha.id===S.src.capId) h += `<div class="nota">Captura guardada con la inclinación de la toma,
+    la calibración y las marcas que hay ahora${S.capHecha.copia?`, y copiada a la carpeta «${_gEsc(S.capHecha.copia.carpeta)}»`:""}.
+    Está en Ajustes · Capturas.</div>`;
+  else if(!ya) h += `<div class="nota">Guarda esta imagen con la inclinación de la toma y la calibración, para volver a
+    medirla después o en otro equipo.</div>`;
+  return h;
+}
 function grabUIFuente(){
-  if(!(S.src && S.src.origen==="grabacion" && S.src.rec)) return "";
+  if(!(S.src && S.src.origen==="grabacion" && S.src.rec)){
+    return _gUICaptura() + (S.grabErr && capturaGuardable() && grabPermitida() ? `<div class="ver v-no">${_gEsc(S.grabErr)}</div>` : "");
+  }
   const m = S.src.rec, p = perfil();
-  let h = `<div class="nota">${m.nombre?"<b>"+_gEsc(m.nombre)+"</b> · ":""}Grabación del ${_gFecha(m.fecha)}${m.camara?" · "+_gEsc(m.camara):""}. La inclinación
+  let h = esCaptura(m)
+    ? `<div class="nota">${m.nombre?"<b>"+_gEsc(m.nombre)+"</b> · ":""}Captura del ${_gFecha(m.fecha)}${m.camara?" · "+_gEsc(m.camara):""}. La inclinación
+    que se usa es la que tenía el móvil al tomarla.</div>`
+    : `<div class="nota">${m.nombre?"<b>"+_gEsc(m.nombre)+"</b> · ":""}Grabación del ${_gFecha(m.fecha)}${m.camara?" · "+_gEsc(m.camara):""}. La inclinación
     que se usa es la que tenía el móvil en el fotograma que ves.</div>`;
   if(m.aviso) h += `<div class="ver v-no">${_gEsc(m.aviso)}</div>`;
-  if(m.calibDeDatos) h += `<div class="nota">La cámara que grabó no es de este móvil: se mide con la calibración que
-    venía en los datos de la grabación (${_gEsc(m.perfil||"")}), añadida a Ajustes · Cámaras.</div>`;
+  if(m.calibDeDatos) h += `<div class="nota">La cámara que la tomó no es de este móvil: se mide con la calibración que
+    venía en sus datos (${_gEsc(m.perfil||"")}), añadida a Ajustes · Cámaras.</div>`;
   else if(m.perfilId && (!p || p.id!==m.perfilId))
     h += `<div class="ver v-no">La calibración con la que se grabó ya no existe (la cámara se ha recalibrado
       después): se mide con ${p?"la actual de la cámara":"ninguna"}.</div>`;
-  if(m.tipo && /webm/.test(m.tipo))
+  if(S.src.kind==="img") h += _gUICaptura();
+  if(S.grabErr) h += `<div class="ver v-no">${_gEsc(S.grabErr)}</div>`;
+  if(m.tipo && /webm/.test(m.tipo) && S.src.kind==="video")
     h += `<div class="nota">Este navegador graba en WebM, donde moverse fotograma a fotograma puede ser lento
       o impreciso.</div>`;
   return h;
@@ -584,6 +698,7 @@ function grabAta(){
   const on=(id,ev,fn)=>{ const el=$("#"+id); if(el) el.addEventListener(ev,fn); };
   on("gRec","click",grabAlterna);
   on("gVerUlt","click",()=>{ if(S.grabHecha) grabAbre(S.grabHecha.id); });
+  on("gCapG","click",grabCapturaGuarda);
   document.querySelectorAll("[data-g-ver]").forEach(el=>el.addEventListener("click",()=>grabAbre(el.dataset.gVer)));
   document.querySelectorAll("[data-g-baja]").forEach(el=>el.addEventListener("click",()=>grabDescarga(el.dataset.gBaja)));
   document.querySelectorAll("[data-g-borra]").forEach(el=>el.addEventListener("click",()=>grabBorra(el.dataset.gBorra)));

@@ -537,7 +537,9 @@ function congela(){
   if(t!==null) S.med.phiManual=+t.toFixed(2);
   if(r!==null) S.med.rollManual=+r.toFixed(2);
   cierraCamara();
-  S.src={kind:"img", el:c, w:c.width, h:c.height};
+  /* Cuándo y con qué lente: lo que guarda la captura si se pide guardarla
+     (`grabacion.js`), no la hora a la que se pulse ese botón. */
+  S.src={kind:"img", el:c, w:c.width, h:c.height, fecha:new Date().toISOString(), cam:S.camaraId||""};
   guarda(); pinta();
 }
 
@@ -946,6 +948,9 @@ function pinta(){
       traerlas de otro aparato desde Ajustes · Datos. También existe la <a href="visor.html"
       style="color:var(--acc)">versión completa</a>, con análisis de foto y vídeo.</div>`;
   if(esArchivo()){ /* el bloque de cámara no aplica a una imagen de archivo */ }
+  /* Ni a una grabación o captura guardada (`grabacion.js`): la cámara y la
+     calibración vienen con ella, y cambiar aquí de cámara la desataría. */
+  else if(S.src.origen==="grabacion"){ }
   else if(!S.camaras.length){
     h += `<div class="ver v-no">No hay ninguna cámara definida.</div>
     <div class="nota">Crear cámaras en Ajustes · Cámaras, o traerlas de otro equipo a través de Ajustes · Datos.</div>
@@ -1325,7 +1330,7 @@ function uiAjustes(){
   /* La pestaña de grabación solo existe si el módulo está y su permiso lo
      deja (ver grabacion.js): sin él, Ajustes queda como siempre. */
   const conGrab = typeof grabUIAjustes==="function" && grabPermitida();
-  if(conGrab) T.splice(2,0,["grabacion","Grabación"]);
+  if(conGrab) T.splice(2,0,["grabacion","Capturas"]);
   const act = S.sub==="ensayos"||S.sub==="datos"||S.sub==="ayuda"||(conGrab&&S.sub==="grabacion") ? S.sub : "equipos";
   let h = `<div class="bt">${T.map(([k,n])=>
     `<button class="mini ${act===k?"p":""} sub" data-k="${k}">${n}</button>`).join("")}</div>`;

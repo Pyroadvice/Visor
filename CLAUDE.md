@@ -927,6 +927,27 @@ Medir lo abre como vídeo ajeno, sin inclinaciones ni calibración. Ahora:
 - El acceso «Grabaciones» de la pantalla de medir sale siempre, aunque no haya
   ninguna dentro, porque desde ahí también se abren las de fuera.
 
+**Las capturas se guardan igual que las grabaciones** (diciembre de 2026, pedido
+por el usuario para medir en el ordenador una captura con su inclinación). Tras
+«Capturar Instantánea», «Guardar captura» (`grabCapturaGuarda()`) guarda el
+fotograma en JPEG a resolución completa con un registro de la misma forma que el
+de un vídeo —`clase:"captura"`, una sola muestra de inclinación en t = 0, cámara,
+copia de la calibración, distancia y modo, marcas y huella—, en el mismo almacén
+y con la misma salida a carpeta o descarga (`captura_….jpg` y `.json`). Se abre
+en otro equipo por el mismo «Elegir archivo y su .json», y la inclinación que
+entra en el modelo es la de la toma. Comprobado en Chrome headless: captura con
+4,00° / 1,20°, abierta en un perfil vacío, da la misma altura a la milésima
+(68,560 m) y la huella detecta una imagen alterada. **Por qué así y no con una
+foto de la app de cámara**: la captura sale del mismo directo que se calibró, así
+que el encuadre es el de la calibración; una foto de la app de cámara puede tener
+otro campo de visión, y por eso una calibración en vivo no se ofrece para fotos.
+Guardar otra vez la misma captura actualiza su registro, no la duplica. La
+pestaña pasó a llamarse **Capturas** (por dentro sigue `S.sub="grabacion"`). Al
+abrir una grabación o captura se repone también **la distancia y su modo** de la
+toma —antes no se hacía y un vídeo medido en otro equipo usaba la distancia que
+hubiera allí—, y el bloque de elegir cámara no se pinta: la cámara viene con ella.
+`congela()` sella `S.src.fecha` y `S.src.cam` para eso; sin el módulo no se leen.
+
 **La barra de posición sigue a la reproducción** (`posVideo()`, en el bucle de
 dibujo), con un reloj «0:03,27 / 0:12,40». Antes solo se movía al parar y no se
 sabía en qué instante se estaba: lo vio el usuario en Android. Se escribe en el
@@ -1428,9 +1449,9 @@ pantalla y en el registro.
 
 ## Pendiente
 
-- **Grabación, fases siguientes**: capturar el fotograma con marcas a la
-  resolución del vídeo, banda de datos, JSON y huella SHA-256, enlazada al
-  registro; y exportar el vídeo con las marcas impresas. Antes, probar las
+- **Grabación, fases siguientes**: el fotograma congelado de una grabación ya se
+  puede guardar como captura con su JSON y su huella; falta la banda de datos
+  impresa y enlazarlo al registro; y exportar el vídeo con las marcas impresas. Antes, probar las
   fases 1 y 2 en Android y en un iPhone. Si en clientes la grabación tiene que
   guardarse como evidencia en su registro, el almacenamiento se decide en
   Pyromanager, no aquí.
