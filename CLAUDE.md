@@ -693,6 +693,22 @@ se podían añadir más. La fila es «Altura 0» · 1 · 2 · 3 · «+», con lo
 porque su texto es largo (`.selMar`, `.fijMar`). Las marcas sin fijar salen en
 la tabla con «—» y no entran en el informe.
 
+**Al fijar una marca se pasa a la siguiente que falte** (`fijaAqui()`), como ya
+se hacía al fijar la altura 0: Altura 0 → 1 → 2 → 3. Con todas puestas la
+selección se queda donde está, para poder retocar. Pedido del usuario (diciembre
+de 2026): fijaba el 1 y tenía que ir a buscar el 2 a mano. Vale también en la
+pantalla de verificar y en la barra de pantalla completa, que usan la misma
+función.
+
+**Tras capturar hay «Nueva Captura»** (`nuevaCaptura()`, `esCapturaPropia()`),
+en la pantalla de medir, en la de verificar (el botón del paso 1 cambia de
+nombre) y en la barra de pantalla completa («Nueva»). Antes solo quedaba quitar
+las marcas y, para repetir la toma, volver a abrir la cámara. Reabre la misma
+lente y quita las posiciones, que eran de la imagen anterior; conserva nombres y
+alturas reales, como «Otra captura» del alta. Solo sale con un fotograma
+congelado aquí de una cámara de este móvil: una foto o un vídeo de archivo, o una
+captura guardada, no tienen lente que reabrir.
+
 **La tabla de marcas lleva el número de cada una y el nombre es opcional**
 (columnas «N.º · Nombre (opcional) · Altura · ±»). La casilla del nombre decía
 «tipo de control» de texto de ayuda, y con tres filas vacías desde el

@@ -972,6 +972,8 @@ function pinta(){
        después se gobierna la imagen. */
     if(esVivo() && !S.verifAbre) h += `<div class="bt">
       <button class="n" id="bFre">Capturar Instantánea</button><button id="bCie">Cerrar</button></div>`;
+    else if(esCapturaPropia() && !S.verifAbre) h += `<div class="bt">
+      <button class="n" id="bNueva">Nueva Captura</button></div>`;
     if(esVivo() && !S.verifAbre && typeof grabUIVivo==="function") h += grabUIVivo();
     if(!pA) h += `<div class="ver v-no">Esta cámara no está calibrada: las alturas serían falsas.</div>
       <div class="nota">Calíbrala en Ajustes · Cámaras.</div>`;
@@ -1178,6 +1180,7 @@ function ata(){
   on("iPhi","change",e=>{ S.med.phiManual=numDe(e.target.value); guarda(); pinta(); });
   on("iRoll","change",e=>{ S.med.rollManual=numDe(e.target.value); guarda(); pinta(); });
   on("bFre","click",congela);
+  on("bNueva","click",()=>nuevaCaptura());
   if(typeof grabAta==="function") grabAta();
   on("bCie","click",()=>{ cierraCamara(); S.src=null; pinta(); });
   on("iD","change",e=>{ S.med.d=+e.target.value||0; guarda(); pinta(); });
@@ -1277,7 +1280,8 @@ function pintaFS(){
        barra, así que no compite con el azul de «marca elegida» ni con el
        verde de «fijar». */
   bar.innerHTML =
-    (esVivo() ? `<button class="n" data-fs="cap">Capturar</button>` : "")
+    (esVivo() ? `<button class="n" data-fs="cap">Capturar</button>`
+      : esCapturaPropia() && !S.verifAbre ? `<button class="n" data-fs="nueva">Nueva</button>` : "")
     + (typeof grabFS==="function" ? grabFS() : "")
     + `<button class="${S.sel===-1?"p":""}" data-fs="o">Altura 0</button>`
     + S.marks.puntos.map((q,i)=>`<button class="${S.sel===i?"p":""}" data-fs="p${i}">${i+1}</button>`).join("")
@@ -1294,6 +1298,7 @@ function pintaFS(){
     if(k==="o"){ S.sel=-1; pinta(); return; }
     if(k[0]==="p"){ S.sel=+k.slice(1); pinta(); return; }
     if(k==="cap"){ congela(); return; }
+    if(k==="nueva"){ nuevaCaptura(); return; }
     if(k==="grab"){ grabAlterna(); return; }
     if(k==="fijar") return fijaAqui();
     if(k==="quitar"){
@@ -1325,8 +1330,35 @@ function fijaAqui(){
     S.marks.origen={x:c.x,y:c.y};
     const sig=S.marks.puntos.findIndex(q=>q.y===null);
     S.sel = sig>=0?sig:0;
-  } else { const q=S.marks.puntos[S.sel]; q.x=c.x; q.y=c.y; }
+  } else {
+    const P=S.marks.puntos, q=P[S.sel]; q.x=c.x; q.y=c.y;
+    /* FIJADO UN PUNTO, SE PASA AL SIGUIENTE QUE FALTE, como ya pasaba al fijar
+       la altura 0. Lo pidió el usuario: fijaba el 1 y tenía que ir a buscar el
+       2 a mano. Se busca hacia delante y, si no queda ninguno detrás, desde el
+       principio; con todos puestos se queda donde está, para poder retocarlo. */
+    for(let k=1;k<P.length;k++){ const j=(S.sel+k)%P.length; if(P[j].y===null){ S.sel=j; break; } }
+  }
   pinta();
+}
+/* ¿La imagen es un fotograma congelado aquí, de una cámara de este móvil?
+   Solo entonces tiene sentido «Nueva captura»: una foto o un vídeo de archivo,
+   o una captura guardada, no tienen lente que reabrir. */
+const esCapturaPropia = () => !!(S.src && S.src.kind==="img" && !S.src.origen
+  && S.src.cam && camara(S.src.cam));
+/* OTRA CAPTURA SIN SALIR NI RECARGAR. Tras capturar solo quedaba «quitar todas
+   las marcas», y para repetir la toma había que volver a abrir la cámara: lo
+   echó en falta el usuario verificando a varias inclinaciones. Reabre la misma
+   lente y quita las posiciones, que eran de la imagen anterior —con otro
+   encuadre no valen—; los nombres y las alturas reales se conservan, como en
+   «Otra captura» del alta. El confirm es síncrono, así que la petición de
+   cámara sigue dentro del gesto (WebKit). */
+function nuevaCaptura(camId){
+  const cid = camId || (S.src && S.src.cam); if(!cid) return;
+  const hay = !!S.marks.origen || S.marks.puntos.some(q=>q.y!==null);
+  if(hay && !confirm("¿Tomar una captura nueva?\n\nLas marcas de esta imagen se quitan, porque en la nueva el encuadre "
+    +"no es el mismo. Los nombres y las alturas reales que hayas escrito se conservan.")) return;
+  S.marks.origen=null; S.marks.puntos.forEach(q=>{ q.x=null; q.y=null; }); S.sel=-1;
+  abreCamara(cid);
 }
 
 /* ============================================================== ajustes */

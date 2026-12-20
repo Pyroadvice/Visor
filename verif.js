@@ -468,13 +468,20 @@ function uiVerif(){
   if(cid){
     const mismaCam = cV && cV.id===cid;
     const listo = vivoYa && mismaCam;
+    /* Con una captura de esta misma lente en pantalla, el botón es «Nueva
+       captura»: reabre el objetivo y quita las posiciones de la imagen
+       anterior (`nuevaCaptura()`, de la página). Solo la reducida lo tiene. */
+    const otraCap = quieto && typeof nuevaCaptura==="function" && typeof esCapturaPropia==="function"
+      && esCapturaPropia() && S.src.cam===cid;
     h += `<div class="${VCL_BTS}">
       <button class="${listo||quieto?"":"p"}" id="vfAbrir">${
-        vivoYa&&mismaCam ? "Reabrir el objetivo" : "Abrir el objetivo de este perfil"}</button>${
+        vivoYa&&mismaCam ? "Reabrir el objetivo" : otraCap ? "Nueva captura" : "Abrir el objetivo de este perfil"}</button>${
       listo ? `<button class="p" id="vfCap">Capturar instantánea</button>` : ""}</div>`;
     if(listo) h += `<div class="${VCL_NOTA}">Captura antes de marcar: los cinco puntos tienen que caer
       sobre el mismo fotograma, y en directo el móvil se mueve entre marca y marca. La captura guarda
       también las inclinaciones de la toma.</div>`;
+    else if(otraCap) h += `<div class="${VCL_NOTA}">Se marca sobre un fotograma fijo. Para repetir la toma,
+      «Nueva captura»: se quitan las marcas y se conservan las alturas reales.</div>`;
     else if(quieto) h += `<div class="${VCL_NOTA}">Se marca sobre un fotograma fijo.</div>`;
     if(vivoYa && !mismaCam) h += `<div class="${VCL_NO}" style="text-align:left;font-weight:500">
       La cámara abierta no es la de este perfil. Pulsa el botón de arriba antes de marcar nada.</div>`;
@@ -663,7 +670,10 @@ function ataVerif(){
      entró, no «la cámara» que hubiera. */
   on("vfAbrir","click",()=>{
     const cid = verifCamDe();
-    if(cid && typeof abreCamara==="function") abreCamara(cid);
+    if(!cid) return;
+    if(typeof nuevaCaptura==="function" && typeof esCapturaPropia==="function"
+       && esCapturaPropia() && S.src.cam===cid) return nuevaCaptura(cid);
+    if(typeof abreCamara==="function") abreCamara(cid);
   });
   /* `congela()` es de la página y se llama igual en las dos. Congela el
      fotograma, cierra la lente y guarda las inclinaciones de la toma; también
