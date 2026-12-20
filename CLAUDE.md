@@ -105,9 +105,11 @@ teléfonos y el permiso por cliente. Por eso:
 - **Qué se copia a Pyromanager está en `PYROMANAGER.md`**, y antes de copiar se
   pasa `python3 prueba-sin-grabacion.py`, que carga la reducida sin
   `grabacion.js` ni `permisos-taller.js` y falla si asoma algo de grabar.
-  **La grabación no va a Pyromanager hasta que el usuario la dé por probada**,
-  y las fases que quedan se trabajan en una rama aparte (`grabacion`): los
-  arreglos de la base van a `main` y no deben arrastrarla.
+  **La grabación va a Pyromanager como modo premium, cliente a cliente**
+  (decisión del usuario, 20-dic-2026): se copia `grabacion.js` y la licencia
+  rellena `PM_PERMISOS.grabacion` según la casilla del panel. Las fases que
+  quedan se siguen trabajando en Visor; cada versión que se lleve, con
+  `prueba-sin-grabacion.py` pasado para comprobar que sin permiso no asoma.
 - No muevas Visor a otro alojamiento ni lo hagas privado por esto: no hace
   falta.
 

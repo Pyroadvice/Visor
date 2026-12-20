@@ -26,9 +26,10 @@ comprueba la lista y que la página funciona sin la grabación.
 
 ## No se copian
 
-- **`grabacion.js`**: la grabación de ensayos, hasta que se dé por probada.
-  Sin el archivo la página pide `grabacion.js`, recibe un 404 y sigue igual:
-  no aparece ni el botón de grabar ni la pestaña Grabación.
+- ~~`grabacion.js`~~: **desde la 0.13 sí se copia**, como modo premium. La
+  licencia de Pyromanager rellena `PM_PERMISOS.grabacion` según la casilla
+  del panel; sin ella no aparece ni el botón de grabar ni la pestaña Capturas.
+  `prueba-sin-grabacion.py` sigue sirviendo: comprueba ese caso, sin permiso.
 - **`permisos-taller.js`**: nunca. Abre en el taller las funciones de pago.
 - `visor.html`, `index.html`, `nivel.html` y todo el cronómetro (`crono*`,
   `cronometro.html`, `hora.html`, `banco*.js`): no son de la reducida.
