@@ -116,6 +116,17 @@ function dEfectiva(){
    ya comprobaban. */
 const dHoriz = () => { const e = dEfectiva(); return e ? e.d : 0; };
 
+/* SESGO DEL PUNTO ÚNICO DE OBSERVACIÓN. Con una sola cámara se supone que el
+   punto medido está a la misma distancia que el punto de disparo; si el
+   artículo se ha acercado Δ a la cámara, la altura real es H·(d−Δ)/d y la
+   medida sale un Δ/(d−Δ) de más; si se ha alejado, un Δ/(d+Δ) de menos. No es
+   incertidumbre —no se sabe ni el sentido ni el tamaño—, así que no entra en
+   la U: se dice. Devuelve los dos porcentajes para un desplazamiento Δ. */
+function sesgoUnPunto(d, delta){
+  if(!(d>0) || !(delta>0) || delta>=d) return null;
+  return { delta, mas: delta/(d-delta)*100, menos: delta/(d+delta)*100 };
+}
+
 function medidas(){
   const g = geom(); if (!g || S.marks.origen===null) return null;
   const dE = dEfectiva(); if (!dE) return null;

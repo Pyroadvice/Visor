@@ -652,6 +652,19 @@ donde se marca. Van con él «Crear Perfil de Ensayo», «Usar X m» y la línea
 altura declarada y ángulo vertical, que dependen de él. El apartado de arriba
 queda solo con la distancia y se titula «Configuración de Ensayo».
 
+**El punto único de observación se dice** (`sesgoUnPunto(d, Δ)` en
+`modelo.js`; diciembre de 2026, pedido del usuario). Con una sola cámara se
+supone que el artificio sube a la distancia escrita; si se acerca Δ a la
+cámara, la altura sale un Δ/(d−Δ) de más, y si se aleja, un Δ/(d+Δ) de menos
+(a 100 m, 10 m dan +11 % y −9 %; 7° de desviación hacia la cámara a 85 m ya
+son unos 10 m). La desviación lateral, la que se ve, no afecta. Es un sesgo de
+sentido y tamaño desconocidos, así que **no entra en la U**: se dice, como el
+ángulo supuesto. Va en tres sitios con la cifra de 10 m a la distancia real:
+una nota bajo el veredicto en la pantalla de medir, una salvedad fija en el
+registro en hoja y el punto 2 de las salvedades del informe en markdown. Y en
+la guía, un aviso al principio de la fase 4. Lo que lo corrige de verdad son
+dos cámaras (Pendiente).
+
 **Más textos del usuario en la pantalla de medir**: el selector de ensayo abre
 con «— ninguno seleccionado —» y lleva debajo **«Crear Perfil de Ensayo»**, que
 abre Ajustes · Ensayos con el editor de uno nuevo ya abierto; el apartado de
@@ -1476,13 +1489,8 @@ pantalla y en el registro.
 
 - **Nuevas magnitudes y el punto único de observación** (propuesto por el
   usuario, diciembre de 2026). Por orden de prioridad:
-  1. **Nota del punto único de observación**, en la guía, en la pantalla de medir
-     y como salvedad fija en informe y registro. Con una sola cámara se supone
-     que el artificio está a la distancia escrita; si se acerca o se aleja de
-     ella, la altura sale escalada en la misma proporción (a 100 m, acercarse
-     10 m da un 11 % de más; 7° de desviación hacia la cámara a 85 m son unos
-     10 m). La desviación lateral, la que se ve, no afecta. Es un sesgo
-     desconocido, no va en la U: se dice, como el ángulo supuesto.
+  1. ~~Nota del punto único de observación~~: hecha (ver «El punto único de
+     observación se dice» en las decisiones).
   2. **Amplitud del efecto / distancia radial**, en la página de **alturas**
      (misma imagen, mismo disparo, móvil en vertical): columna «Horizontal» en
      la tabla de marcas —desplazamiento respecto a la vertical del origen, con

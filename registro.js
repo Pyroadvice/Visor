@@ -191,6 +191,11 @@ function informeEnsayoHtml(){
   </table>
   ${faltaAng?`<p class="meta"><b>La inclinación no se midió ni se escribió: el cálculo ha supuesto 0,00°.</b>
     Una inclinación real no declarada pasa íntegra al resultado y no está recogida en la incertidumbre.</p>`:""}
+  ${(sg=>`<p class="meta"><b>Medición desde un solo punto de observación.</b> El cálculo supone que el punto medido
+    está a la misma distancia de la cámara que el punto de disparo. Si el artículo se desvía hacia la cámara o
+    alejándose de ella, la altura se escala en la misma proporción${sg?` (a ${fmt(d,0)} m, 10 m hacia la cámara
+    suponen un ${fmt(sg.mas,1)} % de más y 10 m alejándose, un ${fmt(sg.menos,1)} % de menos)`:""}. Ese sesgo no
+    está recogido en la incertidumbre.</p>`)(typeof sesgoUnPunto==="function"?sesgoUnPunto(d,10):null)}
 
   <h4>3 · Criterio</h4>
   <table>

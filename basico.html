@@ -1101,6 +1101,13 @@ function pinta(){
           : fuera ? "Fuera de "+fmtEtiq(lo)+" – "+fmtEtiq(hi)+" m"
           : "En el límite de "+fmtEtiq(lo)+" – "+fmtEtiq(hi)+" m: el resultado depende de la regla de decisión"}</div>`;
       }
+      /* Punto único de observación (pedido del usuario): la altura vale si el
+         artificio no se ha acercado ni alejado de la cámara. */
+      const sg = hechos.length ? sesgoUnPunto(dHoriz(), 10) : null;
+      if(sg) h += `<div class="nota"><b>Medida desde un solo punto de observación.</b> Si el artificio se ha
+        acercado o alejado de la cámara, la altura sale escalada: a ${fmtEtiq(dHoriz())} m, 10 m hacia la cámara
+        dan un ${fmt(sg.mas,1)} % de más y 10 m alejándose, un ${fmt(sg.menos,1)} % de menos. La desviación
+        lateral, la que se ve en la imagen, no afecta.</div>`;
     }
   }
 
@@ -2053,7 +2060,11 @@ function informeEnsayo(){
   L.push("","## 7. Limitaciones y salvedades","",
     "1. La altura se obtiene como fracción de la distancia de observación: todo error en esa distancia se traslada",
     "   proporcionalmente al resultado. La distancia debe medirse, no estimarse.",
-    "2. El método supone que el punto de disparo y el punto medido están a la misma distancia horizontal de la cámara.",
+    "2. Medición desde un solo punto de observación: el método supone que el punto de disparo y el punto medido están a",
+    "   la misma distancia horizontal de la cámara. Si el artículo se desvía hacia la cámara o alejándose de ella, la altura",
+    "   se escala en la misma proporción"+((s=>s?" (a "+fmtEtiq(dHoriz())+" m, 10 m hacia la cámara suponen un "+fmt(s.mas,1)
+      +" % de más y 10 m alejándose, un "+fmt(s.menos,1)+" % de menos)":"")(sesgoUnPunto(dHoriz(),10)))+". Ese sesgo no está",
+    "   recogido en la incertidumbre. La desviación lateral, visible en la imagen, no afecta a la altura.",
     "3. El presupuesto no cubre errores groseros: origen mal fijado, perfil que no corresponde al objetivo usado, o",
     "   un punto de altura máxima que no se aprecie con nitidez.",
     "4. La incertidumbre declarada supone que la calibración del objetivo sigue siendo válida.",
