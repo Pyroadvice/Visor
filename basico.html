@@ -1620,7 +1620,11 @@ function uiCalibB(){
       ${o.sosp?`<div class="ver v-na">${o.sosp.idx.length>1
         ? "Las marcas "+o.sosp.idx.map(i=>i+1).join(" y ")+" desentonan"
         : "La marca "+(o.sosp.i+1)+" desentona"}: sin ella${o.sosp.idx.length>1?"s":""} el error baja de ${
-        fmt(o.sosp.base,2)} a ${fmt(o.sosp.rms,2)} px</div>
+        fmt(o.sosp.base,2)} a ${fmt(o.sosp.rms,2)} px${malo?"":`. <b>El ajuste ya es aceptable: si sus alturas están
+        bien medidas, consérvala${o.sosp.idx.length>1?"s":""}.</b> Quitar marcas acorta el tramo que cubre la calibración y
+        deja peor determinado el ángulo, y la medida puede empeorar. Lo habitual es que la desviación venga de la
+        deformación de la lente en esa zona de la imagen, no de la marca. Quítala${o.sosp.idx.length>1?"s":""} solo si
+        su altura está mal escrita o la marca está mal fijada`}</div>
         <div class="bt"><button class="mini" id="cQui" data-i="${
           o.sosp.idx.map(i=>C.puntos.indexOf(o.pts[i])).join(",")}">Quitar y reajustar</button></div>`:""}
       ${o.delta===null?`<div class="ver v-na">Sin δ: el perfil servirá para medir sobre imágenes escribiendo el
