@@ -1581,8 +1581,8 @@ function uiCalibB(){
     <div class="row"><label>Inclinación lateral</label><input type="text" inputmode="decimal" id="cSR"
       value="${C.sensorRoll}" placeholder="opcional">
       <button class="mini sg" data-f="cSR">±</button><span class="u">°</span></div>
-    <div class="nota">La distancia es <b>de la cámara a la superficie de referencia</b>, perpendicular a ella y a nivel: no en diagonal y no al pie de la pared. Aquí no hay modo inclinado, porque la inclinación es lo que resuelve este ajuste. A 2,5 m, con la cámara 1,5 m por encima de la marca de cero, la diagonal sobra un 17 %. La altura del objetivo de la cámara sobre el suelo es imprescindible: sin ella la inclinación y la altura de
-    cámara son indistinguibles.${aj?" La inclinación frontal es recomendable, no obligatoria: si la tienes se obtiene δ y el perfil queda completo. Solo la tienes de verdad si la toma se hizo con el aparato fijo y pudiste leerla entonces. Si no, déjala vacía: una lectura de antes o después de disparar produce una δ falsa. Sin ella el perfil se guarda con δ = 0 y el ángulo se escribe al medir."
+    <div class="nota">La distancia es <b>de la cámara a la superficie de referencia</b>, perpendicular a ella y a nivel: no en diagonal y no al pie de la pared. Aquí no hay modo inclinado, porque la inclinación es lo que resuelve este ajuste. A 2,5 m, con la cámara 1,5 m por encima de la marca de cero, la diagonal sobra un 17 %. La altura de la lente con respecto a la marca de altura 0 es imprescindible: sin ella la inclinación y la altura de
+    la cámara son indistinguibles.${aj?" La inclinación frontal es recomendable, no obligatoria: si la tienes se obtiene δ y el perfil queda completo. Solo la tienes de verdad si la toma se hizo con el aparato fijo y pudiste leerla entonces. Si no, déjala vacía: una lectura de antes o después de disparar produce una δ falsa. Sin ella el perfil se guarda con δ = 0 y el ángulo se escribe al medir."
       :" La inclinación frontal es obligatoria para obtener δ."} El botón ± cambia el signo.</div>
     <h2>Marcas de referencia</h2>
     ${(()=>{ const E=escalas(C.puntos); const esc=new Map(); let raro=false;
