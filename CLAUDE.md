@@ -1474,6 +1474,40 @@ pantalla y en el registro.
   guardarse como evidencia en su registro, el almacenamiento se decide en
   Pyromanager, no aquí.
 
+- **Nuevas magnitudes y el punto único de observación** (propuesto por el
+  usuario, diciembre de 2026). Por orden de prioridad:
+  1. **Nota del punto único de observación**, en la guía, en la pantalla de medir
+     y como salvedad fija en informe y registro. Con una sola cámara se supone
+     que el artificio está a la distancia escrita; si se acerca o se aleja de
+     ella, la altura sale escalada en la misma proporción (a 100 m, acercarse
+     10 m da un 11 % de más; 7° de desviación hacia la cámara a 85 m son unos
+     10 m). La desviación lateral, la que se ve, no afecta. Es un sesgo
+     desconocido, no va en la U: se dice, como el ángulo supuesto.
+  2. **Amplitud del efecto / distancia radial**, en la página de **alturas**
+     (misma imagen, mismo disparo, móvil en vertical): columna «Horizontal» en
+     la tabla de marcas —desplazamiento respecto a la vertical del origen, con
+     `X = u·z_cam/f`—, amplitud entre dos marcas y líneas verticales de
+     referencia a ± R m en el perfil de ensayo. Misma limitación del plano.
+  3. **Alcance**, en una **página aparte** («Alcances», con su entrada en el
+     portal y su propio manifiesto e icono, fijada en horizontal), decisión del
+     usuario: otra pantalla, otro perfil y otro registro. **Comparte
+     `modelo.js`, `calib.js` y el almacén `vpd.*`**: una cámara calibrada en
+     alturas sale en alcances; no se duplica cálculo. Por resolver: el
+     inclinómetro y la calibración en horizontal (se intercambian los ejes;
+     convertir la calibración vertical o calibrar también en horizontal), y
+     probarlo en el aparato. La cámara, perpendicular a la dirección de
+     lanzamiento: el alcance tiene el mismo sesgo de profundidad.
+  4. **Dos cámaras**, página de ordenador que abre dos capturas o grabaciones
+     con su .json y corrige altura y alcance: cada cámara ve lateralmente lo
+     que la otra tiene en profundidad. **No hace falta que estén a 90°**: es
+     cruzar dos rayos desde posiciones conocidas. Basta con las dos distancias
+     al punto de disparo y **la distancia entre las dos cámaras**, que da el
+     ángulo exacto por el teorema del coseno; medir un ángulo en campo es más
+     difícil que medir esa distancia. La precisión en profundidad empeora como
+     1/sen α: ×1,15 a 60°, ×1,41 a 45°, ×2 a 30°; recomendar 60–120° y avisar
+     por debajo de 30°. Falta también sincronizar los dos vídeos (al principio,
+     a mano, eligiendo el mismo fotograma) y el procedimiento de campo.
+
 - **Poder usar la aplicación en otro idioma**: inglés y español seguro, y
   posiblemente italiano y francés. Lo pidió el usuario y conviene pensarlo
   antes de escribir una línea, porque hoy **todo el texto está incrustado en
