@@ -175,7 +175,8 @@ async function _gEscribe(dir, nombre, blob){
 async function grabCopiaCarpeta(id, pide, preguntaNombre){
   if(!_gDir) return false;
   if(!(await _gCarpetaPermiso(pide))){
-    S.grabErr = "no hay permiso para escribir en la carpeta «"+_gDir.name+"»: pulsa «Guardar en la carpeta» en Ajustes · Grabación";
+    S.grabErr = "no se ha copiado a la carpeta «"+_gDir.name+"» porque falta el permiso; sigue guardada en la aplicación. "
+      +"Para copiarla, «Guardar en la carpeta» en Ajustes · Capturas";
     return false;
   }
   const r = await grabLee(id).catch(()=>null); if(!r) return false;
