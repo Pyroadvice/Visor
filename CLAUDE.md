@@ -450,6 +450,28 @@ obligatorio, y sin él el perfil se guarda con δ = 0 y el ángulo se escribe al
 medir. δ por encima de `DELTA_MAX` (3°) se marca como no creíble: la
 desalineación mecánica es de décimas de grado.
 
+**La altura de la lente se da con respecto a la marca de altura 0, no desde el
+suelo** (etiqueta «Altura de la lente con respecto a la marca de altura 0»,
+redacción del usuario; diciembre de 2026). Al calibrar, esa altura y el centro
+óptico y₀ son casi indistinguibles: un error en una se esconde en el otro y el
+ajuste sale igual de bueno. El usuario la midió desde el suelo con la altura 0
+sobre el rodapié (8 cm) y el y₀ salió 71 px fuera de su sitio; con δ
+compensándolo, a la inclinación de la calibración todo cuadraba, y al medir
+inclinado no: +1,7 % a −14°, −1,6 % a +30°, con el error igual en todas las
+marcas, que parecía un fallo de distancia. Recalibrado bien: +0,4 % a 0° y
+−0,3 % a −16°. **Dejar y₀ libre es lo correcto**: fijarlo en el centro empeoró
+la calibración a 2 px y las medidas a +1 %; el centro óptico de esa lente está
+en la fila 927 de 1920.
+
+**Y un ajuste con error alto no pasa por «correcto»** (`avisoAjuste()`, en
+`calib.js`, el mismo juicio en las dos páginas). El límite era el 0,4 % del alto
+(7,7 px a 1920) y dejó pasar un reajuste solo de δ con 5,7 px y una tendencia
+limpia de −7 a +10 px: la óptica del perfil no encajaba con aquella toma
+inclinada. Ahora es el 0,15 % del alto con suelo de 1,5 px (una calibración
+buena da 0,4–0,6 px), y si es un reajuste de δ el aviso dice que hace falta una
+calibración completa y aplicar la δ pide confirmación. La guía dice además que
+**si se mide inclinado se verifique inclinado**: este fallo no se ve a 0°.
+
 **`ajustaRoll()` fija x₀ en el centro del fotograma.** Dejarlo libre es
 degenerado: sobre un tramo vertical corto la curva de perspectiva es casi una
 recta en `y`, absorbe toda la inclinación y ρ sale siempre cero. Verificado
@@ -1531,6 +1553,12 @@ pantalla y en el registro.
      1/sen α: ×1,15 a 60°, ×1,41 a 45°, ×2 a 30°; recomendar 60–120° y avisar
      por debajo de 30°. Falta también sincronizar los dos vídeos (al principio,
      a mano, eligiendo el mismo fotograma) y el procedimiento de campo.
+
+- **Calibrar con dos capturas a inclinaciones distintas** (0° y unos 20°, misma
+  pared y misma distancia). Con una sola toma, y₀, δ y la altura de la lente se
+  confunden entre sí (ver «La altura de la lente se da con respecto a la marca
+  de altura 0»); con dos ángulos quedan separados y la calibración deja de
+  depender de que la altura de la lente se mida bien.
 
 - **Poder usar la aplicación en otro idioma**: inglés y español seguro, y
   posiblemente italiano y francés. Lo pidió el usuario y conviene pensarlo

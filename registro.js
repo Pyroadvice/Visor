@@ -331,7 +331,7 @@ function registroCalibHtml(p){
     <tr><th>Referencia empleada</th><td colspan="3">marcas de altura conocida sobre una vertical, medidas con
       equipo de medición de longitud</td></tr>
     <tr><th>Distancia lente → superficie</th><td>${D?g(D.d,1," cm"):"—"}</td>
-      <th>Altura de la lente sobre el origen</th><td>${D?g(D.hCam,1," cm"):"—"}</td></tr>
+      <th>Altura de la lente con respecto a la marca de altura 0</th><td>${D?g(D.hCam,1," cm"):"—"}</td></tr>
     <tr><th>Lectura del inclinómetro, frontal</th><td>${(D&&D.sensor!==null&&D.sensor!==undefined)?g(D.sensor,2,"°"):"no tomada"}</td>
       <th>Lectura del inclinómetro, lateral</th><td>${(D&&D.sensorRoll!==null&&D.sensorRoll!==undefined)?g(D.sensorRoll,2,"°"):"no tomada"}</td></tr>
     <tr><th>Marcas empleadas</th><td>${(D&&D.puntos)?D.puntos.length:"—"}</td>

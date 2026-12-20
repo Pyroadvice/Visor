@@ -2052,14 +2052,14 @@ function uiCalib(){
 
   <h3>Geometría del ensayo</h3>
   <div class="row"><label>Lente → superficie de referencia</label><input type="number" step="0.1" id="cD" value="${S.calib.d}"><span class="u">cm</span></div>
-  <div class="row"><label>Altura de lente</label><input type="number" step="0.1" id="cHc" value="${S.calib.hCam}"><span class="u">cm</span></div>
+  <div class="row"><label>Altura de la lente con respecto a la marca de altura 0</label><input type="number" step="0.1" id="cHc" value="${S.calib.hCam}"><span class="u">cm</span></div>
   <div class="row"><label>Lectura sensor · frontal</label><input type="text" inputmode="decimal" id="cSen"
     value="${S.calib.sensor}" placeholder="${S.calib.origen==="archivo"?"recomendable":"obligatorio"}">
     <button class="mini sg" data-f="cSen">±</button><span class="u">°</span></div>
   <div class="row"><label>Lectura sensor · lateral</label><input type="text" inputmode="decimal" id="cSenR"
     value="${S.calib.sensorRoll}" placeholder="opcional">
     <button class="mini sg" data-f="cSenR">±</button><span class="u">°</span></div>
-  <div class="note"><b>La distancia es de la lente a la superficie de referencia</b>, perpendicular a ella y tomada a nivel: no en diagonal, y no al pie de la pared. Aquí no vale el truco de la inclinada que ofrece la pantalla de medir, porque la inclinación es justamente lo que resuelve este ajuste y la conversión sería circular. A las distancias cortas de una calibración el error de confundirlas es grande: con la lente 1,5 m por encima de la marca de cero y la pared a 2,5 m, la diagonal sobra un 17 % y se lleva el perfil entero.<br><br>La altura de la lente sobre el suelo es imprescindible: sin ella la inclinación y la altura de cámara son indistinguibles y el ajuste no significa nada.
+  <div class="note"><b>La distancia es de la lente a la superficie de referencia</b>, perpendicular a ella y tomada a nivel: no en diagonal, y no al pie de la pared. Aquí no vale el truco de la inclinada que ofrece la pantalla de medir, porque la inclinación es justamente lo que resuelve este ajuste y la conversión sería circular. A las distancias cortas de una calibración el error de confundirlas es grande: con la lente 1,5 m por encima de la marca de cero y la pared a 2,5 m, la diagonal sobra un 17 % y se lleva el perfil entero.<br><br>La altura de la lente con respecto a la marca de altura 0 —no desde el suelo, si esa marca no está en el suelo— es imprescindible: sin ella la inclinación y la altura de cámara son indistinguibles y el ajuste no significa nada.
   ${S.calib.origen==="archivo"
     ? `<br><br><b>Esta imagen viene de un archivo: la lectura frontal es recomendable, no obligatoria.</b>
        Si la tienes, se obtiene δ y el perfil queda completo. Una foto no guarda el ángulo del aparato, así que solo
@@ -2120,7 +2120,7 @@ function uiCalib(){
   if (o){
     if (o.err) h += `<div class="err">${o.err}</div>`;
     else {
-      const malo = o.rms > 0.004*S.src.h;
+      const malo = avisoAjuste(o,S.src.h);
       h += `<h3>Resultado del ajuste</h3><div class="res">
       ${o.tipo==="full" ? `
       <div class="kv"><span>focal f</span><b>${fmt(o.f,1)} px</b></div>
@@ -2132,9 +2132,7 @@ function uiCalib(){
       <div class="big" style="margin-top:6px"><s>Desfase del sensor (δ)</s><b>${o.delta===null?"no determinado":((o.delta>=0?"+":"")+fmt(o.delta,3)+"°")}</b></div>
       <div class="kv"><span>error de ajuste</span><b>${fmt(o.rms,2)} px (${o.n} puntos)</b></div>
       <div class="kv"><span>en alturas, a esta distancia</span><b>± ${fmt(o.rms*(+S.calib.d)/o.f,2)} cm</b></div>
-      <div class="verdict ${malo?"v-na":"v-ok"}">${malo
-        ?"Ajuste pobre: revisa las alturas escritas, la distancia y que las marcas se vean nítidas"
-        :"Ajuste correcto"}</div></div>
+      <div class="verdict ${malo?"v-na":"v-ok"}">${malo||"Ajuste correcto"}</div></div>
       ${o.sosp?`<div class="verdict v-na" style="text-align:left;font-weight:500">
         <b>${o.sosp.idx.length>1
           ? "Las marcas "+o.sosp.idx.map(i=>i+1).join(" y ")+" desentonan."
@@ -2481,7 +2479,7 @@ function informeCalib(p){
     "## Condiciones del ensayo","",
     "| | |","|---|---|",
     "| Distancia al plano de las marcas | "+fmt(D.d,1)+" cm |",
-    "| Altura de la lente sobre el suelo | "+fmt(D.hCam,1)+" cm |",
+    "| Altura de la lente con respecto a la marca de altura 0 | "+fmt(D.hCam,1)+" cm |",
     "| Lectura del inclinómetro en la toma · frontal | "+fmt(D.sensor,2)+"° |",
     "| Lectura del inclinómetro en la toma · lateral | "+(D.sensorRoll===null||D.sensorRoll===undefined?"no anotada":fmt(D.sensorRoll,2)+"°")+" |",
     "| Tipo de ajuste | "+(D.tipo==="phi"?"solo inclinación":"óptica completa")+" |","",
@@ -2956,6 +2954,8 @@ function enlaza(){
       ? "\n\nATENCIÓN: "+fmt(o.delta,2)+"° no es una desalineación mecánica creíble. Comprueba que la lectura "
         +"del inclinómetro escrita sea la de esta toma, y que el perfil activo corresponda a este objetivo."
       : "";
+    const mal = avisoAjuste(o,S.src&&S.src.h);
+    if(mal && !confirm("ATENCIÓN: "+mal+"\n\n¿Aplicar esta δ de todas formas?")) return;
     if(!confirm("¿Fijar δ = "+fmt(o.delta,3)+"° en el perfil «"+p.name+"»?\n\nValor actual: "+fmt(p.delta,3)+"°"+aviso)) return;
     p.delta=+o.delta.toFixed(4);
     p.note=(p.note||"")+" · δ reajustada a "+fmt(o.delta,3)+"°";

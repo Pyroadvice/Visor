@@ -25,6 +25,28 @@
 const DELTA_MAX = 3.0;
 const deltaRaro = p => !!p && Math.abs(+p.delta||0) > DELTA_MAX;
 
+/* ¿SE PUEDE FIAR UNO DEL AJUSTE? Un solo juicio para las dos páginas.
+   El límite era 0,4 % del alto (7,7 px a 1920) y dejaba pasar como «correcto»
+   un reajuste de δ con 5,7 px de error y una tendencia limpia de −7 a +10 px:
+   la focal y el centro óptico del perfil no encajaban con aquella toma
+   inclinada, y la δ que salió compensaba el desajuste solo a ese ángulo. Medido
+   después en campo (diciembre de 2026): +1,7 % a −14° y −1,6 % a +30°. Una
+   calibración completa buena da 0,4–0,6 px, así que el límite pasa a 0,15 % del
+   alto, con un suelo de 1,5 px (2,9 px a 1920).
+
+   Y si el que sale mal es un REAJUSTE SOLO DE δ, el mensaje no es «revisa las
+   alturas» sino que la óptica del perfil no vale para esta toma: reajustar δ
+   encima la esconde. */
+function avisoAjuste(o, hImg){
+  const lim = Math.max(1.5, 0.0015*(hImg||1920));
+  if(!o || !(o.rms>lim)) return null;
+  return o.tipo==="phi"
+    ? "La focal y el centro óptico del perfil no encajan con esta toma (error "+fmt(o.rms,2)+" px). "
+      +"Reajustar solo δ esconde el desajuste, que reaparecería al medir a otra inclinación: haz una calibración completa."
+    : "Ajuste pobre (error "+fmt(o.rms,2)+" px): revisa las alturas escritas, la altura de la lente respecto a la "
+      +"marca de altura 0, la distancia y que las marcas se vean nítidas.";
+}
+
 /* --------------------------------------------------- ajuste calibración */
 function residuos(pts0, f, y0, phiDeg, d, hc){
   return pts0.map(p=>{

@@ -1572,7 +1572,9 @@ function uiCalibB(){
     </select></div>`}
     ${enfoqueAviso()?`<div class="nota">Enfoque de la toma: <b>${enfoqueAviso()}</b>.</div>`:""}
     <div class="row"><label>Cámara → superficie de referencia</label><input type="number" step="0.1" id="cD" value="${C.d}"><span class="u">cm</span></div>
-    <div class="row"><label>Altura del objetivo de la cámara</label><input type="number" step="0.1" id="cH" value="${C.hCam}"><span class="u">cm</span></div>
+    <div class="row ancha"><label>Altura de la lente con respecto a la marca de altura 0</label><input type="number" step="0.1" id="cH" value="${C.hCam}"><span class="u">cm</span></div>
+    <div class="nota">No desde el suelo, si la marca de altura 0 no está en el suelo: si está sobre el rodapié, mide desde ahí.
+      Un error aquí no da un ajuste malo, se esconde en el centro óptico, y aparece después al medir con el móvil inclinado.</div>
     <div class="row"><label>Inclinación frontal</label><input type="text" inputmode="decimal" id="cS"
       value="${C.sensor}" placeholder="${aj?"recomendable":"obligatorio"}">
       <button class="mini sg" data-f="cS">±</button><span class="u">°</span></div>
@@ -1604,7 +1606,7 @@ function uiCalibB(){
   if(o){
     if(o.err) h += `<div class="ver v-no">${o.err}</div>`;
     else {
-      const malo=o.rms>0.004*S.src.h;
+      const malo=avisoAjuste(o,S.src.h);
       h += `<h2>Resultado</h2>
       <table>
         <tr><td>focal relativa</td><td class="n">${fmt(o.fRel,5)}</td></tr>
@@ -1614,7 +1616,7 @@ function uiCalibB(){
         <tr><td>δρ lateral</td><td class="n">${o.deltaRoll===null||o.deltaRoll===undefined?"—":fmt(o.deltaRoll,3)+"°"}</td></tr>
         <tr><td>error de ajuste</td><td class="n">${fmt(o.rms,2)} px</td></tr>
       </table>
-      <div class="ver ${malo?"v-na":"v-ok"}">${malo?"Ajuste pobre: revisa alturas, distancia y nitidez":"Ajuste correcto"}</div>
+      <div class="ver ${malo?"v-na":"v-ok"}">${malo||"Ajuste correcto"}</div>
       ${o.sosp?`<div class="ver v-na">${o.sosp.idx.length>1
         ? "Las marcas "+o.sosp.idx.map(i=>i+1).join(" y ")+" desentonan"
         : "La marca "+(o.sosp.i+1)+" desentona"}: sin ella${o.sosp.idx.length>1?"s":""} el error baja de ${
