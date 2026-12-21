@@ -32,7 +32,7 @@ Habla en **español**, tono técnico y directo.
 | `grabacion.js` | **Grabación del ensayo**, módulo opcional de la reducida: grabar, guardar en el móvil, reproducir con marcas y avanzar fotograma a fotograma. Solo aparece con `PM_PERMISOS.grabacion === true` |
 | `permisos-taller.js` | Abre en el taller las funciones que en clientes van por licencia. **No se copia a Pyromanager** |
 | `ayuda.js` | **Pestaña Ajustes · Ayuda** de la reducida: abre la guía y comunica incidencias con datos de diagnóstico |
-| `guia.pdf` | La guía de uso que abre la pestaña Ayuda. Se sustituye por cada versión revisada |
+| `guia.pdf` | La guía de uso que abre la pestaña Ayuda. Se sustituye por cada versión revisada. **Lleva la versión en la portada y al pie** con la numeración de Pyromanager, que es la que ven los clientes: «Guía 0.13 · para la app 0.13»; si se revisa la guía sin cambiar la app, «0.13.1», «0.13.2»… (decisión del usuario). Empieza con un índice enlazado con números de página |
 | `PYROMANAGER.md` | Qué archivos se copian a Pyromanager y cuáles no |
 | `prueba-sin-grabacion.py` | Comprueba la reducida sin la grabación antes de copiarla a Pyromanager |
 
