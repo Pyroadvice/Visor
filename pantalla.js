@@ -15,7 +15,22 @@
 
 let FS_EL = null;
 
-const fsActivo = () => !!(document.fullscreenElement || document.webkitFullscreenElement);
+/* PANTALLA COMPLETA PROPIA, PARA IPHONE. Safari en iPhone solo deja poner a
+   pantalla completa un vídeo suyo, no un elemento de la página, y el botón
+   contestaba con un aviso que no llevaba a ninguna parte. Donde no se puede, la
+   vista se amplía dentro de la página hasta ocupar toda la ventana
+   (`.fsprop`), con la misma barra y los mismos botones. En la aplicación
+   instalada eso es la pantalla entera; en una pestaña de Safari quedan sus
+   barras, que son del navegador. Se sale con ✕. */
+let FS_PROPIA = null;
+const fsNativa = () => !!(document.fullscreenElement || document.webkitFullscreenElement);
+const fsActivo = () => fsNativa() || !!FS_PROPIA;
+function fsPropia(el){
+  if(FS_PROPIA) FS_PROPIA.classList.remove("fsprop");
+  FS_PROPIA = el || null;
+  if(el) el.classList.add("fsprop");
+  setTimeout(fsRedibuja,0);
+}
 
 function fsRedibuja(){
   if (typeof dimensiona === "function") dimensiona();
@@ -33,13 +48,10 @@ async function fsEntra(el){
     /* El giro de pantalla se bloquea solo si el navegador lo permite; no
        es imprescindible y no se avisa si falla. */
     try{ await screen.orientation?.lock?.("portrait"); }catch(e){}
-  }catch(e){
-    alert("Este navegador no deja poner la vista a pantalla completa.\n\n"
-      + "En Chrome de Android suele funcionar; en iPhone, Safari no lo permite para elementos de la página.");
-    FS_EL = null;
-  }
+  }catch(e){ if(!fsNativa()) fsPropia(el); }
 }
 function fsSale(){
+  if (FS_PROPIA){ FS_EL = null; fsPropia(null); return; }
   try{ screen.orientation?.unlock?.(); }catch(e){}
   if (document.exitFullscreen) document.exitFullscreen().catch(()=>{});
   else if (document.webkitExitFullscreen) document.webkitExitFullscreen();
@@ -55,7 +67,7 @@ function fsAlterna(el){ fsActivo() ? fsSale() : fsEntra(el); }
    segundos un poco más arriba. */
 let FS_AVISO = 0;
 function fsApartaAviso(){
-  if(!fsActivo()) return;
+  if(!fsNativa()) return;   /* la propia no tiene aviso del navegador */
   const b = document.querySelector(".fsbar"); if(!b) return;
   b.classList.add("aparta");
   clearTimeout(FS_AVISO);
@@ -74,13 +86,21 @@ window.addEventListener("orientationchange", ()=>setTimeout(fsApartaAviso,120));
    páginas no tengan que llevar una copia que se les quede desfasada. */
 (function(){
   const css = document.createElement("style");
+  const BARRA = `display:flex;position:absolute;left:0;right:0;bottom:0;gap:8px;
+    padding:10px 12px calc(10px + env(safe-area-inset-bottom));
+    background:linear-gradient(transparent,rgba(13,17,23,.88) 38%);align-items:flex-end;flex-wrap:wrap;
+    transition:transform .2s ease`;
   css.textContent = `
   .fsbar{display:none}
-  :fullscreen .fsbar, :-webkit-full-screen .fsbar{
-    display:flex;position:absolute;left:0;right:0;bottom:0;gap:8px;padding:10px 12px
-      calc(10px + env(safe-area-inset-bottom));
-    background:linear-gradient(transparent,rgba(13,17,23,.88) 38%);align-items:flex-end;flex-wrap:wrap;
-    transition:transform .2s ease}
+  :fullscreen .fsbar, :-webkit-full-screen .fsbar{${BARRA}}
+  /* La propia va en reglas aparte: si un navegador no conoce «:fullscreen»,
+     descarta la regla entera con todo lo que la acompañe. */
+  .fsprop{position:fixed!important;inset:0;z-index:1000;background:#000}
+  .fsprop .fsbar{${BARRA}}
+  .fsprop .fsnum{display:block;top:calc(8px + env(safe-area-inset-top))}
+  .fsprop #nivel{top:calc(8px + env(safe-area-inset-top))}
+  .fsprop #bFS{display:none}
+  .fsnum:empty{display:none!important}
   /* EL AVISO DE PANTALLA COMPLETA DEL NAVEGADOR TAPA LOS BOTONES. Chrome para
      Android pinta abajo, encima de la página, «para salir de la pantalla
      completa, arrastra desde arriba…», y cae justo sobre esta barra: el

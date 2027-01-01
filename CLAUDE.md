@@ -394,6 +394,39 @@ tapadas y el fallo hecho diagnosticable.
 iPadOS se declara «Macintosh», así que `ES_IOS` mira también si hay táctil: un
 Mac con pantalla táctil no existe y un iPad sí.
 
+**Las aperturas de cámara van en cola y manda la última** (`camEnCola()`, en la
+reducida; enero de 2027). En un iPhone real salió «The operation was aborted.
+[AbortError]» al elegir la lente en el alta y, al rato, abría. Reproducido con
+el motor de Safari (WebKitGTK): si se elige otra lente mientras la primera se
+está abriendo, la segunda le quita el `<video>` a la primera, su `play()` falla
+con ese mensaje y el error se queda en pantalla. No lo daba `getUserMedia`, así
+que ninguna de las tres causas de arriba lo tapaba. Ahora cada apertura pregunta
+con `vale()` si sigue siendo la última y, si no, suelta su flujo y se calla;
+`cierraCamara()` anula también la que esté en marcha (por dentro se usa
+`sueltaCamara()`, que no anula). El paso 1 dice «Abriendo la cámara…». Que fuera
+eso mismo lo que pasó en aquel iPhone es lo más probable, no está comprobado en
+él; un corte del sistema da el mismo error y por eso `ponFlujo()` reintenta.
+
+**En iPhone, si el `deviceId` guardado está a la vista, se pide ese**, y solo si
+no lo está se va por `facingMode`. Un iPhone ofrece varias traseras (triple,
+gran angular, teleobjetivo) y por la cara se abría siempre la misma, que puede
+no ser la calibrada. Tras conceder el permiso se vuelve a mirar y se cambia.
+
+**El inclinómetro del iPhone tenía dos fallos, y el primero tapaba el segundo.**
+El permiso se pedía al cargar, sin toque, y WebKit lo rechaza sin preguntar: la
+insignia se quedaba en «—» y se medía con 0° supuestos. Ahora se pide en el
+primer toque (`permisoSensores()`, `SENS.permiso`). Y WebKit da la gravedad con
+el signo contrario al de Android (visto en su código, `WebCoreMotionManager.mm`):
+la frontal habría salido invertida y la lateral en 180°. Lo corrige
+`signoGrav()`, solo en iOS y comparando con la orientación. `visor.html` y
+`nivel.html` siguen sin esa corrección de signo.
+
+**La pantalla completa en iPhone es de la página** (`.fsprop`, en
+`pantalla.js`): Safari no la da para elementos, así que el visor se amplía a
+toda la ventana con la misma barra. `fsActivo()` cuenta las dos. Como no hay
+gesto del sistema para salir, **la barra lleva siempre una salida**, también
+donde no hay nada que marcar.
+
 **El permiso de cámara se pide antes de usar un `deviceId` guardado**
 (`asegurarPermiso()`). Mientras no está concedido, `enumerateDevices()` devuelve
 los `deviceId` vacíos y uno guardado en otra sesión puede haber caducado;

@@ -29,7 +29,7 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--txt);
 #lienzo{position:relative;flex:1 1 auto;min-height:180px;background:#000;touch-action:none}
 canvas{display:block;width:100%;height:100%}
 #nivel{position:absolute;top:8px;left:8px;background:rgba(13,17,23,.82);border:1px solid var(--line);
-  border-radius:8px;padding:6px 9px;font:600 13px ui-monospace,monospace;line-height:1.5}
+  border-radius:8px;padding:6px 9px;font:600 13px ui-monospace,monospace;line-height:1.5;cursor:pointer}
 #nivel .v{display:inline-block;min-width:66px}
 #bFS{position:absolute;right:8px;bottom:8px;width:40px;height:40px;padding:0;border-radius:9px;
   background:rgba(13,17,23,.78);border:1px solid var(--line);color:var(--txt);font-size:19px;line-height:1;
@@ -325,21 +325,60 @@ function fijaGrav(gx,gy,gz){
   const m=Math.hypot(gx,gy,gz)||1;
   anota("grav", Math.asin(-gz/m)*180/Math.PI, Math.atan2(gx,gy)*180/Math.PI);
 }
-async function activaSensores(){
+/* EL IPHONE DA LA GRAVEDAD CON EL SIGNO CAMBIADO. WebKit entrega el vector de
+   CoreMotion tal cual (con el móvil de pie, y = −9,8) y Android el contrario
+   (+9,8), que es lo que pide la especificación. Sin corregirlo, la frontal sale
+   con el signo al revés y la lateral en 180°. Si llega también la orientación,
+   el signo se decide comparando con ella, y no de memoria: así sigue valiendo
+   si un día WebKit lo cambia. En Android no se toca nada. */
+function signoGrav(x,y,z){
+  if(!ES_IOS) return 1;
+  const o=SENS.bg;
+  if(o){
+    const k=Math.PI/180, b=o.b*k, c=o.c*k;
+    const e = -x*Math.cos(b)*Math.sin(c) + y*Math.sin(b) + z*Math.cos(b)*Math.cos(c);
+    if(Math.abs(e)>3) return e>0 ? 1 : -1;
+  }
+  return -1;
+}
+/* EL PERMISO DEL INCLINÓMETRO EN IPHONE SOLO SE CONCEDE DENTRO DE UN TOQUE.
+   Se pedía al cargar la página, sin toque: WebKit lo rechazaba sin preguntar
+   nada, los sensores se daban por activados y la insignia se quedaba en «—»
+   para siempre, es decir, se medía con 0° supuestos. Ahora, si al cargar no se
+   concede, se pide en el primer toque. `SENS.permiso`: "" donde no hace falta
+   (Android), "falta", "si" o "no". Las dos peticiones salen juntas porque
+   esperar entre una y otra gasta el toque. */
+async function permisoSensores(){
+  const pide=[window.DeviceMotionEvent, window.DeviceOrientationEvent]
+    .filter(E=>E && typeof E.requestPermission==="function");
+  if(!pide.length) return "";
   try{
-    if(typeof DeviceMotionEvent!=="undefined" && DeviceMotionEvent.requestPermission)
-      await DeviceMotionEvent.requestPermission();
-    if(typeof DeviceOrientationEvent!=="undefined" && DeviceOrientationEvent.requestPermission)
-      await DeviceOrientationEvent.requestPermission();
-  }catch(e){}
-  window.addEventListener("devicemotion",ev=>{
-    const g=ev.accelerationIncludingGravity; if(!g||g.x===null) return;
-    fijaGrav(g.x,g.y,g.z);
-  });
-  window.addEventListener("deviceorientation",ev=>{
-    if(ev.beta===null) return; anota("ori", ev.beta-90, null);
-  });
-  SENS.on=true; pinta();
+    const r=await Promise.all(pide.map(E=>E.requestPermission()));
+    return r.every(v=>v==="granted") ? "si" : "no";
+  }catch(e){ return "falta"; }
+}
+const alMover = ev=>{
+  const g=ev.accelerationIncludingGravity; if(!g||g.x===null) return;
+  const s=signoGrav(g.x,g.y,g.z);
+  fijaGrav(s*g.x,s*g.y,s*g.z);
+};
+const alGirar = ev=>{
+  if(ev.beta===null) return;
+  SENS.bg={b:ev.beta, c:ev.gamma||0}; anota("ori", ev.beta-90, null);
+};
+async function activaSensores(){
+  SENS.on=true;
+  window.addEventListener("devicemotion",alMover);
+  window.addEventListener("deviceorientation",alGirar);
+  SENS.permiso=await permisoSensores();
+  if(SENS.permiso==="falta") document.addEventListener("click",sensoresAlTocar,true);
+  pinta();
+}
+async function sensoresAlTocar(){
+  const r=await permisoSensores();
+  if(r==="falta") return;
+  document.removeEventListener("click",sensoresAlTocar,true);
+  SENS.permiso=r; pintaNivel();
 }
 /* Lectura cruda (la que contesta «¿lo tengo recto?») frente al ángulo
    del eje óptico (el que usa el modelo). No se mezclan nunca. */
@@ -437,18 +476,72 @@ async function aplicaZoom(track,z){
   }
   return track.getSettings ? (track.getSettings().zoom ?? null) : null;
 }
-async function abreCamara(camId){
+/* UNA APERTURA CADA VEZ, Y MANDA LA ÚLTIMA. Abrir una lente tarda, en iPhone
+   más de un segundo, y mientras tanto no se veía nada: si el operador elegía
+   otra, las dos aperturas se pisaban. La segunda le quitaba el <video> a la
+   primera, el `play()` de esta fallaba con «The operation was aborted
+   [AbortError]» y ese error se quedaba en pantalla; además, el flujo de la
+   primera podía quedar abierto sin que nadie lo cerrara. Visto en un iPhone y
+   reproducido con WebKitGTK eligiendo dos lentes seguidas.
+
+   Ahora van en cola, y cada una pregunta con `vale()` si sigue siendo la
+   última: si no, suelta lo que haya abierto y devuelve null sin decir nada.
+   `cierraCamara()` también anula la que esté en marcha, así que cancelar
+   mientras abre ya no deja la cámara encendida. */
+let _camTurno=0, _camCola=Promise.resolve();
+function camEnCola(abre){
+  const t=++_camTurno, vale=()=>t===_camTurno;
+  const p=_camCola.then(()=>vale() ? abre(vale) : null);
+  _camCola=p.catch(()=>{});
+  return p;
+}
+const paraFlujo = st => { if(st) st.getTracks().forEach(t=>t.stop()); };
+/* Pide la primera lente que se deje abrir. DOS VUELTAS: si todos los intentos
+   fallan porque el hardware no estaba libre —AbortError o NotReadableError—, se
+   espera y se repite una vez. Pasa en iOS al encadenar aperturas, y también en
+   Android si otra aplicación acaba de soltar la cámara. */
+async function pideFlujo(intentos, vale){
+  let ult=null;
+  for(let vuelta=0; vuelta<2; vuelta++){
+    if(vuelta) await esperaMs(500);
+    for(const v of intentos){
+      if(!vale()) return null;
+      try{ return await navigator.mediaDevices.getUserMedia({video:v,audio:false}); }catch(e){ ult=e; }
+    }
+    if(!/AbortError|NotReadableError/.test(ult&&ult.name||"")) break;
+  }
+  throw (ult||new Error("no se pudo abrir ninguna cámara"));
+}
+/* Engancha el flujo al <video>. El sistema también puede cortar el `play()` por
+   su cuenta (una llamada, otra aplicación con la cámara): se reintenta antes de
+   darlo por perdido, que la cámara ya está concedida. */
+async function ponFlujo(st, vale){
+  const v=$("#vid");
+  for(let i=0;;i++){
+    v.srcObject=st;
+    try{ await v.play(); return v; }
+    catch(e){
+      if(!vale()) return v;
+      if(i>=2 || !e || e.name!=="AbortError") throw e;
+      await esperaMs(300);
+      if(!vale()) return v;
+    }
+  }
+}
+const abreCamara = camId => camEnCola(vale=>_abreCamara(camId,vale));
+async function _abreCamara(camId, vale){
   if(typeof altaPrevCierra==="function") altaPrevCierra();   // la vista previa del alta, si quedó abierta
   const c=camara(camId);
   if(c){ S.camaraId=camId; guarda(); }
   S.liveErr="";
   try{
     const devId = c?c.deviceId:undefined, zoom = c?c.zoom:undefined;
-    let caduco=false;
+    let caduco=false, visible=false;
     if(typeof devId==="string"){
       await asegurarPermiso();
       const ids=await idsVisibles();
-      caduco = ids.length>0 && !ids.includes(devId);
+      visible = ids.includes(devId);
+      caduco = ids.length>0 && !visible;
     }
     /* LA LENTE ABIERTA SE CIERRA ANTES DE PEDIR OTRA. Con el flujo anterior
        todavía vivo, Android devuelve NotReadableError al pedir otra lente de
@@ -462,32 +555,33 @@ async function abreCamara(camId){
        exige con `exact`; los dos últimos, para aparatos que no declaran
        facingMode —una webcam de portátil—, van después, y si acaban abriendo
        una frontal se dice en pantalla. */
-    cierraCamara();
+    sueltaCamara();
     if(ES_IOS) await esperaMs(250);   /* WebKit tarda en soltar la lente */
     const porId = (typeof devId==="string") ? [{deviceId:{exact:devId}, width:{ideal:1920}}] : [];
     const porCara = [{facingMode:{exact:"environment"}, width:{ideal:1920}},
                      {facingMode:{ideal:"environment"}, width:{ideal:1920}}];
-    /* En iOS la cara manda sobre el identificador: ver ES_IOS. */
-    const intentos = (ES_IOS ? porCara.concat(porId) : porId.concat(porCara))
-                     .concat([{width:{ideal:1920}}]);
-    let st=null, ult=null;
-    /* DOS VUELTAS. Si todos los intentos fallan porque el hardware no estaba
-       libre —AbortError o NotReadableError—, se espera y se repite una vez.
-       Pasa en iOS al encadenar aperturas, y también en Android si otra
-       aplicación acaba de soltar la cámara. */
-    for(let vuelta=0; vuelta<2 && !st; vuelta++){
-      if(vuelta) await esperaMs(500);
-      for(const v of intentos){
-        try{ st=await navigator.mediaDevices.getUserMedia({video:v,audio:false}); break; }catch(e){ ult=e; }
+    const resto = [{width:{ideal:1920}}];
+    /* En iOS la cara manda sobre el identificador (ver ES_IOS) SALVO que el
+       navegador ya lo esté enseñando: entonces existe y se pide esa lente. Un
+       iPhone tiene varias traseras —triple, gran angular, teleobjetivo— y por
+       la cara se abría siempre la misma, no la calibrada. */
+    let st = await pideFlujo((ES_IOS && !visible ? porCara.concat(porId) : porId.concat(porCara)).concat(resto), vale);
+    /* Y si no lo enseñaba porque aún no había permiso, ahora que lo hay se mira
+       otra vez: si la guardada está y lo abierto es otra, se cambia. */
+    if(st && ES_IOS && porId.length && !visible){
+      const abierta = (st.getVideoTracks()[0]?.getSettings?.()||{}).deviceId;
+      if(abierta!==devId && (await idsVisibles()).includes(devId)){
+        paraFlujo(st); await esperaMs(250);
+        st = await pideFlujo(porId.concat(porCara,resto), vale);
       }
-      if(!st && !/AbortError|NotReadableError/.test(ult&&ult.name||"")) break;
     }
-    if(!st) throw (ult||new Error("no se pudo abrir ninguna cámara"));
+    if(!st || !vale()){ paraFlujo(st); return null; }
     await listaCamaras();
     const tr=st.getVideoTracks()[0];
     S.zoomActual = await aplicaZoom(tr, zoom);
     S.enfoque = leeEnfoque(tr);
-    const v=$("#vid"); v.srcObject=st; await v.play();
+    const v=await ponFlujo(st,vale);
+    if(!vale()){ paraFlujo(st); return null; }
     S.src={kind:"live", el:v, w:v.videoWidth, h:v.videoHeight};
     S.srcCamId = tr?.getSettings?.().deviceId || (typeof devId==="string"?devId:"");
     S.camDistinta = caduco || !!(typeof devId==="string" && S.srcCamId && S.srcCamId!==devId);
@@ -499,6 +593,8 @@ async function abreCamara(camId){
     const bucle=()=>{ if(esVivo()){ dibuja(); raf=requestAnimationFrame(bucle); } };
     cancelAnimationFrame(raf); bucle(); pinta();
   }catch(e){
+    if(!vale()) return null;
+    sueltaCamara();
     const n=e&&e.name;
     /* Al cerrar antes de pedir, un fallo deja sin flujo: si lo que había era
        la cámara, `S.src` apuntaría a un flujo parado y la vista se quedaría
@@ -519,7 +615,8 @@ async function abreCamara(camId){
   }
 }
 let raf=0;
-function cierraCamara(){
+function cierraCamara(){ _camTurno++; sueltaCamara(); }   /* anula también la apertura en marcha */
+function sueltaCamara(){
   /* Una grabación en marcha se cierra antes de parar la pista: parada con el
      grabador vivo, el último trozo queda sin cerrar. */
   if(typeof grabParaSiGraba==="function") grabParaSiGraba();
@@ -825,7 +922,9 @@ function pintaNivel(){
   const av=$("#avIncl"); if(av) av.style.display = conviene2(perfil(),t) ? "" : "none";
   $("#nivel").innerHTML =
     `<div>frontal <span class="v">${t===null?"—":(t>=0?"+":"")+fmt(t,2)+"°"}</span>${fij}</div>`+
-    `<div style="color:${colR}">lateral <span class="v">${r===null?"—":(r>=0?"+":"")+fmt(r,2)+"°"}</span></div>`;
+    `<div style="color:${colR}">lateral <span class="v">${r===null?"—":(r>=0?"+":"")+fmt(r,2)+"°"}</span></div>`
+    +(esVivo() && t===null && SENS.permiso==="falta" ? `<div style="color:var(--warn)">toca para activar</div>`
+     : esVivo() && t===null && SENS.permiso==="no" ? `<div style="color:var(--bad)">sensor denegado:<br>cierra y vuelve a abrir</div>` : "");
 }
 
 /* ------------------------------------------------------------- gestos */
@@ -1257,7 +1356,11 @@ function ata(){
 function pintaFS(){
   const bar=$("#fsbar"), num=$("#fsnum");
   if(!bar||!num) return;
-  if(!S.src || (S.vista!=="medir" && !enCalib())){ bar.innerHTML=""; num.innerHTML=""; return; }
+  /* Sin nada que marcar queda al menos la salida: en iPhone la pantalla completa
+     es de la página (ver pantalla.js) y no hay gesto del sistema para dejarla. */
+  if(!S.src || (S.vista!=="medir" && !enCalib())){
+    bar.innerHTML=`<button data-fs="salir">✕ Salir de pantalla completa</button>`; num.innerHTML="";
+    bar.firstChild.addEventListener("click",fsSale); return; }
   if(enCalib()){
     const P=S.calib.puntos;
     bar.innerHTML = (esVivo() ? `<button class="n" data-fs="ccap">Capturar</button>` : "")
@@ -1444,19 +1547,26 @@ function altaIr(destino){
   else { S.vista="ajustes"; S.sub = destino==="calib" ? "calib" : "equipos"; }
   pinta();
 }
-function altaCierraCam(){ try{ if(esVivo()) cierraCamara(); }catch(e){} }
+/* Sin mirar si hay directo: la lente puede estar aún abriéndose. */
+function altaCierraCam(){ try{ cierraCamara(); if(esVivo()) S.src=null; }catch(e){} }
 /* Gancho de alta.js: la vista previa del paso 1 se ve en el visor de arriba, no
    en un vídeo aparte (lo pidió el usuario). Abre EXACTAMENTE esa lente, sin la
    cascada de abreCamara(): aquí se está eligiendo cuál es cuál, y caer en otra
    sería enseñar una imagen que no es la del nombre elegido. No hay perfil: es
    una cámara que aún no está calibrada, así que no se mide nada con ella. */
-async function altaVistaPrevia(devId){
-  cierraCamara();
+/* Devuelve null si entretanto se eligió otra o se canceló. */
+const altaVistaPrevia = devId => camEnCola(vale=>_altaVistaPrevia(devId,vale));
+async function _altaVistaPrevia(devId, vale){
+  sueltaCamara();
+  if(esVivo()){ S.src=null; dibuja(); }   /* que no quede la imagen de la lente anterior */
   if(ES_IOS) await esperaMs(250);
-  const st = await navigator.mediaDevices.getUserMedia({video:{deviceId:{exact:devId}, width:{ideal:1920}}, audio:false});
+  const st = await pideFlujo([{deviceId:{exact:devId}, width:{ideal:1920}}], vale);
+  if(!st || !vale()){ paraFlujo(st); return null; }
   const tr = st.getVideoTracks()[0];
   S.zoomActual = null; S.enfoque = leeEnfoque(tr);
-  const v = $("#vid"); v.srcObject = st; await v.play();
+  let v;
+  try{ v = await ponFlujo(st,vale); }catch(e){ if(vale()) sueltaCamara(); else paraFlujo(st); throw e; }
+  if(!vale()){ paraFlujo(st); return null; }
   S.src = {kind:"live", el:v, w:v.videoWidth, h:v.videoHeight};
   S.srcCamId = devId; S.camDistinta = false; S.liveErr = "";
   S.camFrontal = (tr && tr.getSettings && tr.getSettings().facingMode === "user");

@@ -2269,7 +2269,8 @@ function fijaAqui(){
 function pintaFS(){
   const bar=$("#fsbar"), num=$("#fsnum");
   if(!bar||!num) return;
-  if(!S.src){ bar.innerHTML=""; num.innerHTML=""; return; }
+  if(!S.src){ bar.innerHTML=`<button data-fs="salir">✕ Salir de pantalla completa</button>`; num.innerHTML="";
+    bar.firstChild.addEventListener("click",fsSale); return; }
   const R=medidas();
     /* CAPTURAR DESDE PANTALLA COMPLETA. Midiendo se trabaja a pantalla
        completa, y hasta ahora para congelar el fotograma había que salir,

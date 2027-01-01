@@ -126,7 +126,12 @@ function altaBanda(){
    declara `zoom` en sus capacidades, sale un deslizador con su rango que se
    aplica en directo, y si no lo declara se dice que esa lente va tal cual. */
 let _altaPrev = null, _altaPrevCap = null, _altaPrevErr = "";
+/* Cada apertura lleva su turno: si mientras abre se elige otra lente, se
+   cancela o se sigue, la vieja no escribe su error ni repinta. Ese error ajeno
+   es el «AbortError» que salió en un iPhone con la cámara ya funcionando. */
+let _altaTurno = 0;
 function altaPrevCierra(){
+  _altaTurno++;
   /* Solo cierra el vídeo propio del paso. En la reducida la vista previa es el
      flujo de la página, que se queda abierto para el paso 2 (y que cierra la
      propia página al cancelar o al abrir otra lente). */
@@ -143,13 +148,17 @@ function altaPrevPista(){
 }
 async function altaPrevAbre(devId){
   altaPrevCierra(); _altaPrevErr = ""; _altaPrevCap = null;
-  if(!devId) return;
+  const turno = _altaTurno, vale = () => turno===_altaTurno;
+  if(!devId){ if(altaPrevEnPagina() && typeof altaCierraCam==="function") altaCierraCam(); return true; }
   try{
     let t;
-    if(altaPrevEnPagina()) t = await altaVistaPrevia(devId);
-    else {
-      _altaPrev = await navigator.mediaDevices.getUserMedia({video:{deviceId:{exact:devId}}});
-      t = _altaPrev.getVideoTracks()[0];
+    if(altaPrevEnPagina()){
+      t = await altaVistaPrevia(devId);
+      if(!t || !vale()) return false;
+    } else {
+      const st = await navigator.mediaDevices.getUserMedia({video:{deviceId:{exact:devId}}});
+      if(!vale()){ st.getTracks().forEach(p=>p.stop()); return false; }
+      _altaPrev = st; t = st.getVideoTracks()[0];
     }
     const cap = t && t.getCapabilities ? t.getCapabilities() : {};
     _altaPrevCap = (cap && cap.zoom && cap.zoom.max > cap.zoom.min) ? cap.zoom : null;
@@ -161,9 +170,11 @@ async function altaPrevAbre(devId){
     } else a.zoom = "";
     if(typeof S==="object" && altaPrevEnPagina()) S.zoomActual = a.zoom!=="" ? +a.zoom : null;
   }catch(e){
+    if(!vale()) return false;
     altaPrevCierra();
     _altaPrevErr = (e&&e.message||"no se ha podido abrir")+(e&&e.name?" ["+e.name+"]":"");
   }
+  return true;
 }
 
 function altaPaso1(){
@@ -179,7 +190,8 @@ function altaPaso1(){
       <option value=""${a.devId?"":" selected"}>— selecciona cámara del dispositivo —</option>
       ${S.cams.map((d,i)=>`<option value="${d.deviceId}"${d.deviceId===a.devId?" selected":""}>${
         d.label||("cámara "+(i+1))}</option>`).join("")}
-    </select></div>`;
+    </select></div>
+    <div class="${CL_NOTA}" id="altaEsp" style="display:none">Abriendo la cámara…</div>`;
   if(a.devId){
     if(_altaPrevErr) h += `<div class="${CL_MAL}">No se ha podido abrir esta cámara: ${_altaPrevErr}</div>`;
     else if(altaPrevEnPagina()) h += `<div class="${CL_NOTA}">Lo que ves arriba es lo que toma esta cámara.</div>`;
@@ -196,7 +208,7 @@ function altaPaso1(){
       h += `<div class="${CL_NOTA}">Esta cámara no deja cambiar el zoom desde el navegador: se usa tal cual.</div>`;
     }
   }
-  h += `<div class="row"><label>Nombre</label><input type="text" id="altaNom" value="${a.nombre}"
+  h += `<div class="row"><label>Nombre</label><input type="text" id="altaNom" value="${a.nombre.replace(/"/g,"&quot;")}"
       placeholder="p. ej. S26+ principal ×1"></div>
     <div class="bt"><button class="p" id="altaN1">Siguiente</button></div>`;
   return h;
@@ -331,9 +343,15 @@ function altaAta(){
   if(vid && _altaPrev){ vid.srcObject = _altaPrev; const p = vid.play && vid.play(); if(p&&p.catch) p.catch(()=>{}); }
   on("altaDev","change",async e=>{
     a.devId = e.target.value; a.zoom = "";
-    await altaPrevAbre(a.devId);   // dentro del gesto: sin temporizador, por WebKit
-    altaIr("paso");
+    /* Abrir tarda y el visor está en negro: se dice, para que no parezca que no
+       ha hecho nada y se elija otra. «Siguiente» espera, porque el zoom de esta
+       lente no se sabe hasta que está abierta. */
+    const b = el("altaN1"), n = el("altaEsp");
+    if(a.devId && b) b.disabled = true;
+    if(n) n.style.display = a.devId ? "" : "none";
+    if(await altaPrevAbre(a.devId)) altaIr("paso");   // dentro del gesto: sin temporizador, por WebKit
   });
+  on("altaNom","input",e=>{ a.nombre = e.target.value; });   /* que el repintado no se lo lleve */
   on("altaZoom","input",e=>{
     a.zoom = e.target.value;
     const v = el("altaZoomV"); if(v) v.textContent = "×"+fmt(+a.zoom,1);
