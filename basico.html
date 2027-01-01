@@ -643,6 +643,7 @@ function cierraVideo(){
   const v=$("#vfile"); if(v && v.src){ try{ URL.revokeObjectURL(v.src); }catch(e){} v.removeAttribute("src"); v.load(); }
 }
 function tras(aCalibrar, uso){
+  altaSuelta();
   limpiaMarcas(); encaja();
   S.med.phiManual=""; S.med.rollManual="";
   if(aCalibrar){
@@ -821,6 +822,7 @@ function pintaNivel(){
   const colR = r===null?"var(--dim)"
     : Math.abs(r)<=ROLL_OK?"var(--ok)":(Math.abs(r)<=ROLL_AVISO?"var(--warn)":"var(--bad)");
   const fij = esVivo()?"":" ⏸";
+  const av=$("#avIncl"); if(av) av.style.display = conviene2(perfil(),t) ? "" : "none";
   $("#nivel").innerHTML =
     `<div>frontal <span class="v">${t===null?"—":(t>=0?"+":"")+fmt(t,2)+"°"}</span>${fij}</div>`+
     `<div style="color:${colR}">lateral <span class="v">${r===null?"—":(r>=0?"+":"")+fmt(r,2)+"°"}</span></div>`;
@@ -1004,6 +1006,14 @@ function pinta(){
     $("#pan").innerHTML = h + uiVerifPlegado();
     ata(); pintaFS(); return;
   }
+
+  /* INCLINACIÓN LEJOS DE LA CALIBRADA. No bloquea. Se pinta siempre que la
+     cámara tenga una sola toma, y `pintaNivel()` lo enseña o lo esconde después:
+     en directo la inclinación cambia sin que se repinte el panel. */
+  if(inclCalib(p).length===1) h += `<div class="ver v-na" id="avIncl"${conviene2(p,tiltLeido())?"":` style="display:none"`}>Estás midiendo con una
+    inclinación frontal que difiere más de ${INCL_AMPLIA}° de la de calibración (${fmt(inclCalib(p)[0],1)}°). Se recomienda ${
+    altaPuedeAmpliar(p)?"ampliar la calibración con una toma inclinada (Ajustes · Cámaras · «⋯») o ":""}verificar el
+    equipo a esta inclinación.</div>`;
 
   /* --- ensayo --- */
   const ENS=ensayosLee(), eAct=S.med.ensayoId?ensayoPorId(S.med.ensayoId):null;
@@ -1400,6 +1410,30 @@ function uiAjustes(){
   return h;
 }
 
+/* AMPLIAR: la primera toma sale de la calibración guardada (`p.datos`) y la
+   segunda se captura ahora. Distancia y altura de la lente empiezan VACÍAS, con
+   la anterior solo de pista, porque al inclinar el móvil la lente se mueve y
+   dejar puesto el valor viejo invita a no volver a medir. */
+function ampliaCalib(camId){
+  const p=perfilDeCamara(camId); if(!altaPuedeAmpliar(p)) return;
+  const D=p.datos;
+  S.calib.t1={camaraId:camId, puntos:D.puntos.map(q=>({...q})), d:D.d, hCam:D.hCam, sensor:D.sensor,
+    sensorRoll:D.sensorRoll, capId:D.capId, fecha:D.fecha, w:p.w, h:p.h};
+  S.calib.puntos=D.puntos.map(q=>({h:q.h, y:null, x:null})).sort((a,b)=>a.h-b.h);
+  Object.assign(S.calib,{d:"", hCam:"", sensor:"", sensorRoll:"", out:null, camaraId:camId, sustituyeId:"", tipo:"full"});
+  S.selCal=0; S.camaraId=camId;
+  const c=camara(camId);
+  S.alta={on:true, amp:true, paso:2, devId:c.deviceId||"", nombre:c.nombre, zoom:c.zoom??"", camaraId:camId};
+  guarda(); S.src=null; altaIr("paso");
+  abreCamara(camId);   // dentro del gesto: sin temporizador, por WebKit
+}
+function altaSuelta(){
+  const C=S.calib, t=C.t1; if(!t) return;
+  if(vacio(C.d)) C.d=t.d;
+  if(vacio(C.hCam)) C.hCam=t.hCam;
+  C.t1=null; C.out=null;
+  if(S.alta) S.alta.amp=false;
+}
 /* Ganchos que pide alta.js: la navegación es propia de cada página. */
 function altaIr(destino){
   /* El paso 2 es «apunta a la pared»: tiene que verse el directo, y el lienzo
@@ -1508,6 +1542,7 @@ function menuEquipo(f,e){
     util && f.p && e.acc!=="med" ? b("med","medir") : "",
     util && f.p && e.acc!=="ver" ? b("ver","verificar") : "",
     f.cam ? (f.p ? b("cal","recalibrar") : "") : (f.tipo==="ajena" ? b("rec","recalibrar") : ""),
+    f.cam && altaPuedeAmpliar(f.p) ? b("amp","ampliar calibración") : "",
     e.acc!=="bor" ? b("bor","borrar") : "",
   ].join("");
 }
@@ -1520,6 +1555,7 @@ function uiEquipos(){
   else h += `<table><tr><th>Cámara</th><th>Estado</th><th></th></tr>
     ${F.map(f=>{ const e=estadoEquipo(f), abierto=S.eqMenu===f.k;
       const sub = f.cam ? (f.cam.zoom!==null&&f.cam.zoom!==undefined?"×"+fmt(f.cam.zoom,1)+" · ":"")+"en vivo"
+          +(inclCalib(f.p).length===2?" · calibración ampliada":"")
         : (f.tipo==="ajena" ? "cámara ajena · "+USOS[f.uso] : USOS[f.uso]);
       return `<tr>
         <td>${f.nombre}<br><span style="color:var(--dim)">${sub}</span></td>
@@ -1541,9 +1577,9 @@ function uiEquipos(){
 
 /* ---------------------------------------------------------- calibración */
 function uiCalibB(){
-  const C=S.calib, o=C.out;
+  const C=S.calib, o=C.out, t1=C.t1||null;
   altaSincPaso();
-  let h = altaBanda() + `<h2>Calibrar un objetivo</h2>`;
+  let h = altaBanda() + `<h2>${t1?"Toma inclinada":"Calibrar un objetivo"}</h2>`;
   if(!S.src || esVivo()){
     h += `<div class="nota">Hacen falta marcas de altura conocida sobre una misma vertical, bien repartidas: con
       menos de cuatro el ajuste no se sostiene.
@@ -1571,8 +1607,10 @@ function uiCalibB(){
       ${S.camaras.map(c=>`<option value="${c.id}"${c.id===C.camaraId?" selected":""}>${c.nombre}</option>`).join("")}
     </select></div>`}
     ${enfoqueAviso()?`<div class="nota">Enfoque de la toma: <b>${enfoqueAviso()}</b>.</div>`:""}
-    <div class="row"><label>Cámara → superficie de referencia</label><input type="number" step="0.1" id="cD" value="${C.d}"><span class="u">cm</span></div>
-    <div class="row ancha"><label>Altura de la lente con respecto a la marca de altura 0</label><input type="number" step="0.1" id="cH" value="${C.hCam}"><span class="u">cm</span></div>
+    ${t1?`<div class="nota"><b>Mídelas otra vez, con el móvil ya inclinado.</b> Las marcas que no se vean en esta toma
+      se dejan sin fijar.</div>`:""}
+    <div class="row"><label>Cámara → superficie de referencia</label><input type="number" step="0.1" id="cD" value="${C.d}"${t1?` placeholder="antes ${fmt(+t1.d,1)}"`:""}><span class="u">cm</span></div>
+    <div class="row ancha"><label>Altura de la lente con respecto a la marca de altura 0</label><input type="number" step="0.1" id="cH" value="${C.hCam}"${t1?` placeholder="antes ${fmt(+t1.hCam,1)}"`:""}><span class="u">cm</span></div>
     <div class="nota">No desde el suelo, si la marca de altura 0 no está en el suelo: si está sobre un punto más alto o más bajo, mide desde ahí.
       Un error aquí no da un ajuste malo, se esconde en el centro óptico, y aparece después al medir con el móvil inclinado.</div>
     <div class="row"><label>Inclinación frontal</label><input type="text" inputmode="decimal" id="cS"
@@ -1584,6 +1622,11 @@ function uiCalibB(){
     <div class="nota">La distancia es <b>de la cámara a la superficie de referencia</b>, perpendicular a ella y a nivel: no en diagonal y no al pie de la pared. Aquí no hay modo inclinado, porque la inclinación es lo que resuelve este ajuste. A 2,5 m, con la cámara 1,5 m por encima de la marca de cero, la diagonal sobra un 17 %. La altura de la lente con respecto a la marca de altura 0 es imprescindible: sin ella la inclinación y la altura de
     la cámara son indistinguibles.${aj?" La inclinación frontal es recomendable, no obligatoria: si la tienes se obtiene δ y el perfil queda completo. Solo la tienes de verdad si la toma se hizo con el aparato fijo y pudiste leerla entonces. Si no, déjala vacía: una lectura de antes o después de disparar produce una δ falsa. Sin ella el perfil se guarda con δ = 0 y el ángulo se escribe al medir."
       :" La inclinación frontal es obligatoria para obtener δ."} El botón ± cambia el signo.</div>
+    ${t1?`<h2>Primera toma</h2>
+    <div class="nota">La que ya tenía la cámara, a ${fmt(+t1.sensor,2)}°. Cámbiala solo si compruebas que uno de estos datos
+      se midió o se escribió mal.</div>
+    <div class="row"><label>Cámara → superficie de referencia</label><input type="number" step="0.1" id="cD1" value="${t1.d}"><span class="u">cm</span></div>
+    <div class="row ancha"><label>Altura de la lente con respecto a la marca de altura 0</label><input type="number" step="0.1" id="cH1" value="${t1.hCam}"><span class="u">cm</span></div>`:""}
     <h2>Marcas de referencia</h2>
     ${(()=>{ const E=escalas(C.puntos); const esc=new Map(); let raro=false;
       if(E&&E.med) E.tramos.forEach(t=>{ const d=t.s===null?null:Math.abs(t.s/E.med-1);
@@ -1611,12 +1654,21 @@ function uiCalibB(){
       <table>
         <tr><td>focal relativa</td><td class="n">${fmt(o.fRel,5)}</td></tr>
         <tr><td>centro óptico</td><td class="n">${fmt(o.y0Rel,5)}</td></tr>
-        <tr><td>inclinación de la toma</td><td class="n">${fmt(o.phi,3)}°</td></tr>
+        <tr><td>${o.tipo==="dos"?"inclinación de las tomas":"inclinación de la toma"}</td><td class="n">${
+          o.tipo==="dos"?o.tomas.map(t=>fmt(t.phi,2)+"°").join(" · "):fmt(o.phi,3)+"°"}</td></tr>
         <tr><td>desalineación δ</td><td class="n">${o.delta===null?"—":fmt(o.delta,3)+"°"}</td></tr>
         <tr><td>δρ lateral</td><td class="n">${o.deltaRoll===null||o.deltaRoll===undefined?"—":fmt(o.deltaRoll,3)+"°"}</td></tr>
-        <tr><td>error de ajuste</td><td class="n">${fmt(o.rms,2)} px</td></tr>
+        <tr><td>error de ajuste</td><td class="n">${o.tipo==="dos"?o.tomas.map(t=>fmt(t.rms,2)).join(" · "):fmt(o.rms,2)} px</td></tr>
       </table>
-      <div class="ver ${malo?"v-na":"v-ok"}">${malo||"Ajuste correcto"}</div>
+      <div class="ver ${malo?"v-na":"v-ok"}">${malo||(t1?"Ajuste correcto: las dos tomas cuadran":"Ajuste correcto")}</div>
+      ${o.tipo==="dos"&&!o.cuadra?`<div class="nota">Lo explicaría <b>una</b> de estas causas:
+        <br>${causasTxt(o).map(t=>"· "+t).join("<br>")}
+        <br>Son cifras orientativas, de unos ±2 cm.
+        <br><br>Vuelve a medir esos datos, corrige el que esté mal y pulsa «Calibrar» otra vez. Mientras no cuadren no se
+        puede guardar; la calibración que ya tenía la cámara no cambia.</div>`:""}
+      ${!t1&&!aj&&C.camaraId&&o.delta!==null&&!malo?`<div class="nota">Si el dispositivo se va a emplear con una inclinación
+        frontal que se aparte más de <b>${INCL_AMPLIA}°</b> de la de esta toma (${fmt(+C.sensor,1)}°), se recomienda ampliar
+        la calibración con una toma inclinada. Se ofrece después de guardar.</div>`:""}
       ${o.sosp?`<div class="ver v-na">${o.sosp.idx.length>1
         ? "Las marcas "+o.sosp.idx.map(i=>i+1).join(" y ")+" desentonan"
         : "La marca "+(o.sosp.i+1)+" desentona"}: sin ella${o.sosp.idx.length>1?"s":""} el error baja de ${
@@ -1631,8 +1683,8 @@ function uiCalibB(){
         ángulo de cada toma, pero no en vivo con esta cámara.${aj?" Si conocías el ángulo de esta toma, escríbelo arriba y vuelve a ajustar.":""}</div>`:""}
       ${(o.delta!==null&&Math.abs(o.delta)>DELTA_MAX)?`<div class="ver v-no">δ = ${fmt(o.delta,2)}° no es creíble:
         la desalineación mecánica es de décimas de grado. Comprueba que la lectura sea la de esta toma.</div>`:""}
-      <div class="bt"><button class="g" id="cGua">${
-        aj ? "Guardar perfil nuevo"
+      <div class="bt"><button class="g" id="cGua"${o.tipo==="dos"&&!o.cuadra?" disabled":""}>${
+        t1 ? "Guardar la calibración ampliada" : aj ? "Guardar perfil nuevo"
            : ((C.camaraId && perfilDeCamara(C.camaraId)) ? "Guardar la calibración (sustituye la anterior)"
                                                          : "Guardar la calibración")}</button></div>`;
     }
@@ -1711,12 +1763,14 @@ function ataAjustes(){
     if(a==="cal"){
       /* Calibrar o recalibrar un objetivo: entra al asistente por el paso 2. */
       const c=f.cam;
+      altaSuelta();
       S.camaraId=c.id; S.calib.camaraId=c.id; S.calib.out=null; S.calib.sustituyeId="";
       if(!S.calib.puntos.length) S.calib.puntos=[{h:null,y:null,x:null},{h:null,y:null,x:null},
         {h:null,y:null,x:null},{h:null,y:null,x:null}];
       S.alta={on:true, paso:2, devId:c.deviceId||"", nombre:c.nombre, zoom:c.zoom??"", camaraId:c.id};
       guarda(); pinta(); return;
     }
+    if(a==="amp"){ ampliaCalib(f.cam.id); return; }
     if(a==="rec"){
       /* Recalibrar una cámara ajena: otra foto u otro vídeo, del mismo uso, y
          al guardar SUSTITUYE a este perfil. Antes creaba uno nuevo al lado. */
@@ -1788,6 +1842,9 @@ function ataAjustes(){
   });
   const numC=(id,k)=>on(id,"change",e=>{ S.calib[k]=numDe(e.target.value); pinta(); });
   numC("cD","d"); numC("cH","hCam"); numC("cS","sensor"); numC("cSR","sensorRoll");
+  [["cD1","d"],["cH1","hCam"]].forEach(([id,k])=>on(id,"change",e=>{
+    const v=numDe(e.target.value); if(S.calib.t1 && !vacio(v) && isFinite(+v)) S.calib.t1[k]=+v;
+    S.calib.out=null; pinta(); }));
   on("cCam","change",e=>{ S.calib.camaraId=e.target.value; pinta(); });
   $$(".cHh").forEach(el=>el.addEventListener("change",e=>{
     S.calib.puntos[+e.target.dataset.i].h = e.target.value===""?null:+e.target.value; }));
@@ -1900,6 +1957,7 @@ function capturaParaCalib(){
   S.calib.sensor = t===null?"":+t.toFixed(2);
   S.calib.sensorRoll = r===null?"":+r.toFixed(2);
   S.calib.camaraId = S.camaraId||"";
+  if(S.calib.t1 && S.calib.t1.camaraId!==S.calib.camaraId) altaSuelta();
   if(!S.calib.puntos.length) S.calib.puntos=[{h:null,y:null,x:null},{h:null,y:null,x:null},
     {h:null,y:null,x:null},{h:null,y:null,x:null}];
   cierraCamara();
@@ -1911,6 +1969,8 @@ function capturaParaCalib(){
 
 function guardaCalib(){
   const o=S.calib.out; if(!o||o.err) return;
+  const amp = o.tipo==="dos";
+  if(amp && (!S.calib.t1 || !o.cuadra)) return;
   const aj = esArchivo(), uso = aj ? (S.calib.uso||"foto") : "vivo";
   /* UN EQUIPO, UNA CALIBRACIÓN. Lo decidió el usuario: el zoom de un objetivo
      es fijo y no se toca desde la aplicación, así que no hay dos calibraciones
@@ -1923,7 +1983,11 @@ function guardaCalib(){
     : (S.calib.sustituyeId ? (S.perfiles.find(q=>q.id===S.calib.sustituyeId && (q.uso||"foto")===uso)||null) : null);
   let sustituir=false;
   if(previo){
-    if(!confirm("«"+(aj?previo.name:nombreCamara(S.calib.camaraId))+"» ya tiene calibración"
+    /* Ampliar no tira nada: la primera toma sigue dentro. Solo se pregunta si
+       hay una verificación que deja de valer. */
+    if(amp ? (previo.verif && !confirm("Esta cámara está verificada, y la verificación era de la calibración anterior: al "
+        +"ampliarla habrá que volver a verificarla.\n\n¿Guardar la calibración ampliada?"))
+      : !confirm("«"+(aj?previo.name:nombreCamara(S.calib.camaraId))+"» ya tiene calibración"
       +(previo.datos?" del "+fechaCorta(previo.datos.fecha):"")+".\n\n"
       +"Se sustituye por esta: una cámara tiene una sola calibración y la anterior deja de usarse. "
       +"Si estaba verificada, habrá que volver a verificarla.\n\n¿Sustituirla?")) return;
@@ -1945,7 +2009,7 @@ function guardaCalib(){
     deltaRoll:(o.deltaRoll===null||o.deltaRoll===undefined)?0:+o.deltaRoll.toFixed(3), uF:0.40,
     w:S.src.w, h:S.src.h, camaraId: aj?"":(S.calib.camaraId||""), uso,
     datos:registroCalib(o),
-    note:"Ajuste de "+o.n+" puntos, rms "+fmt(o.rms,2)+" px, "+S.src.w+"×"+S.src.h+" px (versión básica)"};
+    note:(amp?"Ampliada con toma inclinada. ":"")+"Ajuste de "+o.n+" puntos, rms "+fmt(o.rms,2)+" px, "+S.src.w+"×"+S.src.h+" px (versión básica)"};
   let id;
   /* Una verificación vale para la calibración que verificó: al sustituirla,
   la anotación se va con ella. Si no, la lista seguiría diciendo «verificado
@@ -1957,6 +2021,7 @@ function guardaCalib(){
   /* Dentro del asistente no se avisa con un alert: el paso 5 ya dice lo que ha
      quedado guardado, y una ventana de por medio solo añade un toque más. */
   S.calib.sustituyeId="";
+  altaSuelta();
   if(altaTrasGuardar()) return;
   alert(sustituir ? "Calibración sustituida. Si estaba verificada, toca verificarla otra vez."
     : (aj ? "Cámara guardada para "+USOS[uso]+". Al cargar una foto o un vídeo de esa cámara, elígelo en la lista."
@@ -2034,6 +2099,8 @@ function informeEnsayo(){
   if(p.datos){
     fila("Fecha de la calibración", new Date(p.datos.fecha).toLocaleDateString("es-ES"));
     fila("Error de ajuste de la calibración", fmt(p.datos.rms,2)+" px");
+    if(inclCalib(p).length) fila("Inclinación frontal al calibrar", inclCalib(p).map(v=>fmt(v,2)+"°").join(" y ")
+      +(inclCalib(p).length===2?" (calibración ampliada)":""));
   } else fila("Calibración", "el perfil no conserva sus datos de calibración");
 
   L.push("","## 3. Condiciones de la observación","");

@@ -18,9 +18,10 @@ Habla en **español**, tono técnico y directo.
 | `crono.css` | Estilos de las dos páginas del cronómetro, incluido el registro impreso |
 | `banco.js` | Banco de pruebas del cronómetro: `node banco.js` |
 | `banco-datos.js` | Datos reales para el banco: plantillas de dígitos y la foto de un display. Solo lo usa `banco.js` |
+| `banco-calib.js` | Banco de la calibración ampliada: `node banco-calib.js` (sin dependencias, unos 5 s) |
 | `nivel.html` | Diagnóstico de sensores |
 | `modelo.js` | **El modelo de medida**: `geom()`, `medidas()` y la distancia efectiva (`dObl()`, `dEfectiva()`, `dHoriz()`) |
-| `calib.js` | **El ajuste de calibración**: `ajusta()`, `ajustaRoll()`, `sospechosa()`, `escalas()`, `registroCalib()` |
+| `calib.js` | **El ajuste de calibración**: `ajusta()`, `ajustaDos()` (calibración ampliada), `ajustaRoll()`, `sospechosa()`, `escalas()`, `registroCalib()` |
 | `ensayos.js` | Configuraciones de ensayo guardadas y distancia sugerida |
 | `datos.js` | Exportar e importar perfiles, cámaras y configuraciones |
 | `pantalla.js` | Pantalla completa, su superposición, y mantener la pantalla encendida mientras se mide |
@@ -473,6 +474,33 @@ inclinada. Ahora es el 0,15 % del alto con suelo de 1,5 px (una calibración
 buena da 0,4–0,6 px), y si es un reajuste de δ el aviso dice que hace falta una
 calibración completa y aplicar la δ pide confirmación. La guía dice además que
 **si se mide inclinado se verifique inclinado**: este fallo no se ve a 0°.
+
+**La calibración se puede ampliar con una toma inclinada, y es opcional**
+(`ajustaDos()`, enero de 2027; idea del usuario: opcional y con aviso). Con una
+sola toma un error en la altura de la lente no se ve; con dos inclinaciones las
+tomas dejan de cuadrar. Lo que hay que saber antes de tocarlo:
+- **Si todo está bien medido no mejora la medida** (0,5 % → 0,4 % a 28°, con
+  escena sintética). Es un seguro contra datos mal medidos: 8 cm en la altura de
+  la lente dan un 2,8 % a 28° y con una toma nada lo delata.
+- **Si no cuadran, no se corrige solo**: se listan las causas posibles con su
+  cifra (`causasTxt()`) y no deja guardar. 5 cm de error en la distancia de una
+  toma dejan casi la misma huella que 8 cm en la altura de la lente, y corregir
+  la que no era empeoraba la calibración. Por eso los dos datos de la primera
+  toma se pueden editar en esa pantalla.
+- **Las lecturas entran con holgura** (`DOS_U`), no como exactas: con el
+  inclinómetro fijo, la calibración de dos tomas sale peor que la de una.
+- **Parte siempre de la calibración guardada** (`ampliaCalib()`, `S.calib.t1`),
+  así que dejarla a medias no pierde nada. Se entra desde el final del alta o
+  desde «⋯» en la lista. Distancia y altura de la lente empiezan vacías: la
+  lente se mueve al inclinar el móvil y hay que volver a medirlas.
+- **En `p.datos` la principal es la primera toma** y la inclinada va en
+  `toma2`. Solo en la reducida; la completa mide con ella pero no la ofrece.
+- **El aviso al medir cuenta 10° desde la inclinación calibrada, no desde la
+  vertical** (`INCL_AMPLIA`, `conviene2()`), solo con cámaras de una toma y sin
+  bloquear: el fallo se anula al ángulo de la calibración y crece al alejarse.
+  Los 10° son recomendación propia, no requisito de norma: con 8 cm de error, ahí
+  se pasa del 1 %.
+Sin probar todavía con tomas reales.
 
 **`ajustaRoll()` fija x₀ en el centro del fotograma.** Dejarlo libre es
 degenerado: sobre un tramo vertical corto la curva de perspectiva es casi una
@@ -1556,11 +1584,9 @@ pantalla y en el registro.
      por debajo de 30°. Falta también sincronizar los dos vídeos (al principio,
      a mano, eligiendo el mismo fotograma) y el procedimiento de campo.
 
-- **Calibrar con dos capturas a inclinaciones distintas** (0° y unos 20°, misma
-  pared y misma distancia). Con una sola toma, y₀, δ y la altura de la lente se
-  confunden entre sí (ver «La altura de la lente se da con respecto a la marca
-  de altura 0»); con dos ángulos quedan separados y la calibración deja de
-  depender de que la altura de la lente se mida bien.
+- **Calibración ampliada**: hecha (ver «La calibración se puede ampliar con una
+  toma inclinada»). Falta probarla con tomas reales, añadirla a la guía y, con el
+  visto bueno del usuario, llevarla a Pyromanager.
 
 - **Poder usar la aplicación en otro idioma**: inglés y español seguro, y
   posiblemente italiano y francés. Lo pidió el usuario y conviene pensarlo
@@ -1599,7 +1625,8 @@ pantalla y en el registro.
   antes de poner esto en manos de un cliente: hoy un informe de enero no se
   puede reproducir si el modelo cambia en marzo.
 - Los visores no tienen banco de pruebas. El cronómetro ya sí (`banco.js`);
-  convendría uno equivalente para `modelo.js` y `calib.js`.
+  `calib.js` lo tiene solo para la calibración ampliada (`banco-calib.js`);
+  convendría completarlo y hacer otro para `modelo.js`.
 - Resolver `time.akamai.com (cuerpo)`: mirar su desvío en el bloque técnico a lo
   largo de varias sesiones y decidir si se adopta —y Akamai pasa de hasta 90
   peticiones a una—, si se le pone suelo de u, o si se quita. Cuatro muestras no

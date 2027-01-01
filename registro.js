@@ -301,7 +301,7 @@ function registroCalibHtml(p){
   const E = emiLee();
   if(!p) return `<div class="doc">${regCabecera("REGISTRO DE CALIBRACIÓN DE OBJETIVO")}
     <p>No hay perfil óptico seleccionado.</p></div>`;
-  const D = p.datos;
+  const D = p.datos, T2 = D && D.toma2;      // calibración ampliada: dos tomas
   const fIso = D && D.fecha ? String(D.fecha).slice(0,10) : "";
   const fecha = E.fechaCal || fIso;
   const g = (v,n,u) => isFinite(+v) ? fmt(+v,n)+(u||"") : "—";
@@ -330,13 +330,23 @@ function registroCalibHtml(p){
   <table>
     <tr><th>Referencia empleada</th><td colspan="3">marcas de altura conocida sobre una vertical, medidas con
       equipo de medición de longitud</td></tr>
-    <tr><th>Distancia lente → superficie</th><td>${D?g(D.d,1," cm"):"—"}</td>
+    ${T2?"":`<tr><th>Distancia lente → superficie</th><td>${D?g(D.d,1," cm"):"—"}</td>
       <th>Altura de la lente con respecto a la marca de altura 0</th><td>${D?g(D.hCam,1," cm"):"—"}</td></tr>
     <tr><th>Lectura del inclinómetro, frontal</th><td>${(D&&D.sensor!==null&&D.sensor!==undefined)?g(D.sensor,2,"°"):"no tomada"}</td>
       <th>Lectura del inclinómetro, lateral</th><td>${(D&&D.sensorRoll!==null&&D.sensorRoll!==undefined)?g(D.sensorRoll,2,"°"):"no tomada"}</td></tr>
     <tr><th>Marcas empleadas</th><td>${(D&&D.puntos)?D.puntos.length:"—"}</td>
-      <th>Resolución de imagen</th><td>${(p.w&&p.h)?p.w+"×"+p.h+" px":"—"}</td></tr>
+      <th>Resolución de imagen</th><td>${(p.w&&p.h)?p.w+"×"+p.h+" px":"—"}</td></tr>`}
+    ${T2?`<tr><th>Tomas</th><td>dos, a inclinaciones distintas</td>
+      <th>Resolución de imagen</th><td>${(p.w&&p.h)?p.w+"×"+p.h+" px":"—"}</td></tr>`:""}
   </table>
+  ${T2?`<table class="reg">
+    <tr><th>Toma</th><th>Distancia lente → superficie</th><th>Altura de la lente con respecto a la marca de altura 0</th>
+      <th>Inclinómetro, frontal</th><th>Inclinómetro, lateral</th><th>Marcas</th></tr>
+    ${[["Primera",D],["Inclinada",T2]].map(([n,t])=>`<tr><td>${n}</td><td class="n">${g(t.d,1," cm")}</td>
+      <td class="n">${g(t.hCam,1," cm")}</td><td class="n">${g(t.sensor,2,"°")}</td>
+      <td class="n">${t.sensorRoll===null||t.sensorRoll===undefined?"no tomada":g(t.sensorRoll,2,"°")}</td>
+      <td class="n">${t.puntos.length}</td></tr>`).join("")}
+  </table>`:""}
 
   <h4>3 · Valores obtenidos</h4>
   <table class="reg">
@@ -350,7 +360,8 @@ function registroCalibHtml(p){
     <tr><td>Desalineación frontal, δ</td>
       <td>lo que el eje óptico se desvía de lo que marca el inclinómetro, por el montaje del sensor:
         lectura → ajuste = diferencia</td>
-      <td class="n">${regEsc(cad(D?D.sensor:null, D?D.phi:null, p.delta))}</td></tr>
+      <td class="n">${T2 ? "común a las dos tomas: "+regEsc(fmt(+p.delta,3)+"°")
+        : regEsc(cad(D?D.sensor:null, D?D.phi:null, p.delta))}</td></tr>
     <tr><td>Desalineación lateral, δρ</td>
       <td>lo mismo en el giro lateral de la imagen</td>
       <td class="n">${regEsc(cad(D?D.sensorRoll:null, D?D.rho:null, p.deltaRoll))}</td></tr>

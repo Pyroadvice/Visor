@@ -12,7 +12,8 @@
 
    Contrato con la página que lo use. Debe ofrecer:
      S.calib   {puntos:[{h,y,x}], d, hCam, sensor, sensorRoll, tipo,
-                camaraId, uso, capId}
+                camaraId, uso, capId, t1}   t1, solo al ampliar: la primera
+               toma ya calibrada (ver ajustaDos)
      S.src     {w,h}
      perfil()  perfil activo, necesario solo para tipo "phi"
      vacio(v)  cierto si el campo está sin rellenar
@@ -39,7 +40,10 @@ const deltaRaro = p => !!p && Math.abs(+p.delta||0) > DELTA_MAX;
    encima la esconde. */
 function avisoAjuste(o, hImg){
   const lim = Math.max(1.5, 0.0015*(hImg||1920));
-  if(!o || !(o.rms>lim)) return null;
+  if(!o) return null;
+  if(o.tipo==="dos" && !(o.rms>lim) && !o.cuadra)
+    return "Las dos tomas no cuadran entre sí: hay algún dato mal medido o mal escrito.";
+  if(!(o.rms>lim)) return null;
   return o.tipo==="phi"
     ? "La focal y el centro óptico del perfil no encajan con esta toma (error "+fmt(o.rms,2)+" px). "
       +"Reajustar solo δ esconde el desajuste, que reaparecería al medir a otra inclinación: haz una calibración completa."
@@ -232,6 +236,132 @@ function escalas(pts){
   const med = v.length ? v[Math.floor(v.length/2)] : null;
   return {tramos:e, med};
 }
+/* DOS TOMAS A INCLINACIONES DISTINTAS (la calibración ampliada, opcional).
+
+   Con una sola toma, el centro óptico y la altura de la lente son casi
+   indistinguibles: un error en la altura se esconde en y₀ y δ, a esa
+   inclinación todo cuadra, y aparece al medir a otra. Con dos inclinaciones ese
+   error ya no tiene dónde esconderse: las dos tomas dejan de cuadrar.
+
+   La óptica (f, y₀) y δ son comunes; cada toma lleva su inclinación, su
+   distancia y su altura de lente, que se mueven al inclinar el trípode.
+
+   LO MEDIDO EN CADA TOMA NO SE TOMA COMO EXACTO. Un error de 0,1° del
+   inclinómetro son 3 px, seis veces el de marcar: si se fija, el ajuste lo
+   reparte entre la focal y el centro y la calibración sale PEOR que con una
+   toma (hasta un 4 % a 28°, con escena sintética). Por eso cada lectura lleva
+   su holgura, declarada en DOS_U, y entra en el ajuste con ese peso.
+
+   SI NO CUADRAN, SE DICE Y NO SE CORRIGE SOLO. La primera versión daba por
+   hecho que el error era de la altura de la lente y la corregía. Pero 5 cm de
+   error en la distancia de UNA toma dejan casi la misma huella que 8 cm en la
+   altura de la lente, y corregir lo que no era empeoraba la calibración (de
+   0,5 % a 2,8 % a 28°). Lo que sí se puede es calcular cuánto tendría que valer
+   el error de cada dato para que cuadrase, y nombrar los que lo explican: en
+   escena sintética el verdadero está en la lista en el 97 % de los casos o
+   más. Quien calibra vuelve a medir esos y corrige el que esté mal. */
+const DOS_U = {px:0.8, inc:0.1, h:0.5, d:0.3, lente:1};
+const DOS_SALTO = 7;       // mejora de χ² a partir de la cual no cuadran (≈2 % de falsos avisos)
+const DOS_MIN = 10;        // grados entre las dos tomas; por debajo no separan
+const INCL_AMPLIA = 10;    // a partir de aquí, al medir, se recomienda ampliar
+/* `suelto` = [índice, holgura]: el dato que se deja libre para ver si es el
+   que explica que no cuadren. */
+function _dosResuelve(T, x0, suelto){
+  const G=Math.PI/180, n=4+3*T.length;
+  const x=[x0.f,x0.y0,x0.delta,0]; T.forEach(()=>x.push(0,0,0));
+  const pr=[0,0,0,DOS_U.lente]; T.forEach(()=>pr.push(DOS_U.inc,DOS_U.h,DOS_U.d));
+  if(suelto) pr[suelto[0]]=suelto[1];
+  const px = (x,q,b) => q.p.map(m => x[1]
+    - x[0]*Math.tan(Math.atan((+m.h-q.hc-x[3]-x[b+1])/(q.d+x[b+2])) - (q.s+x[2]+x[b])*G) - m.y);
+  const res = x => { const r=[];
+    T.forEach((q,i)=>px(x,q,4+3*i).forEach(v=>r.push(v/DOS_U.px)));
+    for(let j=3;j<n;j++) r.push(x[j]/pr[j]);
+    return r; };
+  for(let it=0;it<12;it++){
+    const r=res(x), J=[];
+    for(let j=0;j<n;j++){
+      const st = j<2 ? 0.1 : (j===2 || (j>3&&(j-4)%3===0)) ? 1e-4 : 0.01;
+      const z=x.slice(); z[j]+=st; const rz=res(z); J.push(rz.map((v,i)=>(v-r[i])/st));
+    }
+    const M=J.map(a=>[...J.map(b=>a.reduce((s,v,k)=>s+v*b[k],0)),
+      -a.reduce((s,v,k)=>s+v*r[k],0)]);      // Gauss-Jordan sobre [JᵀJ | −Jᵀr]
+    for(let c=0;c<n;c++){
+      let p=c; for(let k=c+1;k<n;k++) if(Math.abs(M[k][c])>Math.abs(M[p][c])) p=k;
+      [M[c],M[p]]=[M[p],M[c]];
+      const v=M[c][c]; if(!isFinite(v)||Math.abs(v)<1e-14) return null;
+      M[c]=M[c].map(q=>q/v);
+      for(let k=0;k<n;k++) if(k!==c){ const q=M[k][c]; if(q) M[k]=M[k].map((w,j)=>w-q*M[c][j]); }
+    }
+    for(let j=0;j<n;j++) x[j]+=M[j][n];
+  }
+  if(!x.every(isFinite) || !(x[0]>0)) return null;
+  return {f:x[0], y0:x[1], delta:x[2], x, chi2:res(x).reduce((s,v)=>s+v*v,0),
+    tomas:T.map((q,i)=>{ const b=4+3*i, re=px(x,q,b);
+      return {phi:q.s+x[2]+x[b], res:re, rms:rmsDe(re)}; })};
+}
+/* `tomas`: [{puntos:[{h,y}], d, hCam, sensor}, …], con las filas en píxeles de
+   la misma imagen. La primera es la calibración que se amplía. */
+function ajustaDos(tomas){
+  const T=tomas.map(t=>({p:t.puntos.filter(q=>q.y!==null&&q.y!==undefined&&isFinite(+q.h)),
+                         d:+t.d, hc:+t.hCam, s:+t.sensor}));
+  const o1=fitFull(T[0].p,T[0].d,T[0].hc); if(!o1) return null;
+  const ini={f:o1.f, y0:o1.y0, delta:o1.phi-T[0].s};
+  const o=_dosResuelve(T,ini); if(!o) return null;
+  const todos=o.tomas.flatMap(t=>t.res);
+  const H=[[3,15,"lente"],[5,15,"h1"],[6,15,"d1"],[8,15,"h2"],[9,15,"d2"],[7,5,"inc"]]
+    .map(([i,u,k])=>{ const z=_dosResuelve(T,ini,[i,u]); return z&&{k, v:z.x[i], chi2:z.chi2}; })
+    .filter(Boolean).sort((a,b)=>a.chi2-b.chi2);
+  const cuadra = !H.length || o.chi2-H[0].chi2 <= DOS_SALTO;
+  return Object.assign(o, {rms:rmsDe(todos), n:todos.length, cuadra,
+    causas: cuadra ? [] : H.filter(z=>z.chi2<H[0].chi2+4).slice(0,4)});
+}
+/* Las causas, en palabras. `v` es lo que habría que SUMAR a lo escrito. */
+function causasTxt(o){
+  const cm=(v,mas,menos)=>"unos <b>"+fmt(Math.abs(v),0)+" cm "+(v>0?mas:menos)+"</b> que la escrita";
+  const N={
+    lente:v=>"<b>Altura de la lente, en las dos tomas</b>: la real sería "+cm(v,"mayor","menor")
+      +". Pasa al medirla desde el suelo cuando la marca de altura 0 está a otro nivel.",
+    h1:v=>"<b>Altura de la lente de la primera toma</b>: la real sería "+cm(v,"mayor","menor")+".",
+    h2:v=>"<b>Altura de la lente de la toma inclinada</b>: la real sería "+cm(v,"mayor","menor")+".",
+    d1:v=>"<b>Distancia de la primera toma</b>: la real sería "+cm(v,"mayor","menor")+".",
+    d2:v=>"<b>Distancia de la toma inclinada</b>: la real sería "+cm(v,"mayor","menor")+".",
+    inc:v=>"<b>Inclinación de una de las tomas</b>: unos "+fmt(Math.abs(v),1)+"° de diferencia. Pasa si el móvil se mueve al capturar; repite la toma."};
+  return o.causas.map(c=>N[c.k](c.v));
+}
+/* Las inclinaciones a las que se calibró un perfil, tal como las leyó el
+   inclinómetro. Vacío si no constan: sin ellas no se puede aconsejar nada. */
+function inclCalib(p){
+  const D=p&&p.datos, no=v=>v===null||v===undefined||v===""||!isFinite(+v);
+  if(!D || no(D.sensor)) return [];
+  return D.toma2 && !no(D.toma2.sensor) ? [+D.sensor,+D.toma2.sensor] : [+D.sensor];
+}
+/* Solo con UNA toma, y contando desde la inclinación de esa toma, no desde la
+   vertical: el fallo que cubre la ampliación se anula al ángulo calibrado y
+   crece al alejarse de él. */
+function conviene2(p, lectura){
+  const I=inclCalib(p);
+  return I.length===1 && lectura!==null && lectura!==undefined && Math.abs(lectura-I[0])>INCL_AMPLIA;
+}
+
+function _ajustaAmpliada(pts){
+  const C=S.calib, t1=C.t1, h=S.src.h;
+  if(vacio(C.hCam)) return {err:"Falta la altura de la lente en esta toma: vuelve a medirla, porque al inclinar el móvil la lente se mueve."};
+  if(vacio(C.sensor)) return {err:"Falta la inclinación frontal de esta toma."};
+  if(Math.abs(t1.w/t1.h - S.src.w/h)>0.01) return {err:"Esta toma no tiene la misma proporción de imagen que la primera: no se pueden ajustar juntas."};
+  const dif=Math.abs(+C.sensor-(+t1.sensor));
+  if(dif<DOS_MIN) return {err:"Esta toma está a "+fmt(dif,1)+"° de la primera, y hacen falta al menos "+DOS_MIN
+    +"° para que aporte algo. Inclina el móvil unos 20° y repítela."};
+  const k=h/t1.h, p1=t1.puntos.map(q=>({h:+q.h, y:q.y*k, x:(q.x===null||q.x===undefined)?null:q.x*k}));
+  const o=ajustaDos([{puntos:p1,d:t1.d,hCam:t1.hCam,sensor:t1.sensor},
+                     {puntos:pts,d:C.d,hCam:C.hCam,sensor:C.sensor}]);
+  if(!o) return {err:"Ajuste sin sentido físico. Revisa las alturas, la distancia y la altura de la lente."};
+  /* La lateral sale de la primera toma, que es la que se hizo con el móvil a plomo. */
+  const rl=ajustaRoll(p1,o.f,o.y0,S.src.w/2,o.tomas[0].phi,S.src.w);
+  return Object.assign(o, {tipo:"dos", phi:o.tomas[1].phi, res:o.tomas[1].res, sosp:null, pts,
+    fRel:o.f/h, y0Rel:o.y0/h, roll:rl, p1,
+    deltaRoll:(rl && !vacio(t1.sensorRoll)) ? rl.rho-(+t1.sensorRoll) : null});
+}
+
 function ajusta(){
   const pts0 = S.calib.puntos.filter(p=>p.y!==null && isFinite(+p.h));
   const min = S.calib.tipo==="phi" ? 2 : 3;
@@ -239,6 +369,7 @@ function ajusta(){
   const d=+S.calib.d, hc=+S.calib.hCam;
   if (!d) return {err:"Falta la distancia horizontal."};
   if (!S.src) return {err:"Carga primero la imagen."};
+  if (S.calib.t1) return _ajustaAmpliada(pts0);
 
   if (S.calib.tipo==="phi"){
     const p=perfil(), f=p.fRel*S.src.h, y0=p.y0Rel*S.src.h;
@@ -261,6 +392,19 @@ function ajusta(){
 }
 
 function registroCalib(o){
+  const r = _registroToma(o);
+  if(o.tipo!=="dos") return r;
+  /* En la ampliada, el registro principal es la PRIMERA toma y la inclinada va
+     en `toma2`, con sus propias condiciones. Así lo que ya lee `datos` sigue
+     leyendo una toma coherente, y desde aquí se puede volver a ampliar. */
+  const t1=S.calib.t1, a=o.tomas[0], b=o.tomas[1];
+  return Object.assign({}, r, {d:+t1.d, hCam:+t1.hCam, sensor:+t1.sensor,
+    sensorRoll:vacio(t1.sensorRoll)?null:+t1.sensorRoll, capId:t1.capId||"", puntos:o.p1,
+    phi:a.phi, res:a.res.slice(), fecha1:t1.fecha||null,
+    toma2:{d:r.d, hCam:r.hCam, sensor:r.sensor, sensorRoll:r.sensorRoll, puntos:r.puntos,
+           phi:b.phi, rms:b.rms, res:b.res.slice()}});
+}
+function _registroToma(o){
   return { fecha:new Date().toISOString(), d:+S.calib.d, hCam:+S.calib.hCam,
            sensor:vacio(S.calib.sensor)?null:+S.calib.sensor,
            sensorRoll:vacio(S.calib.sensorRoll)?null:+S.calib.sensorRoll,

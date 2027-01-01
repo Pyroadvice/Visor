@@ -50,7 +50,19 @@ function altaEstado(){
 }
 const altaEnMarcha = () => altaEstado().on;
 
+/* AMPLIAR UNA CALIBRACIÓN (`S.alta.amp`): el mismo recorrido desde el paso 2,
+   para añadir a una cámara ya calibrada una segunda toma con el móvil inclinado.
+   Parte siempre de la calibración GUARDADA, así que abandonarlo a medias no
+   pierde nada. La página que lo ofrece pone `ampliaCalib(camaraId)`, que
+   prepara `S.calib.t1`, y `altaSuelta()`, que lo olvida; sin esos ganchos —la
+   completa— no aparece. */
+const altaAmplia = () => !!(altaEstado().on && altaEstado().amp);
+const altaPuedeAmpliar = p => typeof ampliaCalib==="function" && !!p && (p.uso||"foto")==="vivo"
+  && p.w>0 && !!(p.datos && p.datos.puntos && p.datos.puntos.length>=3) && inclCalib(p).length===1;
+const altaOlvida = () => { if(typeof altaSuelta==="function") altaSuelta(); };
+
 function altaEmpieza(){
+  altaOlvida();
   S.alta = {on:true, paso:1, devId:"", nombre:"", zoom:"", camaraId:""};
   altaIr("paso");
 }
@@ -62,6 +74,7 @@ function altaEmpieza(){
 function altaCancela(){
   const c = altaEstado().camaraId;
   altaPrevCierra();
+  altaOlvida();
   S.alta = {on:false, paso:1, devId:"", nombre:"", zoom:"", camaraId:""};
   guarda();
   if(typeof altaCierraCam==="function") altaCierraCam();
@@ -74,6 +87,13 @@ function altaCancela(){
 function altaBanda(){
   const a = altaEstado(); if(!a.on) return "";
   const p = a.paso;
+  if(a.amp && p<5){
+    const P=["Inclinar y capturar","Marcar las alturas","Calibrar"], i=Math.max(0,p-2);
+    return `<div class="${CL_NOTA}" style="border-left:3px solid var(--ac);padding-left:10px">
+    <b>Ampliar la calibración · paso ${i+1} de ${P.length}: ${P[i]}</b>
+    · <b>${nombreCamara(a.camaraId)}</b>
+    <button class="mini" id="altaCan" style="float:right">Cancelar</button></div>`;
+  }
   return `<div class="${CL_NOTA}" style="border-left:3px solid var(--ac);padding-left:10px">
     <b>Alta de cámara · paso ${p} de ${ALTA_PASOS.length}: ${ALTA_PASOS[p-1]}</b>
     ${a.camaraId?` · <b>${nombreCamara(a.camaraId)}</b>`:""}
@@ -185,7 +205,13 @@ function altaPaso1(){
 /* ------------------------------------------- paso 2: apuntar y capturar */
 function altaPaso2(){
   const a = altaEstado();
-  let h = `<h2>Apunta a la superficie de referencia y captura</h2>
+  let h = a.amp ? `<h2>Inclina el móvil y captura</h2>
+  <div class="${CL_NOTA}">Usa <b>las mismas marcas</b> y la misma altura 0 que en la primera toma. Inclina el móvil unos
+    <b>20°</b> hacia arriba o hacia abajo: la insignia debe marcar una frontal que se aparte al menos ${DOS_MIN}° de los
+    <b>${fmt(+((S.calib&&S.calib.t1)||{}).sensor,2)}°</b> de la primera. Tienen que verse al menos <b>tres marcas</b>,
+    mejor cuatro o más; no hace falta que se vean todas.
+    <br><br>Con el móvil ya inclinado, <b>vuelve a medir la distancia y la altura de la lente</b>: al inclinarlo, la lente
+    se mueve unos centímetros.</div>` : `<h2>Apunta a la superficie de referencia y captura</h2>
   <div class="${CL_NOTA}">Hacen falta <b>marcas de altura conocida sobre una misma vertical</b>, bien repartidas: con
     menos de cuatro el ajuste no se sostiene. Pon el móvil <b>a plomo</b> —la insignia de arriba debe marcar cerca
     de 0,00° en las dos— y captura. Las lecturas del inclinómetro se guardan con la toma y de ahí salen δ y δρ.
@@ -203,7 +229,7 @@ function altaPaso2(){
       <div class="bt"><button id="altaV1">Atrás</button></div>`;
   } else {
     h += `<div class="${CL_NOTA}">En directo: <b>${S.src.w}×${S.src.h} px</b>${
-      S.zoomActual?` · zoom ×${fmt(S.zoomActual,1)}`:""}. Si la imagen se ve negra, pulsa Atrás y vuelve a elegir la cámara.</div>
+      S.zoomActual?` · zoom ×${fmt(S.zoomActual,1)}`:""}. Si la imagen se ve negra, pulsa Atrás y vuelve a ${a.amp?"intentarlo":"elegir la cámara"}.</div>
       <div class="bt"><button class="p" id="altaCap">Capturar Imagen con Marcas de Calibración</button></div>
       <div class="bt"><button id="altaV1">Atrás</button></div>`;
     /* Aquí hubo un «Recargar Cámara» (cerrar y volver a abrir la misma lente).
@@ -221,7 +247,8 @@ function altaPaso5(){
   if(!pf) return h + `<div class="${CL_MAL}">No encuentro la calibración de esta cámara. Algo ha fallado al
     guardar: vuelve a calibrarla antes de medir con ella.</div>
     <div class="bt"><button class="p" id="altaFin">Terminar</button></div>`;
-  h += `<div class="${CL_NOTA}"><b>${nombreCamara(a.camaraId)}</b> · perfil «${pf.name}»<br>
+  h += `<div class="${CL_NOTA}"><b>${nombreCamara(a.camaraId)}</b> · perfil «${pf.name}»${
+      inclCalib(pf).length===2?" · calibración ampliada, a "+inclCalib(pf).map(v=>fmt(v,1)+"°").join(" y "):""}<br>
       ${pf.w?pf.w+"×"+pf.h+" px":"sin tamaño"}${pf.datos?" · error del ajuste "+fmt(pf.datos.rms,2)+" px":""}</div>
     <div class="${CL_NOTA}">Queda seleccionada para medir en vivo. Si algún día cambias el zoom de este objetivo, o el
       navegador abre otra lente, la calibración deja de valer y hay que rehacerla: la propia pantalla avisa.</div>
@@ -232,6 +259,12 @@ function altaPaso5(){
     <div class="bt"><button class="p" id="altaVerif">Verificar ahora</button>
       <button id="altaMedir">Medir con ella</button>
       <button id="altaFin">Volver a la lista</button></div>`;
+  if(altaPuedeAmpliar(pf)) h += `<h2>Ampliar la calibración (opcional)</h2>
+    <div class="${CL_NOTA}">Si el dispositivo se va a emplear con una inclinación frontal que se aparte más de
+      <b>${INCL_AMPLIA}°</b> de la de esta calibración (${fmt(inclCalib(pf)[0],1)}°), se recomienda ampliarla con una toma
+      inclinada. Sirve para detectar errores en la altura de la lente o en la distancia que con una sola toma no se ven.
+      También puedes hacerlo más adelante, desde «⋯» en la lista de cámaras.</div>
+    <div class="bt"><button id="altaAmp">Ampliar con una toma inclinada</button></div>`;
   /* VERIFICAR SE OFRECE, NO SE EXIGE. Lo decidió el usuario: es recomendada,
      y se repite cada cierto tiempo según el criterio del cliente. Y la
      condición de arriba no es un adorno: encadenar la verificación justo
@@ -277,8 +310,11 @@ function altaAta(){
   const on = (id,ev,fn)=>{ const e=el(id); if(e) e.addEventListener(ev,fn); };
   const a = altaEstado();
 
-  on("altaCan","click",()=>{ if(confirm("¿Dejar el alta a medias?\n\nLa cámara que hayas creado se queda en la "
-    +"lista, sin calibrar.")) altaCancela(); });
+  on("altaCan","click",()=>{ if(confirm(a.amp
+    ? "¿Dejar la ampliación?\n\nLa calibración que ya tenía la cámara no cambia."
+    : a.camaraId && perfilDeCamara(a.camaraId)
+    ? "¿Dejar la calibración a medias?\n\nLa calibración que ya tenía la cámara no cambia."
+    : "¿Dejar el alta a medias?\n\nLa cámara que hayas creado se queda en la lista, sin calibrar.")) altaCancela(); });
 
   on("altaDet","click",async()=>{
     try{ const st=await navigator.mediaDevices.getUserMedia({video:true}); st.getTracks().forEach(t=>t.stop()); }
@@ -331,6 +367,9 @@ function altaAta(){
     /* Atrás desde el paso 2 deshace la cámara recién creada: todavía no se ha
        capturado nada con ella, así que no hay trabajo que perder y dejarla
        sembraría duplicados cada vez que alguien corrige el nombre. */
+    /* …RECIÉN CREADA, no una que ya tenía calibración: recalibrando o ampliando,
+       «Atrás» borraba la cámara de la lista. Ahí se vuelve a la lista sin más. */
+    if(a.camaraId && perfilDeCamara(a.camaraId)){ altaCancela(); return; }
     if(a.camaraId){
       S.camaras = S.camaras.filter(q=>q.id!==a.camaraId);
       if(S.camaraId===a.camaraId) S.camaraId="";
@@ -364,5 +403,6 @@ function altaAta(){
     guarda(); altaIr("medir");
     const cid = verifCamDe(); if(cid) abreCamara(cid);
   });
+  on("altaAmp","click",()=>ampliaCalib(a.camaraId));
   on("altaFin","click",()=>{ S.alta.on=false; guarda(); altaIr("camaras"); });
 }
