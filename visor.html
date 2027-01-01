@@ -401,6 +401,19 @@ function media(){
   const sr=mr===null?null:Math.sqrt(rr.reduce((s,x)=>s+(x.r-mr)**2,0)/rr.length);
   return {p:mp, r:mr, sp, sr, n:b.length};
 }
+/* El iPhone da la gravedad con el signo contrario al de Android: la frontal sale
+   invertida y la lateral en torno a 180°. Misma corrección que en basico.html,
+   donde está explicada. En Android no se toca nada. */
+function signoGrav(x,y,z){
+  if(!ES_IOS) return 1;
+  const o=SENS.bg;
+  if(o){
+    const k=Math.PI/180, b=o.b*k, c=o.c*k;
+    const e = -x*Math.cos(b)*Math.sin(c) + y*Math.sin(b) + z*Math.cos(b)*Math.cos(c);
+    if(Math.abs(e)>3) return e>0 ? 1 : -1;
+  }
+  return -1;
+}
 /* Vector gravedad: inclinación frontal = asin(−gz/|g|), invariante a la inclinación lateral porque
    la inclinación lateral gira alrededor del eje óptico y no toca gz. Inclinación lateral
    ρ = atan2(gx, gy), cero con el móvil vertical en retrato. */
@@ -437,7 +450,8 @@ async function activaSensores(){
   window.addEventListener("deviceorientation", ev=>{
     if (ev.beta===null) return;
     /* De la orientación se toma solo la inclinación frontal: gamma no sirve aquí (ver
-       nota en anota()), así que ni se lee. */
+       nota en anota()). Se guarda solo para decidir el signo en iPhone. */
+    SENS.bg={b:ev.beta, c:ev.gamma||0};
     anota("ori", ev.beta===null?null:ev.beta-90, null);
   });
   // Fuente de respaldo y comprobación cruzada: gravedad (0,1 m/s² → 0,58°).
@@ -452,7 +466,7 @@ async function activaSensores(){
   if (!sensorOn){
     window.addEventListener("devicemotion", ev=>{
       const a = ev.accelerationIncludingGravity; if(!a||a.x===null) return;
-      fijaGrav(a.x,a.y,a.z);
+      const s=signoGrav(a.x,a.y,a.z); fijaGrav(s*a.x,s*a.y,s*a.z);
     });
   }
   sensorOn=true;

@@ -418,8 +418,10 @@ insignia se quedaba en «—» y se medía con 0° supuestos. Ahora se pide en e
 primer toque (`permisoSensores()`, `SENS.permiso`). Y WebKit da la gravedad con
 el signo contrario al de Android (visto en su código, `WebCoreMotionManager.mm`):
 la frontal habría salido invertida y la lateral en 180°. Lo corrige
-`signoGrav()`, solo en iOS y comparando con la orientación. `visor.html` y
-`nivel.html` siguen sin esa corrección de signo.
+`signoGrav()`, solo en iOS y comparando con la orientación, en `basico.html`,
+`visor.html` y `nivel.html` (esta es autónoma y lleva su copia). El fallo se vio
+en un iPhone real antes de publicar el arreglo: frontal −0,26°, lateral +179,46°
+con el móvil a plomo.
 
 **La pantalla completa en iPhone es de la página** (`.fsprop`, en
 `pantalla.js`): Safari no la da para elementos, así que el visor se amplía a

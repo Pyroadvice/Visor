@@ -130,8 +130,26 @@ function fromGravity(gx, gy, gz, tag){
   publish(sign*elev, roll);
 }
 
+/* El iPhone da la gravedad con el signo contrario al de Android: sin corregirlo,
+   la elevación sale invertida y el lateral en torno a 180°. Visto en un iPhone.
+   Es la misma corrección que signoGrav() en basico.html: si llega la orientación
+   el signo se decide comparando con ella. En Android no se toca nada. */
+var ES_IOS = /iP(hone|od|ad)/.test(navigator.platform || '')
+  || (/Mac/.test(navigator.userAgent) && 'ontouchend' in document);
+var ori = null;
+function signoGrav(x, y, z){
+  if (!ES_IOS) return 1;
+  if (ori){
+    var k = Math.PI/180, b = ori.b*k, c = ori.c*k;
+    var e = -x*Math.cos(b)*Math.sin(c) + y*Math.sin(b) + z*Math.cos(b)*Math.cos(c);
+    if (Math.abs(e) > 3) return e > 0 ? 1 : -1;
+  }
+  return -1;
+}
+
 function onOri(e){
   nDO++; E('nDO').textContent = nDO;
+  if (e.beta !== null) ori = {b:e.beta, c:e.gamma||0};
   E('bga').textContent = fmt(e.beta,2)+' / '+fmt(e.gamma,2)+' / '+fmt(e.alpha,1);
   if (e.beta === null || src === 'GravitySensor' || src === 'Accelerometer' || src === 'devicemotion') return;
   if (src !== 'deviceorientation'){ src='deviceorientation'; E('src').textContent=src; E('src').className='ok'; }
@@ -146,7 +164,8 @@ function onMot(e){
     E('grav').textContent = fmt(g.x,2)+' / '+fmt(g.y,2)+' / '+fmt(g.z,2);
     return;
   }
-  fromGravity(g.x, g.y, g.z, 'devicemotion');
+  var s = signoGrav(g.x, g.y, g.z);
+  fromGravity(s*g.x, s*g.y, s*g.z, 'devicemotion');
 }
 
 function startGS(){
